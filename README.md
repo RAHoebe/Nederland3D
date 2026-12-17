@@ -5,7 +5,7 @@ Verken Nederland in de browser, vanaf de snelwegen en het spoor tot aan de balko
 ## Openen
 
 - **Uit GitHub** — download de huidige branch `main`, pak het geheel uit en open **Nederland3D.html**. Laat de map `kaart` ernaast staan. De browser leest de benodigde kaartdelen lokaal. De [eerste release](https://github.com/RAHoebe/Nederland3D/releases/tag/v1.0.0) is de eerdere versie rond Amersfoort en Hoevelaken.
-- **Los HTML-bestand** — open de volledig gebundelde versie rechtstreeks in een recente desktopbrowser met hardwareversnelling. Het bestand is circa 382 MB. Je kunt dit zelf maken met `npm ci` en `node build.mjs --inline`. Het resultaat heet `Nederland3D-offline.html`.
+- **Los HTML-bestand** — open de volledig gebundelde versie rechtstreeks in een recente desktopbrowser met hardwareversnelling. Het bestand is circa 399 MB. Je kunt dit zelf maken met `npm ci` en `node build.mjs --inline`. Het resultaat heet `Nederland3D-offline.html`.
 - **Livegegevens** — installeer de optionele extensie hieronder. De losse HTML en de versie met kaartmap gebruiken dezelfde extensie. De offline versie kan dus ook livegegevens weergeven.
 
 ## Wegwijs
@@ -17,6 +17,16 @@ Druk op **OV** linksonder om vergroting van OV en vliegtuigen bij uitzoomen aan 
 **Verkennen** toont de huidige plaats en suggesties in de buurt. **Station**, **Centrum**, **Snelweg** en **Regio** gaan mee met je locatie. Ook na een wissel naar **Nederland** kun je terug naar dezelfde omgeving. Versleep de kaart of kies een zoekresultaat om het vertrekpunt te wijzigen.
 
 Zoeken werkt landelijk, ook zonder internet. Probeer **Utrecht Neude bushalte**, **Domplein Utrecht**, **chalet aan de vijver**, **binnentuinen**, **Bisschopsweg**, een A-weg of coördinaten. De lokale index bevat ruim 570.000 namen uit OpenStreetMap, naast de locaties en haltes van de kaart. Huisnummers en postcodes kun je aanvullend opzoeken met **Zoek adres of postcode online bij PDOK**. Alleen die knop stuurt je zoekterm naar de [PDOK Locatieserver](https://www.pdok.nl/pdok-locatieserver).
+
+### Voorzieningen en herkenningspunten
+
+Open **Verkennen → Voorzieningen** met een leeg zoekvak. De 25 lagen bevatten onder meer de drie groepen uit [LeefRadar](https://github.com/RAHoebe/LeefRadar/blob/main/src/leefradar/static/layer_menu.js) voor **Wandelen en fietsen**, **Cultuur en erfgoed** en **Buiten en natuur**. Zet bijvoorbeeld drinkwater, een museum en een kinderboerderij tegelijk aan. Daarnaast zijn er lagen voor eten, winkelen, slapen, gebouwen en recreatie. Zoom in voor de namen en klik op een naam om de plek te bezoeken. De browser onthoudt de gekozen lagen lokaal. **Alle lagen uit** wist de selectie.
+
+Zoek rechtstreeks op **Koopgoot Amicitia**, **De Schammer**, **Sport en school**, **Kinderboerderij De Vosheuvel**, **Zwemmen Henschotermeer**, **Golfclub Hoogland**, **Windpark bij Zeewolde**, **RWZI Amersfoort**, **Korfbalwedstrijd**, **Stallen op het erf** of **Buiten eten**. De extra kaartlaag [kaart/leven.js](kaart/leven.js) bevat ruim 361.000 locaties en 11.594 gebouwcontouren die bij scholen horen. Eén school kan meerdere gebouwen hebben. Pleinen, speelplekken, sportvelden, golfterreinen en stranden volgen de beschikbare OpenStreetMap-gegevens. De precieze inrichting en gevels zijn gestileerd.
+
+- Bij **Amicitia** zie je de verdiepte winkelstraat, trappen, luifel en gevelletters. Voor het model gebruikten we onder meer [gevelbeelden van de Stadsring](https://www.fundainbusiness.nl/winkel/amersfoort/object-43147865-stadsring-180-188/) en [beelden van de koopgoot](https://www.ad.nl/amersfoort/eigenaar-wil-het-toch-weer-proberen-geen-woningen-maar-winkels-in-zieltogende-koopgoot-amicitia~a76f0193/). Rond de binnenstad zijn 406 grotere bouwblokken automatisch gecontroleerd binnen een straal van 845 meter. Voor 51 daarvan is een extra grondvorm opgenomen.
+- Wandelende dieren, strandbezoekers, zwemmers en wedstrijden zijn simulaties. Van 27.943 daarvoor geschikte sportvelden zijn er 13.972 geselecteerd voor spel. Zoom in op het veld. Zoek ook op **Veluws wild**, **Bosvos**, **Weidekoeien** en **Schaapskudde**. Bij de keuze van leefgebieden zijn de beschrijvingen van [ree](https://www.zoogdiervereniging.nl/zoogdiersoorten/ree), [vos](https://www.zoogdiervereniging.nl/zoogdiersoorten/vos) en [wolf](https://www.bij12.nl/onderwerp/wolf/verspreiding-wolf-in-nederland/) gebruikt. De kaart toont geen waarnemingen of actuele verblijfplaatsen.
+- Bij **Windturbines** staat uit welke richting het waait. Bij live volgen en voldoende inzoomen vraagt de browser voor het kaartmidden, afgerond op 0,1 graad, de wind op 80 meter hoogte op bij [Open-Meteo](https://open-meteo.com/en/docs). Bij gelijkblijvende locatie wordt de wind na 15 minuten ververst. De gondels draaien tegen de wind in. Dit is een regionale modelwaarde. In de simulatie of bij uitval kies je de richting zelf, standaard zuidwest (225°).
 
 ### Favorieten en meerijden
 
@@ -122,7 +132,7 @@ npm run build
 npm test
 ```
 
-De aanvullende gebouwscripts gebruiken ook pyproj, NumPy, Shapely 2.1, requests en osmium. Zet voor de recreatie- en voorzieningenlagen hetzelfde Nederlandse PBF-bestand als `nederland.pbf` in de tijdelijke map. Bewaar daar ook de door tiles.py gemaakte `blocks.bin`.
+De aanvullende gebouwscripts gebruiken ook pyproj, NumPy, Shapely 2.1, requests en osmium. Zet voor de recreatie- en voorzieningenlagen hetzelfde Nederlandse PBF-bestand als `nederland.pbf` in de tijdelijke map. Bewaar daar ook `blocks.bin`, `houses.ndjson` en `features.ndjson`. Voer de scripts in volgorde uit. `fauna.py` vult de natuurlaag aan en `centrum.py` voegt gecontroleerde contouren toe aan `kaart/leven.js`.
 
 Voor het opnieuw maken van de landelijke kaart heb je daarnaast het volledige Nederlandse OSM-extract en een ruime tijdelijke map buiten de repository nodig. Bewaar [countries.geojson](https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson) en [de meren van Natural Earth](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_lakes.geojson) als `countries.geojson` en `ne_lakes.geojson` in die map. Voer de opdrachten vanuit de projectmap uit. De meegeleverde data volstaan voor een gewone build. Maak de tijdelijke map vooraf aan. Bewaar hierin ook de uitgepakte lijst uit het veld `payload` van NS `/reisinformatie-api/api/v2/stations` als `stations.json` en de gecomprimeerde NDW-meetlocaties als `meetlocaties.xml.gz`. Gebruik voor deze generatie dezelfde bronversies en controleer bij updates de verwijzingen naar plaatselijke gebouwen.
 
@@ -147,6 +157,11 @@ python tools/voorzieningen.py /pad/naar/tijdelijk/nederland.pbf
 python tools/stadsdaken.py /pad/naar/tijdelijk
 python tools/stadspanden.py /pad/naar/tijdelijk
 python tools/bouwlagen.py /pad/naar/tijdelijk
+python tools/fauna.py /pad/naar/tijdelijk
+python tools/landleven.py /pad/naar/tijdelijk/nederland.pbf
+python tools/schoolgebouwen.py /pad/naar/tijdelijk
+python tools/voorzieningenkaart.py /pad/naar/tijdelijk
+python tools/centrum.py /pad/naar/tijdelijk
 python tools/parken.py /pad/naar/utrecht.osm.pbf
 python tools/horizon.py /pad/naar/tijdelijk
 npm run build

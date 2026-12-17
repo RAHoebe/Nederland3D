@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="application-name" content="Nederland3D">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src https://gateway.apiportal.ns.nl https://api.pdok.nl">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src https://gateway.apiportal.ns.nl https://api.pdok.nl https://api.open-meteo.com">
 <title>Nederland3D · Spoor en stad</title>
 <style>/*STYLE*/</style>
 </head>
@@ -13,7 +13,7 @@
 <canvas id="view" aria-label="3D-kaart van Nederland. Sleep om te verplaatsen, sleep met de rechtermuisknop om te draaien en kantelen. Scroll om te zoomen."></canvas>
 <div id="loading">Nederland3D wordt opgebouwd…</div>
 <aside id="journey" class="float" hidden aria-live="polite"></aside>
-<div id="labels"></div>
+<div id="pois"></div><div id="labels"></div>
 <div class="float" id="legend" hidden><span>Snelweg</span><span>Spoor</span><span id="legendTrains" hidden>NS live</span></div>
 <div class="float" id="location"><button id="area" title="Kies een plaats">Nederland</button><span id="scale"></span></div>
 <header class="float">
@@ -59,6 +59,7 @@
   <form id="savePlace"><input id="spotName" maxlength="46" placeholder="Naam voor dit uitzicht" aria-label="Naam voor dit uitzicht"><button class="primary">Bewaren</button></form>
   <div id="savedPlaces"></div><small id="saveHint">Kies ★ voor je startbeeld. Je favorieten staan alleen in deze browser.</small>
   </details>
+  <details id="voorzieningen"><summary>Voorzieningen <small id="poiCount"></small></summary><small>Vink lagen aan om plekken op de kaart te zien. Zoom in voor meer namen.</small></details>
   <button type="button" id="lookup" hidden>Zoek adres of postcode online bij PDOK</button>
   <div id="onlineResults" aria-live="polite"></div>
   <div id="options"></div>
@@ -85,6 +86,7 @@
       <div class="moods"><select id="lightMode" aria-label="Licht"><option value="day">Dag</option><option value="twilight">Schemering</option><option value="night">Nacht</option></select>
       <select id="season" aria-label="Seizoen"><option value="spring">Lente</option><option value="summer" selected>Zomer</option><option value="autumn">Herfst</option><option value="winter">Winter met sneeuw</option></select></div>
       <label class="remember"><input type="checkbox" checked id="wind">Windturbines</label>
+<label id="windPanel"><span id="windStatus">Wind uit 225° · simulatie</span><select id="windAngle" aria-label="Gesimuleerde wind uit richting"><option value="0.0">N · 0.0°</option><option value="22.5">NNO · 22.5°</option><option value="45.0">NO · 45.0°</option><option value="67.5">ONO · 67.5°</option><option value="90.0">O · 90.0°</option><option value="112.5">OZO · 112.5°</option><option value="135.0">ZO · 135.0°</option><option value="157.5">ZZO · 157.5°</option><option value="180.0">Z · 180.0°</option><option value="202.5">ZZW · 202.5°</option><option value="225.0" selected>ZW · 225.0°</option><option value="247.5">WZW · 247.5°</option><option value="270.0">W · 270.0°</option><option value="292.5">WNW · 292.5°</option><option value="315.0">NW · 315.0°</option><option value="337.5">NNW · 337.5°</option></select></label>
       <label class="remember"><input type="checkbox" checked id="waves">Bewegend water</label>
       <label class="remember"><input type="checkbox" checked id="ferries">Veerdiensten · dienstregeling</label>
       <label class="remember"><input type="checkbox" checked id="traffic">Vertraging op de snelweg</label>
@@ -145,6 +147,7 @@
 <script id="searchWorker" type="text/plain">ZOEK_CODE</script>
 <script id="feeds" type="text/plain">WORKER_CODE</script>
 <script id="bouwnamen" type="application/octet-stream">BOUWNAMEN_DATA</script>
+<script src="./kaart/leven.js"></script>
 <script src="./kaart/bouw.js"></script>
 <script>/*BUNDLE*/</script>
 <!-- LICENSES -->

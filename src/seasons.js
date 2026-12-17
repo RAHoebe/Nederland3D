@@ -3,10 +3,10 @@ import * as T from 'three'
 import wind from '../data/wind.json' with { type: 'json' }
 const season = { value: 0 },
   time = { value: 0 }
-export function landscapeMaterial(material) {
+export function landscapeMaterial(material, waterSurface = true) {
   const prior = material.onBeforeCompile
   const key = material.customProgramCacheKey()
-  material.customProgramCacheKey = () => key + '-season'
+  material.customProgramCacheKey = () => key + '-season-' + waterSurface
   material.onBeforeCompile = function (shader, renderer) {
     prior.call(material, shader, renderer)
     Object.assign(shader.uniforms, { season, waterTime: time })
@@ -33,7 +33,7 @@ export function landscapeMaterial(material) {
   #include <alphatest_fragment>
   vec3 baseTint=diffuseColor.rgb;
   bool green=baseTint.g>baseTint.r*1.22 && baseTint.g>baseTint.b*1.23;
-  bool water=baseTint.b>baseTint.r*1.93 && baseTint.g>baseTint.r*1.92 && (seasonPos.y<.4||abs(baseTint.r-.0356)<.004);
+  bool water=${waterSurface ? 'true' : 'false'} && baseTint.b>baseTint.r*1.93 && baseTint.g>baseTint.r*1.92 && (seasonPos.y<.4||abs(baseTint.r-.0356)<.004);
   vec2 seaUV=mod(seasonPos.xz,512.);
   float hueShift=sin(seaUV.x*.32+seaUV.y*.17)*.5+.5;
   if(water){
@@ -55,6 +55,69 @@ export function landscapeMaterial(material) {
   }
   return material
 }
+// Meteorological direction is measured clockwise from north (-Z), toward the source.
+export const rotorYaw = (degrees) => Math.PI - (degrees * Math.PI) / 180
+function windModel() {
+  const slider = document.getElementById('windAngle'),
+    label = document.getElementById('windStatus')
+  let region = '',
+    since = 0,
+    request = 0,
+    expires = 0,
+    current = null,
+    busy = false
+  return (view, live) => {
+    const lat = (52.154 - view.z / 111270).toFixed(1),
+      lon = (5.387 + view.x / 68430).toFixed(1)
+    const id = live ? lat + ',' + lon : '',
+      now = performance.now()
+    if (id !== region) {
+      region = id
+      current = null
+      request++
+      busy = false
+      expires = 0
+      since = now
+    }
+    if (live && !busy && now > expires && now - since > 1400) {
+      const seq = ++request
+      busy = true
+      fetch(
+        'https://api.open-meteo.com/v1/forecast?latitude=' +
+          lat +
+          '&longitude=' +
+          lon +
+          '&current=wind_direction_80m,wind_speed_80m&wind_speed_unit=ms',
+        { signal: AbortSignal.timeout(8000), credentials: 'omit' },
+      )
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then(({ current: c }) => {
+          if (seq !== request) return
+          if (!Number.isFinite(c?.wind_direction_80m) || !Number.isFinite(c.wind_speed_80m)) throw Error()
+          current = c
+          expires = performance.now() + 900000
+        })
+        .catch(() => {
+          if (seq === request) {
+            current = null
+            expires = performance.now() + 90000
+          }
+        })
+        .finally(() => {
+          if (seq === request) busy = false
+        })
+    }
+    const deg = current?.wind_direction_80m ?? Number(slider.value)
+    const text =
+      'Wind uit ' +
+      deg +
+      '° · ' +
+      (current ? current.wind_speed_80m + ' m/s · Open-Meteo, 80 m' : 'simulatie')
+    if (label.textContent !== text) label.textContent = text
+    slider.disabled = !!current
+    return [rotorYaw(deg), current?.wind_speed_80m ?? 7]
+  }
+}
 export function scenery(scene, state) {
   const pool = (geo, color, n = 600) => {
     const mesh = new T.InstancedMesh(geo, new T.MeshLambertMaterial({ color }), n)
@@ -63,42 +126,46 @@ export function scenery(scene, state) {
     scene.add(mesh)
     return mesh
   }
-  const pole = pool(new T.CylinderGeometry(0.31, 0.53, 1, 10), 0xe6e6db)
+  const pole = pool(new T.CylinderGeometry(0.37, 0.58, 1, 10), 0xe6e6db)
   const hub = pool(new T.BoxGeometry(), 0xe6ece7)
-  const blade = pool(new T.CylinderGeometry(0.08, 0.51, 1, 5), 0xfaf7ef, 1800)
+  const blade = pool(new T.CylinderGeometry(0.115, 0.54, 1, 5), 0xfaf7ef, 1800)
   const stripe = pool(new T.BoxGeometry(), 0xcf543a, 1800)
   const parts = [pole, hub, blade, stripe],
     tmp = new T.Object3D()
   function place(m, x, y, z, yaw, a, w, h, d) {
     tmp.rotation.set(0, yaw, a, 'YXZ')
-    tmp.position.set(x, y + elevationAt(x, z), z)
+    tmp.position.set(x, y + foundation, z)
     tmp.scale.set(w, h, d)
     tmp.updateMatrix()
     m.setMatrixAt(m.count++, tmp.matrix)
   }
-  let clock = 0
+  const forecast = windModel()
+  let clock = 0,
+    foundation = 0
   return function (view, dt) {
     season.value = ['summer', 'spring', 'autumn', 'winter'].indexOf(state.season)
     if (state.waves) time.value += dt
-    clock += dt
+    const [yaw, speed] = forecast(view, state.wind && state.auto && view.d < 24000)
+    clock += dt * (speed < 3 || speed >= 25 ? 0 : Math.min(1.35, speed / 7))
     for (const m of parts) m.count = 0
-    if (!state.wind || view.d > 12000) return
-    const range = Math.min(11000, Math.max(1200, view.d * 1.35))
+    if (!state.wind || view.d > 24000) return
+    const range = Math.min(22500, Math.max(1200, view.d * 1.35))
     for (const [x, z, height] of wind) {
       if (Math.abs(x - view.x) > range || Math.abs(z - view.z) > range || pole.count >= 600) continue
       const h = Math.max(15, Math.min(155, height || 89)),
         l = h * 0.53,
-        yaw = 0.51
+        visibility = Math.min(2.6, Math.max(1, view.d / 2100))
+      foundation = elevationAt(x, z)
       const c = Math.cos(yaw),
         s = Math.sin(yaw)
-      place(pole, x, h / 2, z, 0, 0, h * 0.057, h, h * 0.057)
-      place(hub, x, h, z, yaw, 0, h * 0.056, h * 0.058, h * 0.121)
+      place(pole, x, h / 2, z, 0, 0, h * 0.063 * visibility, h, h * 0.063 * visibility)
+      place(hub, x, h, z, yaw, 0, h * 0.064 * visibility, h * 0.067 * visibility, h * 0.121 * visibility)
       for (let j = 0; j < 3; j++) {
         const a = clock * (1.17 - h * 0.0025) + x + (j * 2 * Math.PI) / 3
         for (const mark of [false, true]) {
           const r = l * (mark ? 0.916 : 0.51),
             u = -Math.sin(a) * r,
-            v = h * 0.067
+            v = h * 0.067 * visibility
           place(
             mark ? stripe : blade,
             x + u * c + s * v,
@@ -106,9 +173,9 @@ export function scenery(scene, state) {
             z - u * s + c * v,
             yaw,
             a,
-            l * (mark ? 0.026 : 0.072),
+            l * (mark ? 0.031 : 0.08) * visibility,
             l * (mark ? 0.048 : 1),
-            l * (mark ? 0.024 : 0.036),
+            l * (mark ? 0.029 : 0.04) * visibility,
           )
         }
       }

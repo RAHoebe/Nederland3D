@@ -891,3 +891,73 @@ body:has(#info:not([hidden])) #location {
     width: calc(100vw - 20px);
   }
 }
+
+#voorzieningen {
+  border-block: 1px solid #799c9555;
+  padding: 10px 0;
+  margin: 6px 0;
+}
+#voorzieningen summary {
+  font-weight: 800;
+  cursor: pointer;
+}
+#poiCount {
+  color: #14796f;
+  margin-left: 12px;
+}
+#voorzieningen fieldset {
+  margin: 12px 0;
+  border: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(151px, 1fr));
+  gap: 5px;
+}
+#voorzieningen legend {
+  font-weight: 800;
+  padding: 0 0 5px;
+}
+#voorzieningen label {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  cursor: pointer;
+  gap: 6px;
+}
+#voorzieningen input {
+  width: 16px;
+  height: 16px;
+  accent-color: #057368;
+}
+#pois {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+#pois button {
+  position: absolute;
+  pointer-events: auto;
+  color: white;
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 154px;
+  border-radius: 12px;
+  padding: 4px 10px;
+  border: 1.6px solid white;
+  box-shadow: 0 2px 6px #14353847;
+}
+#windPanel {
+  font-size: 13px;
+  display: grid;
+  margin: 0 0 10px 24px;
+}
+#windAngle {
+  width: 95%;
+  accent-color: #08776c;
+}

@@ -120,6 +120,11 @@ export function recreation(b) {
 
 // Front facade is local -Z. Individual walls follow the actual outer ring.
 export function ringBuildings(data, part, ids, bank) {
+  // The footprint below the courtyard behind Stadsring contains a full row
+  // of individual dwellings. Drawing it as a tower would swallow the row.
+  ids.add(5977)
+  ids.add(6445)
+  promenade(part(-90, 83).basic)
   const footprints = new Map(data.footprints.map(([i, r]) => [i, r]))
   footprints.set(49, bank)
   for (const [id, H, tint, design] of [
@@ -173,10 +178,10 @@ export function ringBuildings(data, part, ids, bank) {
       const n = Math.max(1, Math.round(span / (design === 'bank' ? 5.4 : design === 'shops' ? 5 : 4.45))),
         step = span / n
       f(cream, 0, H - 0.06, -0.07, span, 0.17, 0.25)
-      const front = design === 'pediment' && span > 104
+      const front = design === 'pediment' && span > 40
       for (let j = 0; j < n; j++) {
         const m = step * (j + 0.5 - n * 0.5)
-        if (front && Math.abs(m) < 26) continue
+        if (front) continue
         for (let k = 0; k < rows; k++) {
           const y = (k + 0.5) * pitch
           if (design === 'bank') {
@@ -213,23 +218,6 @@ export function ringBuildings(data, part, ids, bank) {
             f(design === 'brick' ? 0x904933 : 0x623934, m - step * 0.42, y, -0.23, 0.43, pitch, 0.44)
             if (k === 0 && j === Math.floor(n / 2)) f(charcoal, m, 3.06, -0.89, step * 0.9, 0.14, 1.91)
           }
-        }
-      }
-      if (front) {
-        f(0xc08d72, 0, 3.64, -0.67, 52, 7.24, 1.41)
-        f(0x524945, 0, 7.23, -0.76, 3.63, 2.4, 51, Math.PI / 2, 'roof')
-        for (let k = 0; k < 5; k++) f(cream, 0, 1.42 + k * 1.35, -1.41, 52, 0.16, 0.12)
-        for (let j = -4; j <= 4; j++) windows(f, j * 3.86, 3.6, -1.55, 2.19, 4.31)
-        for (const s of [-1, 1]) {
-          const m = s * 21.3
-          f(0xba8269, m, 4.45, -1.66, 9, 8.9, 1.73)
-          f(cream, m, 8.92, -1.69, 9.91, 2.18, 2.26, 0, 'roof')
-          f(0xb38266, m, 9.13, -1.95, 8.1, 1.55, 1.86, 0, 'roof')
-          for (let j = -1; j <= 1; j++) {
-            windows(f, m + j * 2.29, 3.27, -2.61, 1.87, 4.6)
-            windows(f, m + j * 2.29, 7.04, -2.61, 1.85, 1.9)
-          }
-          for (const y of [5.82, 8.84]) f(cream, m, y, -2.6, 9.38, 0.29, 0.45)
         }
       }
     }
@@ -293,4 +281,89 @@ export function ringBuildings(data, part, ids, bank) {
     }
   }
   data.footprints = data.footprints.filter(([id]) => !ids.has(id))
+}
+
+function promenade(b) {
+  // Amicitia. Arcade on the SW side of the original building, facing Stadsring.
+  const f = frame(b, -87.38, 80.3, 0.723)
+  const brick = 0xa66652,
+    stone = 0xd6c6af,
+    steel = 0x46525b
+  f(0xbcb2a7, 0, -3.36, 5.25, 117, 0.29, 10.6)
+  f(0x754836, 0, -1.62, 10.4, 116, 3.54, 0.6)
+  f(0xbdaa96, 0, -1.64, 12.95, 116, 3.44, 5.08)
+  f(stone, 0, 0.142, 11.67, 116, 0.171, 3.29)
+  f(0xb98164, 0, -1.56, 0, 123, 3.33, 0.55)
+  for (let j = -9; j <= 9; j++) {
+    const m = j * 5.45
+    for (const y of [-1.52, 1.67]) {
+      f(steel, m, y, 0.21, 5.36, 3.28, 0.6)
+      f(0x387083, m, y, 0.56, 4.96, 2.77, 0.16, 0, 'box', windowGlass)
+      for (const i of [-1, 0, 1]) f(cream, m + i * 1.37, y, 0.69, 0.095, 2.91, 0.083)
+      f(cream, m, y + 0.69, 0.7, 4.93, 0.085, 0.09)
+    }
+    f(stone, m - 2.67, 0.04, 0.65, 0.39, 6.53, 0.61)
+    f(0x948677, m, 0.09, 1.42, 5.51, 0.27, 2.38)
+    f(0x6f9da3, m, 0.72, 2.53, 5.43, 0.93, 0.062)
+    for (const v of [2.54, 10.35]) {
+      if (!j && v > 9) continue
+      f(steel, m, 1.22, v, 5.49, 0.099, 0.098)
+      for (let i = 0; i < 5; i++) f(steel, m - 2.7 + i * 1.09, 0.645, v, 0.07, 1.18, 0.076)
+    }
+    f(stone, m, 3.31, 0.83, 5.5, 0.4, 1.51)
+    for (let k = 0; k < 2; k++) {
+      const u = m + (k ? 1 : -1) * 1.23
+      for (let r = 0; r < 3; r++) {
+        f(cream, u, 4.91 + 3 * r, 0.124, 1.72, 2.38, 0.35)
+        f(glass, u, 4.9 + r * 3, 0.32, 1.47, 2.11, 0.1, 0, 'box', windowGlass)
+        f(stone, u, 5.24 + r * 3, 0.4, 1.5, 0.096, 0.06)
+      }
+    }
+    f(cream, m, 12.56, 0.14, 5.51, 0.32, 0.49)
+    if (j && j % 2 === 0) planter(f, m, 11.44, 4.65)
+    if (Math.abs(j) < 5) f(0xd0a288, m, -1.58, 10.01, 5.3, 2.96, 0.21)
+  }
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      const u = side * (52.93 + i * 2.39)
+      for (const y of [2.26, 5.27, 8.28, 11.16]) {
+        f(cream, u, y, 0.14, 1.71, 2.13, 0.37)
+        f(glass, u, y, 0.37, 1.49, 1.91, 0.094, 0, 'box', windowGlass)
+      }
+    }
+    for (let i = 0; i < 20; i++)
+      f(stone, side * (49.1 + i * 0.41), -3.23 + (i + 1) * 0.172, 5.95, 0.43, 0.185, 7.99)
+  }
+  for (let j = -10; j <= 10; j++) {
+    const u = j * 1.15,
+      v = 2.85 + 1.35 * Math.cos(j * 0.15),
+      y = 4.79 - 0.013 * j * j
+    f(0x81a8b2, u, y, v, 1.21, 0.17, v * 2, 0, 'box', undefined, -0.022 * j)
+    f(cream, u, y, v * 2, 1.24, 0.39, 0.2, 0, 'box', undefined, -0.022 * j)
+    f(steel, u, y + 0.14, v, 0.078, 0.164, v * 2)
+    if (Math.abs(j) === 9) f(cream, u, 0.42, v * 2, 0.38, 7.43, 0.38, 0, 'pillar')
+  }
+  for (let i = 0; i < 16; i++) f(stone, 0, -3.16 + i * 0.214, 4.7 + i * 0.36, 6, 0.24, 0.38)
+  f(brick, 0, 5.94, 0.76, 15, 2.06, 1.38)
+  const letters = {
+    A: '010101111101101',
+    M: '101111111101101',
+    I: '111010010010111',
+    C: '111100100100111',
+    T: '111010010010010',
+  }
+  ;[...'AMICITIA'].forEach((ch, n) =>
+    [...letters[ch]].forEach((bit, k) => {
+      if (bit === '1')
+        f(
+          0xffda7c,
+          (n - 3.5) * 1.56 + ((k % 3) - 1) * 0.338,
+          6.69 - Math.floor(k / 3) * 0.318,
+          1.51,
+          0.342,
+          0.32,
+          0.14,
+        )
+    }),
+  )
 }

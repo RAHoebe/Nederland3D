@@ -1,3 +1,5 @@
+import { coreServices, mergeSurvey } from './landuse.js'
+import { extraData } from './facilities.js'
 import { civicBuildings, roofData } from './civic.js'
 import { historicWindows } from './oldTowns.js'
 import { landscapeMaterial } from './seasons.js'
@@ -9,7 +11,7 @@ import { buildPlaces } from './architecture.js'
 import { gardenSpace, parkedCars } from './grounds.js'
 import { locality } from './locality.js'
 import { grain } from './environment.js'
-import { cityBlocks, gardens, pitches, shopfronts } from './district.js'
+import { cityBlocks, gardens, shopfronts } from './district.js'
 import { landmarks } from './landmarks.js'
 
 const random = generator(47)
@@ -107,6 +109,13 @@ function ribbons(scene, data, getTile) {
   }
   const details = new Batch()
   for (const [w, p] of data.roads) {
+    // The below-grade OSM pedestrian ways have their own pavement and stairs in the arcade.
+    if (
+      w === 3 &&
+      p.some(([x, z]) => Math.hypot(x + 51.8, z - 117.4) < 0.8 || Math.hypot(x + 90.8, z - 83.5) < 0.5)
+    )
+      continue
+    if (w === 1.65 && p[0][0] === -97.5 && p[0][1] === 92.4) continue
     const flyover = (w === 8 || w === 9) && p.some(([x, z]) => x > 2390 && x < 2740 && z > -1950 && z < -1660)
     const ramp =
       w === 6 &&
@@ -379,14 +388,17 @@ export function buildWorld(scene, data, inventory) {
     return tiles.get(key)
   }
   ribbons(scene, data, getTile)
-  pitches(scene, data)
   shopfronts(data, getTile)
-  const custom = locality(data, getTile)
+  const roofs = mergeSurvey(roofData('home'), extraData('home'))
+  const custom = locality(data, getTile, new Set(roofs.map((r) => r[0])))
   const exceptions = data.footprints
     .filter(([, , name]) => name === 'Eemhuis' || name === 'Prodentfabriek')
     .map(([id]) => id)
   const protectedIds = new Set([...custom, ...sites.replaced, ...data.moorings, ...exceptions])
-  const precise = civicBuildings(roofData('home'), getTile, data.blocks, protectedIds, [], true)
+  const traits = coreServices(data, getTile, protectedIds, roofs)
+  const precise = civicBuildings(roofs, getTile, data.blocks, protectedIds, traits, true)
+  for (const id of extraData('home').b || []) if (protectedIds.has(id)) precise.add(id)
+  for (const id of extraData('home').i || []) if (protectedIds.has(id)) precise.add(id)
   const shapes = cityBlocks(
     scene,
     { ...data, footprints: data.footprints.filter(([id]) => !precise.has(id)) },

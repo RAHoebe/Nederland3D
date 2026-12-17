@@ -1,3 +1,6 @@
+import { extraData } from './facilities.js'
+import { mergeSurvey, storefronts, farmBuildings } from './landuse.js'
+import { localSurfaces, outdoors } from './outdoors.js'
 import { parkLodging } from './camping.js'
 import { civicBuildings, roofData } from './civic.js'
 import { animals, flock, landscape, localVisitors } from './nature.js'
@@ -110,7 +113,7 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false) {
   const moving = [],
     corridors = []
   // A tile owns its own streets and houses. Only visible tiles reach the GPU.
-  for (const [k, pts, holes] of features) {
+  for (const [k, pts, holes, colorOverride, order] of features) {
     if (distant && k > 30 && k < 40) continue
     if (!distant && (k === 20 || k === 40)) {
       const px = pts.map((p) => p[0]),
@@ -127,13 +130,14 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false) {
     if (k < 20) {
       if (pts.length < 4) continue
       const priority =
-        k === 19 ? 9.5 : k >= 15 ? 1.8 : k === 10 || k === 11 ? k - 11 : k === 1 ? 15 : k === 13 ? 16 : k
+        order ??
+        (k === 19 ? 9.5 : k >= 15 ? 1.8 : k === 10 || k === 11 ? k - 11 : k === 1 ? 15 : k === 13 ? 16 : k)
       if (!fills.has(priority)) fills.set(priority, [])
       const fill = fills.get(priority)
       const ring = pts.slice(0, -1).map(([x, z]) => new T.Vector2(x, z))
       const h = k === 13 ? 0.096 : k === 1 ? 0.085 : k === 10 || k === 11 ? 0.005 : 0.012 + 0.004 * k
       const first = positions.length / 3
-      tone.setHex(shades[k])
+      tone.setHex(colorOverride ?? shades[k])
       if (k === 5 && (tx < -36 || tz < -104)) {
         const sample = ring.reduce((a, p) => a.add(p), new T.Vector2()).divideScalar(ring.length)
         if (!onShore(sample.x, sample.y)) tone.setHex(0x56b6be)
@@ -149,7 +153,7 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false) {
       for (const { x, y } of points) vertex(x, h, y)
       for (const tri of triangles) {
         for (const v of tri) fill.push(first + v)
-        if (distant) continue
+        if (distant || colorOverride) continue
         const scrub = k === 19 || (env.park && (k === 3 || k === 4 || k === 5 || k === 7))
         if (!scrub && k !== 2 && k !== 9 && k !== 17 && k !== 16) continue
         const [a, b, c] = tri.map((i) => points[i])
@@ -314,7 +318,7 @@ export function localMap(scene, encoded, woods = {}) {
     // Pure water and reed cells can be absent from the building/road archive.
     const zone = Math.floor(u / 20) + '_' + Math.floor(v / 20)
     if (!index[zone] || typeof index[zone] === 'object' || loaded.has(zone)) {
-      if (landscape(key).marsh || hasBank(key) || woods[key]) return true
+      if (landscape(key).marsh || hasBank(key) || woods[key] || globalThis.nlLeven?.[key]) return true
     }
   }
   function lookupPack(u, v, key) {
@@ -342,6 +346,8 @@ export function localMap(scene, encoded, woods = {}) {
     if (woods[key]) features.push(...JSON.parse(strFromU8(gunzipSync(inner(woods[key])))))
     features.push(...coastalTerrain(key))
     const env = landscape(key)
+    const local = distant ? {} : extraData(key)
+    if (local.g) features.push(...localSurfaces(local.g))
     if (env.marsh) features.push(...env.marsh)
     const seed = generator(7531 + tx * 1777 + tz * 523)
     const group = new T.Group(),
@@ -398,7 +404,7 @@ export function localMap(scene, encoded, woods = {}) {
         sights.occupied(x, z) ||
         obstructs(x, z, 4.6),
     )
-    const roofs = roofData(key),
+    const roofs = mergeSurvey(roofData(key), local),
       surveyed = new Set(roofs.map(([id]) => id))
     const skip = new Set(),
       describe = localHistory(key),
@@ -427,6 +433,13 @@ export function localMap(scene, encoded, woods = {}) {
       features.filter(([k]) => k >= 20 || k === 1 || k === 13).map(([k, p]) => [roadWidths[k - 20] || 4, p]),
     )
     lodging.cabins(blocks, skip, garden)
+    for (const [type, x, z, r] of local.e || []) {
+      if (['hedge', 'row', 'cup', 'flag'].includes(type)) continue
+      for (const [i, [u, v, w, d]] of blocks.entries())
+        if (Math.hypot(u - x, v - z) < r * 0.62 && Math.max(w, d) < r * 2.85) skip.add(i)
+    }
+    farmBuildings(local, blocks, part, skip, traits, roofs)
+    storefronts(local, blocks, part, skip, roofs, true)
     for (const id of civicBuildings(roofs, part, blocks, skip, traits)) skip.add(id)
     const footprints = outlines
       .filter(([id]) => !skip.has(id) && !traits[id].home && ![8, 13, 15].includes(traits[id].kind))
@@ -465,7 +478,8 @@ export function localMap(scene, encoded, woods = {}) {
       }
     }
     const wildlife = []
-    const spots = [env.animals, ...(env.extra || [])].filter((p) => p && !inCore(...p))
+    outdoors(group, local, part, rings, wildlife, blocks, tx, tz, obstructs)
+    const spots = [env.animals, ...(env.extra || []), ...(env.groups || [])].filter((p) => p && !inCore(...p))
     if (spots.length) {
       const obstacles = features
         .filter(([k]) => k === 13 || k >= 20)
@@ -498,6 +512,15 @@ export function localMap(scene, encoded, woods = {}) {
     }
     for (const [x, z, kind] of trees) {
       if (lodging.reserved(x, z)) continue
+      if (local.g?.some(([k, r]) => k !== 'wood' && k !== 'scrub' && inside(x, z, r))) continue
+      if (
+        local.s?.some(
+          ([, u, v, l, w, a]) =>
+            Math.abs((x - u) * Math.cos(a) + (z - v) * Math.sin(a)) < l / 2 + 1 &&
+            Math.abs((z - v) * Math.cos(a) - (x - u) * Math.sin(a)) < w / 2 + 1,
+        )
+      )
+        continue
       if (spots.some(([u, v]) => Math.hypot(x - u, z - v) < 11)) continue
       if (
         inCore(x, z) ||

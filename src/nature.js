@@ -58,7 +58,7 @@ export function animals(spot, part, obstructs, wildlife) {
   // Short tufts and flowering ground cover around the glade.
   const patch = generator(x * 997 + z)
   const wild = !['cow', 'sheep', 'horse'].includes(type)
-  for (let i = 0; i < 124; i++) {
+  for (let i = 0; i < 41; i++) {
     const u = x + patch() * 28 - 14,
       v = z + patch() * 28 - 14
     if (obstructs(u, v, 0.5)) continue
@@ -106,6 +106,8 @@ export function animals(spot, part, obstructs, wildlife) {
 }
 function animal(b, type, i, scale, rig) {
   let active = b
+  const rabbit = type === 'rabbit',
+    goat = type === 'goat'
   const cow = type === 'cow',
     horse = type === 'horse',
     sheep = type === 'sheep',
@@ -123,6 +125,8 @@ function animal(b, type, i, scale, rig) {
     fox: 0xd96025,
     wolf: 0x706d6d,
     cow: 0xfff7dc,
+    goat: i % 2 ? 0xa36943 : cream,
+    rabbit: i % 2 ? 0xbe8858 : 0xfff5df,
     horse: [0x944722, 0x4a2d24, 0xd4a265][i % 3],
     boar: 0x644230,
     sheep: cream,
@@ -130,7 +134,18 @@ function animal(b, type, i, scale, rig) {
 
   const size =
     scale *
-    { horse: 1.13, cow: 1.08, sheep: 0.62, boar: 0.74, wolf: 0.72, fox: 0.48, roe: 0.69, deer: 1 }[type]
+    {
+      rabbit: 0.235,
+      goat: 0.605,
+      horse: 1.13,
+      cow: 1.08,
+      sheep: 0.62,
+      boar: 0.74,
+      wolf: 0.72,
+      fox: 0.48,
+      roe: 0.69,
+      deer: 1,
+    }[type]
   function add(color, u, y, v, w, h, d, roll = 0, model = 'ball') {
     active.add(
       model,
@@ -150,10 +165,11 @@ function animal(b, type, i, scale, rig) {
     add(color, u, y, v, l, h, d, roll, 'box')
   }
   const tall = deer || horse
-  const back = boar ? 0.72 : sheep ? 0.86 : canine ? 0.85 : 1.02,
+  const back = rabbit ? 0.47 : goat ? 0.86 : boar ? 0.72 : sheep ? 0.86 : canine ? 0.85 : 1.02,
     girth = canine ? 0.45 : deer ? 0.56 : 0.78
   add(coat, 0, back, 0, canine ? 1.39 : 1.65, girth, girth * 0.9)
   add(coat, -0.52, back - 0.02, 0, 0.68, girth, girth * 0.96)
+  if (rabbit) add(cream, -0.85, 0.64, 0, 0.4, 0.4, 0.4)
   if (sheep) for (let j = -2; j <= 2; j++) add(0xfff9e3, j * 0.27, back + 0.12, 0, 0.59, 0.79, 0.78)
   if (cow) {
     add(black, -0.42, back + 0.05, 0, 0.59, 0.8, 0.76)
@@ -201,6 +217,15 @@ function animal(b, type, i, scale, rig) {
     add(black, 0.952, y + 0.045, 0.18 * side, 0.07, 0.07, 0.064)
     add(cream, 0.968, y + 0.063, 0.203 * side, 0.022, 0.022, 0.022)
     add(canine ? black : face, 0.76, y + 0.22, 0.15 * side, 0.16, canine ? 0.3 : 0.21, 0.128, 0.3, 'pine')
+    if (rabbit) {
+      add(coat, 0.76, y + 0.42, 0.13 * side, 0.17, 0.76, 0.14, 0.21)
+      add(0xe19a8c, 0.81, y + 0.42, 0.14 * side, 0.13, 0.61, 0.09, 0.21)
+      add(black, 1.01, y + 0.03, 0.17 * side, 0.117, 0.117, 0.112)
+    }
+    if (goat) {
+      rod(0xe8c277, 0.65, y + 0.35, 0.13 * side, 0.07, 0.45, 0.07, 0.6)
+      add(0xe7dcb6, 1.03, y - 0.35, 0, 0.15, 0.4, 0.14, 0.12, 'pine')
+    }
     if (stag && !i) {
       const antler = 0x654332
       rod(antler, 0.66, y + 0.43, 0.145 * side, 0.056, 0.61, 0.055, 0.5)
@@ -230,14 +255,14 @@ export function walkingPose(clock, offset = 0, period = 34) {
   }
 }
 // Do not allocate meshes for unvisited clearings.
-function animated(x, z, build) {
+export function animated(x, z, build, range = 940) {
   const group = new T.Group()
   group.visible = false
   let frame
   return {
     group,
     update(view, t) {
-      group.visible = view.d < 510 && Math.hypot(view.x - x, view.z - z) < Math.max(92, view.d * 1.35)
+      group.visible = view.d < range && Math.hypot(view.x - x, view.z - z) < Math.max(92, view.d * 1.35)
       if (!group.visible) return
       frame ??= build(group)
       frame(t)
@@ -249,18 +274,18 @@ function joint(root, batch, x, y, z) {
     parts = new T.Group()
   pivot.position.set(x, y, z)
   parts.position.set(-x, -y, -z)
-  batch.finish(parts)
+  batch.finish(parts, false)
   pivot.add(parts)
   root.add(pivot)
   return pivot
 }
-function walker(type, x, z, i, scale, phase, id) {
+export function walker(type, x, z, i, scale, phase, id, travel = 1) {
   return animated(x, z, (root) => {
     const body = new Batch(),
       rig = { head: new Batch(), legs: [] }
     const { size, back } = animal(body, type, i, scale, rig)
     const torso = new T.Group()
-    body.finish(torso)
+    body.finish(torso, false)
     root.add(torso)
     const neck = joint(torso, rig.head, 0.43 * size, 0.08 + back * size, 0)
     const legs = rig.legs.map(({ batch, u, sign }) => [
@@ -283,11 +308,11 @@ function walker(type, x, z, i, scale, phase, id) {
             : 1.36
     return (t) => {
       const p = walkingPose(t, phase + 0.037 * (id - 0.5), period)
-      const px = x + p.x * c - p.z * s,
-        pz = z + p.x * s + p.z * c
+      const px = x + (p.x * c - p.z * s) * travel,
+        pz = z + (p.x * s + p.z * c) * travel
       const stride = p.arc * Math.round(12 / (size * back)) + turn * id
       const swing = Math.sin(stride) * Math.sqrt(p.effort)
-      root.position.set(px, elevationAt(px, pz), pz)
+      root.position.set(px, elevationAt(px, pz) + (type === 'rabbit' ? 0.13 * Math.abs(swing) : 0), pz)
       root.rotation.y = -p.angle - bearing
       torso.position.y = size * (0.018 * swing * swing + 0.006 * Math.sin(2 * t + id))
       neck.rotation.z = 0.048 * Math.sin(t * 2 + id * 8) - p.graze * grazingAngle + 0.033 * swing

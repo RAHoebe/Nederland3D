@@ -262,9 +262,11 @@ export function pitches(scene, data) {
     const ball = ['basketball', 'korfball', 'multi'].includes(sport)
     const hockey = sport === 'field_hockey'
     const base = tennis
-      ? sport === 'tennis'
-        ? 0xc76442
-        : 0x428ea4
+      ? sport === 'beachvolleyball'
+        ? 0xf3da96
+        : sport === 'tennis'
+          ? 0xc76442
+          : 0x428ea4
       : ball
         ? 0x628f9d
         : hockey
@@ -301,13 +303,25 @@ export function pitches(scene, data) {
     for (const sign of [-1, 1]) {
       line(sign * l, 0, stripe, w * 2)
       line(0, sign * w, 2 * l, stripe)
-      if (tennis) {
+      if (/volleyball/.test(sport)) {
+        box(0xfaf8ef, 0, sign * w, 0.11, 0.11, 1.53, 2.7)
+        if (sign === 1) {
+          for (let j = 0; j <= 8; j++)
+            box(j === 8 ? white : 0x263e50, 0, 0, 0.042, w * 2, 1.7 + j * 0.12, 0.04)
+        }
+      } else if (tennis) {
         line(0, sign * w * 0.736, 2 * l, stripe)
         line(sign * l * 0.54, 0, stripe, 1.47 * w)
         line(0, 0, 1.08 * l, stripe)
         box(0xe4ece0, 0, sign * w, 0.107, 0.107, 0.75, 1.12)
         box(white, 0, 0, 0.063, 2 * w, 1.23, 0.077)
         for (let i = 1; i <= 5; i++) box(0x374b56, 0, 0, 0.043, 2 * w, 0.22 + i * 0.17, 0.046)
+      } else if (sport === 'korfball') {
+        const u = sign * l * 0.67
+        box(0xe7e2d4, u, 0, 0.095, 0.095, 1.96, 3.55)
+        b.add('pillar', 0xffc900, x + c * u, 3.72, z + s * u, 0.54, 0.27, 0.54)
+        b.add('pillar', 0x60451d, x + c * u, 3.86, z + s * u, 0.41, 0.026, 0.41)
+        line(u - sign * 2.5, 0, 0.14, 0.64)
       } else if (ball) {
         circle(sign * l * 0.74, 0, Math.min(w * 0.34, 1.96))
         box(0x425160, sign * l, 0, 0.12, 0.12, 1.89, 3.4)

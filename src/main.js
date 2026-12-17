@@ -4,6 +4,7 @@ import { journeys } from './journey.js'
 import { favorites } from './favorites.js'
 import { townData, tours } from './oldTowns.js'
 import { elevationAt, loadRelief, loadDunes } from './relief.js'
+import { facilities, directory } from './facilities.js'
 import { scenery, landscapeMaterial } from './seasons.js'
 import { waterWidths, loadBanks } from './water.js'
 import { painted } from './geometry.js'
@@ -232,6 +233,47 @@ function placePicker() {
   const dialog = el('places'),
     search = el('filter')
   const extra = [
+    ['Hofjes Stadsring', [84, 91, 157, -0.61, 0.87, 3]],
+    ['Amicitia', [-91, 84, 106, -0.84, 0.89, 3]],
+    ['Amicitia Stadsring Amersfoort', [-91, 84, 86, -0.84, 0.77, 3]],
+    ['Koopgoot Amicitia', [-91, 84, 36, -1.15, 0.85, 1.3]],
+    ['De Schammer · Leusden', [2180, 286, 430, 0.3, 0.53, 1.5]],
+    ['Kinderboerderij De Vosheuvel', [1281, 1160, 21, 0.29, 0.49, 0.79]],
+    ['Konijnenweide', [1281, 1164, 6, 0.22, 0.33, 0.41]],
+    ['Henschotermeer · strand', [-1050, 7987, 135, -0.4, 0.74, 1]],
+    ['Henschotermeer · overzicht', [-848, 8180, 940, 0.03, 0.87, 1]],
+    ['Golfclub Hoogland · green', [-1570, -3588, 79, 0.26, 0.56, 1]],
+    ['Hockey in De Schammer', [2396, 477, 99, 0.48, 0.59, 1]],
+    ['Korfbalwedstrijd', [-481.5, -2605, 43, -0.23, 0.56, 1]],
+    ['Voetbalwedstrijd', [-332.6, 719.8, 74, 0.38, 0.53, 1]],
+    ['Tenniswedstrijd', [670.5, 1305, 26, 0.42, 0.49, 1]],
+    ['RWZI Amersfoort · bassins', [-2602, -2260, 366, 0.57, 0.79, 5]],
+    ['Amercentrale · Geertruidenberg', [-37308, 49512, 731, 1.17, 0.54, 46]],
+    ['School Amersfoort · Prins Willem Alexander', [264, 256, 98, -0.84, 0.6, 3]],
+    ['Pannenkoekenboerderij Grietje · buitengebied', [8635, 7789, 34, -1.8, 0.72, 2]],
+    ['Strand Scheveningen', [-75819, 4467, 82, 0.45, 0.61, 1]],
+    ['Zwemmen Henschotermeer', [-931, 8253, 23, 1.5, 0.51, 0.5]],
+    ['Speelplein De Hoeksteen', [-9804, 7306, 98, 0.24, 0.77, 2]],
+    ['Speelplaats Hoge Hof', [-692, 30442, 27, 0.56, 0.47, 1]],
+    ['Sport en school', [-656, 30466, 138, 0.25, 0.78, 3]],
+    ['Speelplaats De Bongerd', [-10154, -24319, 125, 0.14, 0.76, 2]],
+    ['Bosvos', [-1156, 4431, 13, 0.4, 0.32, 0.6]],
+    ['Ree in het bos', [-3713, 3081, 18, 0.28, 0.43, 1]],
+    ['Wolf in het bos', [-2941, 8083, 14, 0.62, 0.35, 1]],
+    ['Stallen op het erf', [11061, -312, 124, 0.35, 0.47, 3]],
+    ['Boerenschuur', [10934, 2920, 111, 0.65, 0.57, 2]],
+    ['Boerenerf', [11023, 2805, 132, -0.44, 0.48, 2]],
+    ['Buiten eten', [-742, 8564, 52, -0.79, 0.41, 3]],
+    ['Eten bij het bos', [-8697, 9705, 46, 2.45, 0.51, 2]],
+    ['Weidekoeien', [4236, 2043, 29, 0.37, 0.31, 1]],
+    ['Schaapskudde', [3977, 3693, 25, 0.22, 0.33, 1]],
+    ['Herten op de Hoge Veluwe', [32512, 13868, 20, -0.73, 0.46, 1]],
+    ['Veluws wild', [32318, 3277, 16, 0.21, 0.45, 1]],
+    ['Bosterras', [6551, -9765, 55, -1.12, 0.51, 2]],
+    ['Hotel bij de bossen', [-1974, 1893, 119, 2.44, 0.73, 3]],
+    ['Speelplaats bij de school', [-10196, -24289, 32, -0.17, 0.54, 1]],
+    ['Hertengroep', [21809, -1784, 15, -1.02, 0.46, 1]],
+
     ['Damrak · Amsterdam', [-33792, -24428, 302, -1.19, 0.66, 9]],
     ['IJ · Amsterdam Centraal', [-33250, -25244, 509, -0.53, 0.73, 3]],
     ['Amsterdam UMC · locatie AMC', [-29380, -15608, 574, -0.47, 0.69, 14]],
@@ -271,7 +313,7 @@ function placePicker() {
     ['Bospark Ede · terras', [19334, 9661, 31, 1.06, 0.36, 1.3]],
     ['Bospark Ede · zwembad', [19329, 9645, 36, 0.9, 0.55, 1]],
     ['Barneveldsche Beek · Barneveld', [13750, 2810, 1170, 0, 1.15]],
-    ['Windpark bij Zeewolde', [1320, -13450, 535, -0.48, 0.46, 45]],
+    ['Windpark bij Zeewolde', [1422.5, -13331.8, 253, 0.28, 0.27, 74]],
     ['Veluwe · Posbank', [43300, 13632, 1800, -0.55, 0.24, 7]],
     ['Utrechtse Heuvelrug · Amerongen', [6180, 16240, 1420, 1.06, 0.168, 10]],
     ['Zuid-Limburg · Vaalserberg', [43360, 155960, 2200, -0.6, 0.24, 15]],
@@ -316,6 +358,7 @@ function placePicker() {
     .filter(([x, z]) => inRegion(x, z))
     .map(([x, z, a, name]) => [name + ' · bushalte', [x, z, 46, -a - 0.78, 0.645, 1.9]])
   const index = [...towns, ...stations, ...sites, ...stops].map((row) => [normal(row[0]), row])
+  let indexed = false
   const more = el('moreResults'),
     online = el('onlineResults'),
     lookup = el('lookup')
@@ -394,6 +437,11 @@ function placePicker() {
     const { x, z } = view
     const location = settlementAt(catalogNL, x, z)
     el('favorites').hidden = !!term
+    el('voorzieningen').hidden = !!term
+    if (!indexed && term.length >= 2) {
+      directory(index, normal)
+      indexed = true
+    }
     lookup.hidden = term.length < 2
     if (!term) {
       el('placesTitle').textContent = 'Verken ' + location[1]
@@ -684,6 +732,12 @@ function start() {
   const data = JSON.parse(
     strFromU8(gunzipSync(Uint8Array.from(atob(el('data').textContent), (c) => c.charCodeAt(0)))),
   )
+  // Follow the gallery along the rim instead of walking across the lowered arcade.
+  for (const [type, points] of data.streets)
+    if (type === 'voet' && points[0][0] === -131.1 && points[0][1] === 48.4) {
+      points[0] = [-134.51, 54.64]
+      points[1] = [-55.01, 124.88]
+    }
   data.roads.push(...busWays)
   data.lines = JSON.parse(
     strFromU8(gunzipSync(Uint8Array.from(atob(el('busData').textContent), (c) => c.charCodeAt(0)))),
@@ -711,8 +765,9 @@ function start() {
     ),
   )
   skyDome(scene)
-  landscapeMaterial(grain(matte) || matte)
-  landscapeMaterial(painted)
+  landscapeMaterial(grain(matte) || matte, false)
+  landscapeMaterial(painted, false)
+  const updateFacilities = facilities(chooseLocation)
   const updateScenery = scenery(scene, state)
   loadRelief(el('relief'))
   waterWidths(readPacked('waterHints'))
@@ -876,6 +931,7 @@ function start() {
     sun.castShadow = !far && d < 2400
     state.journeys.outline(selected)
     renderer.render(scene, camera)
+    updateFacilities(view, camera)
     labels(moving.targets, camera, selected)
     el('loading').hidden = true
     requestAnimationFrame(frame)

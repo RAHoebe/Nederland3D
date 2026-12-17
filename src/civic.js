@@ -193,7 +193,25 @@ export function civicBuildings(rows, getTile, blocks, skip, traits = [], home = 
           sky = { x: (a * u.x + d * v.x + c * w.x) / sum, z: (a * u.y + d * v.y + c * w.y) / sum, radius, h }
       }
     }
-    if (main) opening(b, main, kind)
+    if (main && industrial) {
+      const { a, c, angle, l, h } = main
+      const n = Math.min(9, Math.ceil(l / 14)),
+        height = Math.min(4.5, h * 0.64)
+      for (let k = 0; k < n; k++) {
+        const t = ((k - (n - 1) / 2) * l) / n
+        b.box(steel, a + t * Math.cos(angle), height / 2, c + t * Math.sin(angle), 4.3, height, 0.38, angle)
+        b.box(
+          0x6d7f89,
+          a + t * Math.cos(angle),
+          height / 2,
+          c + t * Math.sin(angle),
+          3.88,
+          height - 0.38,
+          0.45,
+          angle,
+        )
+      }
+    } else if (main) opening(b, main, kind)
     if (sky) {
       const { x: u, z: v, radius: r, h } = sky,
         angle = main?.angle || 0

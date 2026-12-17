@@ -197,7 +197,7 @@ export function holidayPark(part) {
   }
   ground.finish()
 }
-function avenue(data, part) {
+function avenue(data, part, surveyed) {
   const ring = plots.ring.filter((p) => p.length > 1).map((pts) => new Path(pts))
   const ids = new Set([49, 3505, 4515, 5225, 18470, 18483, 18749, 18760])
   ringBuildings(
@@ -211,6 +211,7 @@ function avenue(data, part) {
     const [x, z, w, d, a, h] = b
     if (
       ids.has(id) ||
+      surveyed.has(id) ||
       id === 1351 ||
       x < -1230 ||
       x > 1270 ||
@@ -353,9 +354,9 @@ function avenue(data, part) {
   }
   return ids
 }
-export function locality(data, part) {
+export function locality(data, part, surveyed = new Set()) {
   const seed = generator(14353)
-  const ids = avenue(data, part)
+  const ids = avenue(data, part, surveyed)
   const layer = surfaces(part(780, 775).group)
   const foot = []
   for (const [kind, pts] of plots.green) {
