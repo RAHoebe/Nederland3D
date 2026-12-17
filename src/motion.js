@@ -97,8 +97,8 @@ function streams(data) {
   })
 }
 
-export function motion(scene, data, state) {
-  const draw = vehicles(scene)
+export function motion(scene, data, state, cameraState) {
+  const draw = vehicles(scene, cameraState)
   const tracks = data.train.map((p) => new Path(p))
   const lines = data.bus.map((p) => new Path(p))
   const roads = data.roads
@@ -250,13 +250,24 @@ export function motion(scene, data, state) {
           source: 'OVapi · ' + new Date(b.time).toLocaleTimeString('nl-NL'),
         })
       }
-    } else
+    } else {
+      for (let i = 0; i < 5; i++) {
+        const x = -100 + i * 9
+        const p = {
+          x: -995 + x * Math.cos(0.058) + 97 * Math.sin(0.058),
+          y: 0.2,
+          z: 97 * Math.cos(0.058) - x * Math.sin(0.058),
+        }
+        draw.place('bus', p, -1.178)
+        targets.set('stand' + i, { ...p, kind: 'bus', title: 'Bus', source: 'Simulatie · standplaats' })
+      }
       coaches.forEach(({ line, offset, speed }, i) => {
         const p = line.at(wrap(offset + clock * speed, line.length), 1.1)
         p.y = 0.19
         draw.place('bus', p, p.angle)
         targets.set('bus' + i, { ...p, kind: 'bus', title: 'Bus', source: 'Simulatie · Amersfoort' })
       })
+    }
   }
   function traffic(dt) {
     for (const { path, side, sites, cars } of freeways) {

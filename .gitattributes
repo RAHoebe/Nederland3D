@@ -1,3 +1,5 @@
 * text=auto eol=lf
 Nederland3D.html linguist-generated=true -diff
 data/amersfoort.json linguist-generated=true -diff
+models/modellen.json linguist-generated=true -diff
+models/*.blend binary

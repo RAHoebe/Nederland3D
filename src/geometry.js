@@ -83,6 +83,46 @@ export const geometries = {
   cap: new T.ConeGeometry(0.71, 1, 4).rotateY(Math.PI / 4),
   disc: new T.CircleGeometry(0.5, 12).rotateX(-Math.PI / 2),
 }
+// Blender stores positions, split normals and sRGB colours per vertex.
+export const painted = new T.MeshLambertMaterial({ vertexColors: true })
+export const dusk = { value: 0 }
+painted.onBeforeCompile = (shader) => {
+  shader.uniforms.dusk = dusk
+  shader.vertexShader =
+    'attribute float glow; varying float intensity;\n' +
+    shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nintensity = glow;')
+  shader.fragmentShader =
+    'uniform float dusk; varying float intensity;\n' +
+    shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.,.55,.18) * intensity * dusk;',
+    )
+}
+export function loadModels(data) {
+  const color = new T.Color(),
+    n = new T.Vector3()
+  for (const [type, [buffer, index]] of Object.entries(data)) {
+    const geo = new T.BufferGeometry()
+    const pos = [],
+      normals = [],
+      colors = [],
+      glow = []
+    for (let k = 0; k < buffer.length; k += 7) {
+      pos.push(buffer[k], buffer[k + 1], buffer[k + 2])
+      n.fromArray(buffer, k + 3).normalize()
+      normals.push(n.x, n.y, n.z)
+      const hex = buffer[k + 6]
+      color.setHex(hex)
+      colors.push(color.r, color.g, color.b)
+      glow.push(hex === 0xfff8bd ? 2 : hex === 0x24455c ? 0.62 : hex === 0xffc64c ? 1 : 0)
+    }
+    for (const [name, data] of Object.entries({ position: pos, normal: normals, color: colors, glow }))
+      geo.setAttribute(name, new T.Float32BufferAttribute(data, name === 'glow' ? 1 : 3))
+    geo.setIndex(index)
+    geo.computeBoundingSphere()
+    geometries[type] = geo
+  }
+}
 export const matte = new T.MeshLambertMaterial({ flatShading: true })
 export const windowGlass = new T.MeshLambertMaterial({ emissive: 0xff9f35, emissiveIntensity: 0 })
 export const light = new T.MeshBasicMaterial()
@@ -114,8 +154,8 @@ export class Batch {
       const mesh = new T.InstancedMesh(geometries[type], material, matrices.length / 16)
       mesh.instanceMatrix.array.set(matrices)
       mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(colors), 3)
-      mesh.castShadow = cast && type !== 'disc' && material === matte
-      mesh.receiveShadow = material === matte
+      mesh.receiveShadow = material === matte || material === painted
+      mesh.castShadow = cast && type !== 'disc' && mesh.receiveShadow
       parent.add(mesh)
     }
     this.items.clear()

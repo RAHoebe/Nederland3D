@@ -1,12 +1,15 @@
 import * as T from 'three'
 import { gunzipSync, strFromU8 } from 'fflate'
+import { skyDome, grain } from './environment.js'
+import { matte } from './geometry.js'
 import { buildWorld } from './world.js'
 import { motion } from './motion.js'
 import { sources } from './sources.js'
-import { clamp, TAU, windowGlass } from './geometry.js'
+import { clamp, TAU, windowGlass, loadModels, dusk } from './geometry.js'
 
 const el = (id) => document.getElementById(id)
 const icons = {
+  photo: 'M3 7H7L9 4H15L17 7H21V20H3Z M16 13A4 4 0 1 1 8 13A4 4 0 1 1 16 13Z',
   train:
     'M5 15V6Q5 3 8 3H16Q19 3 19 6V15Q19 18 16 18H8Q5 18 5 15Z M5 11H19M12 4V11M8 14H9M15 14H16M8 18L5 21M16 18L19 21',
   bus: 'M4 16V6Q4 3 8 3H16Q20 3 20 6V16Q20 18 18 18H6Q4 18 4 16ZM4 11H20M8 15H9M15 15H16M7 18V21M17 18V21M2 8V11M22 8V11',
@@ -40,12 +43,28 @@ function icon(button, name) {
 document.querySelectorAll('[data-icon]').forEach((button) => icon(button, button.dataset.icon))
 const canvas = el('view')
 const presets = {
-  station: [-973, 48, 180, 0.72, 0.48],
-  city: [-45, -239, 380, -0.48, 0.57],
-  motorway: [2506, -1776, 186, 0.81, 0.5],
+  station: [-992, 26, 151, -0.91, 0.385],
+  city: [7, -170, 303, -0.52, 0.51],
+  motorway: [2501, -1770, 123, -0.65, 0.32],
   hoevelaken: [4820, -1381, 230, -0.77, 0.57],
   overview: [1130, -930, 5160, 0.16, 1.12],
 }
+const viewpoints = {
+  station: [
+    ['Stationsplein', [-911, 88, 85, -0.7, 0.29]],
+    ['Perron', [-967, 40, 49, -1.32, 0.14]],
+    ['Sporen', [-1002, 22, 53, -1.49, 0.136]],
+  ],
+  city: [
+    ['Koppelpoort', [-121, -553, 86, -2.32, 0.27]],
+    ['Gracht', [-8, -132, 79, 0.45, 0.32]],
+  ],
+  motorway: [['Spoorviaduct', [2510, -1825, 104, 1.02, 0.3]]],
+  hoevelaken: [['Halte', [4825, -1383, 93, 1.03, 0.29]]],
+  overview: [['Amersfoort', [-345, -218, 1290, -0.8, 0.51]]],
+}
+let activeView = 'station',
+  detailIndex = 0
 const cameraState = ([x, z, d, yaw, tilt]) => ({ x, z, d, yaw, tilt })
 let view = cameraState(presets.station),
   goal = { ...view },
@@ -65,31 +84,39 @@ let paused = false,
   night = false
 const camera = new T.PerspectiveCamera(42, 1, 0.65, 16000)
 const scene = new T.Scene()
-const sun = new T.DirectionalLight(0xffefd0, 2.1)
-const sky = new T.HemisphereLight(0xfffefa, 0xf5c699, 1.6)
+const sun = new T.DirectionalLight(0xffedc4, 2.66)
+const sky = new T.HemisphereLight(0xc0e1ff, 0xffc7a6, 1.29)
 sun.castShadow = true
 sun.shadow.mapSize.set(2048, 2048)
-sun.shadow.normalBias = 0.24
-sun.shadow.bias = -0.00015
+sun.shadow.normalBias = 0.045
+sun.shadow.bias = -0.000018
+sun.shadow.radius = 1.65
 sun.shadow.camera.near = 10
 sun.shadow.camera.far = 2400
 scene.add(sky, sun, sun.target)
-scene.fog = new T.FogExp2(0xfff2d9, 0.0011)
-scene.background = new T.Color(0xfff2d9)
+scene.fog = new T.FogExp2(0xfee8c9, 0.0011)
+scene.background = new T.Color(0xfee8c9)
 
 function focus(id) {
   selected = id
   el('info').hidden = !id
 }
-function jump(id) {
+function jump(id, index = 0) {
+  activeView = id
+  detailIndex = index
+  const options = viewpoints[id]
+  const next = options[index]?.[0] || 'Terug naar overzicht'
+  el('photo').title = 'Ander standpunt · ' + next
+  el('photo').setAttribute('aria-label', el('photo').title)
   focus(null)
-  goal = cameraState(presets[id])
+  goal = cameraState(index ? options[index - 1][1] : presets[id])
   if (innerWidth < 680) goal.d *= 1.34
   view.yaw = goal.yaw + Math.atan2(Math.sin(view.yaw - goal.yaw), Math.cos(view.yaw - goal.yaw))
   for (const button of el('views').children) button.setAttribute('aria-pressed', String(button.id === id))
 }
 function controls() {
   for (const button of el('views').children) button.onclick = () => jump(button.id)
+  el('photo').onclick = () => jump(activeView, (detailIndex + 1) % (viewpoints[activeView].length + 1))
   el('dismiss').onclick = () => focus(null)
   el('settings').onclick = () => el('panel').showModal()
   el('close').onclick = () => el('panel').close()
@@ -101,13 +128,14 @@ function controls() {
     document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
   el('day').onclick = () => {
     night = !night
+    dusk.value = night ? 1 : 0
     windowGlass.emissiveIntensity = night ? 1.26 : 0
-    sky.color.setHex(night ? 0x8796f8 : 0xfffefa)
-    sky.groundColor.setHex(night ? 0x8e78b0 : 0xf5c699)
-    sky.intensity = night ? 1.15 : 1.6
-    sun.intensity = night ? 1.1 : 2.1
-    sun.color.setHex(night ? 0xffab77 : 0xffefd0)
-    scene.background.setHex(night ? 0xcd83a0 : 0xfff2d9)
+    sky.color.setHex(night ? 0x8796f8 : 0xc0e1ff)
+    sky.groundColor.setHex(night ? 0x8e78b0 : 0xffc7a6)
+    sky.intensity = night ? 1.15 : 1.29
+    sun.intensity = night ? 1.1 : 2.66
+    sun.color.setHex(night ? 0xffab77 : 0xffedc4)
+    scene.background.setHex(night ? 0xcd83a0 : 0xfee8c9)
     scene.fog.color.copy(scene.background)
     icon(el('day'), night ? 'moon' : 'sun')
     el('day').title = night ? 'Dagweergave' : 'Avondweergave'
@@ -147,7 +175,7 @@ function controls() {
   })
 }
 function zoom(factor) {
-  goal.d = clamp(goal.d * factor, 38, 6900)
+  goal.d = clamp(goal.d * factor, 21, 6900)
 }
 function mapControls(moving) {
   const pointers = new Map()
@@ -182,10 +210,10 @@ function mapControls(moving) {
         zoom(r / s)
         goal.yaw += b - a
       }
-      goal.tilt = clamp(goal.tilt + dy * 0.004, 0.23, 1.47)
+      goal.tilt = clamp(goal.tilt + dy * 0.004, 0.12, 1.47)
     } else if (e.buttons === 2 || e.shiftKey) {
       goal.yaw -= dx * 0.006
-      goal.tilt = clamp(goal.tilt + dy * 0.006, 0.23, 1.47)
+      goal.tilt = clamp(goal.tilt + dy * 0.006, 0.12, 1.47)
     } else {
       focus(null)
       const u = (dx * goal.d * 0.8) / innerHeight,
@@ -271,8 +299,15 @@ function start() {
   const data = JSON.parse(
     strFromU8(gunzipSync(Uint8Array.from(atob(el('data').textContent), (c) => c.charCodeAt(0)))),
   )
+  loadModels(
+    JSON.parse(
+      strFromU8(gunzipSync(Uint8Array.from(atob(el('models').textContent), (c) => c.charCodeAt(0)))),
+    ),
+  )
+  skyDome(scene)
+  grain(matte)
   const tiles = buildWorld(scene, data)
-  const moving = motion(scene, data, state)
+  const moving = motion(scene, data, state, () => view)
   sources(state)
   controls()
   mapControls(moving)
@@ -324,11 +359,11 @@ function start() {
     )
     camera.lookAt(x, 3, z)
     el('north').firstElementChild.style.transform = 'rotate(' + yaw + 'rad)'
-    scene.fog.density = 1 / Math.max(800, d * 2.12)
+    scene.fog.density = 1 / Math.max(525, d * 1.85)
     tiles(x, z, d)
     if (!lastShadow || (now - lastShadow > 180 && d < 1400)) {
-      const span = clamp(d * 1.04, 120, 940)
-      sun.position.set(x - 720, 725, z + 220)
+      const span = clamp(d * 1.26, 120, 940)
+      sun.position.set(x - 660, 610, z + 430)
       sun.target.position.set(x, 0, z)
       Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span })
       sun.shadow.camera.updateProjectionMatrix()

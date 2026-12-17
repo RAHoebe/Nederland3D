@@ -5,3 +5,4 @@ node_modules/
 *keys*.txt
 *.log
 __pycache__/
+*.blend[0-9]*
