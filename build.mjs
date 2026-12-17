@@ -14,6 +14,7 @@ const bundle = await build({
 
 const font = await readFile('node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2')
 const models = gzipSync(await readFile('models/modellen.json'), { level: 9 })
+const routes = gzipSync(await readFile('data/buslijnen.json'), { level: 9 })
 const map = gzipSync(await readFile('data/amersfoort.json'), { level: 9 })
 const licenses = await Promise.all(
   ['three', 'fflate', '@fontsource-variable/nunito'].map(
@@ -26,6 +27,7 @@ const html = (await readFile('src/page.html', 'utf8'))
   .replace('/*STYLE*/', () => css.replace('FONT_DATA', font.toString('base64')))
   .replace('WORKER_CODE', () => feeds)
   .replace('MODEL_DATA', models.toString('base64'))
+  .replace('BUS_DATA', routes.toString('base64'))
   .replace('MAP_DATA', map.toString('base64'))
   .replace('/*BUNDLE*/', () => bundle.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script'))
   .replace('LICENSES', () => licenses.join('\n\n'))

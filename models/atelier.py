@@ -402,6 +402,7 @@ for i in range(9): car(i)
 for i in range(4): house(i)
 for i in range(3): tree(i)
 runpy.run_path(str(root/'architectuur.py'),init_globals=globals())
+runpy.run_path(str(root/'straat.py'),init_globals=globals())
 runpy.run_path(str(root/'export.py'))
 for area in bpy.context.screen.areas:
     if area.type=='VIEW_3D':

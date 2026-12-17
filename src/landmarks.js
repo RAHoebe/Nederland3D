@@ -38,12 +38,12 @@ export function landmarks(scene) {
     glass = 0x41819b
   b.box(0xcbbc9e, 0, 0.06, 31, 540, 0.23, 91)
   for (const [z, w] of [
-    [6.2, 12.7],
-    [31.7, 18.3],
-    [58.2, 7.5],
+    [6.45, 11.6],
+    [30.8, 17.9],
+    [57.8, 6.7],
   ]) {
-    b.box(0x9b8974, -38, 0.73, z, 383, 1.02, w, -0.002)
-    b.box(0xe5d6b8, -38, 1.28, z, 383, 0.13, w)
+    b.box(0x9b8974, -38, 0.73, z, 372, 1.02, w, -0.002)
+    b.box(0xe5d6b8, -38, 1.28, z, 372, 0.13, w)
     for (const sign of [-1, 1]) b.box(cream, -38, 1.38, z + sign * (w / 2 - 0.56), 383, 0.06, 0.34)
     for (let x = -207; x < 137; x += 22) {
       b.box(steel, x, 3.8, z, 0.41, 5, 0.41)
@@ -66,7 +66,7 @@ export function landmarks(scene) {
     }
   }
   for (let x = -218; x < 156; x += 46) {
-    for (const z of [-9, 31, 70]) b.box(0x607282, x, 4.6, z, 0.4, 9, 0.4)
+    for (const z of [-19, 31, 65]) b.box(0x607282, x, 4.6, z, 0.4, 9, 0.4)
     b.box(0x5b6b76, x, 9, 30, 0.4, 0.42, 80)
     for (const z of [-3, 17.4, 45.6, 64.4]) b.box(0x394756, x, 8.35, z, 0.12, 1.3, 0.12)
   }

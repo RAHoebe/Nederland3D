@@ -3,6 +3,7 @@ import { Batch, Path, generator, shade, clamp, windowGlass, painted } from './ge
 import { officeMaterial } from './facades.js'
 import { buildPlaces } from './architecture.js'
 import { grain } from './environment.js'
+import { cityBlocks, gardens, pitches, shopfronts } from './district.js'
 import { landmarks } from './landmarks.js'
 
 const random = generator(47)
@@ -55,7 +56,7 @@ function landscape(scene, data) {
 export function elevation(z) {
   return 8.44 * clamp((235 - Math.abs(z + 1823)) / 165, 0, 1)
 }
-function ribbons(scene, data) {
+function ribbons(scene, data, getTile) {
   const positions = [],
     colors = [],
     indices = []
@@ -130,6 +131,10 @@ function ribbons(scene, data) {
       )
     }
   }
+  for (const [mode, points] of data.streets) {
+    if (mode === 'voet') strip(points, 1.64, 0.125, 0xd3c2a8)
+    if (mode === 'winkel') strip(points, 8.35, 0.116, 0xd2ac8f)
+  }
   for (const p of data.rail) {
     const length = strip(p, 4.1, 0.24, 0x8e8071)
     for (const side of [-1, 1]) {
@@ -137,10 +142,9 @@ function ribbons(scene, data) {
       strip(p, 0.11, 0.33, 0xe3dbc7, side * 0.89)
     }
     const route = new Path(p)
-    for (let i = 1; i < length; i += 1.75) {
+    for (let i = 0.43; i < length; i += 0.93) {
       const { x, z, angle } = route.at(i)
-      if ((x > -1510 && x < -350) || (x > 2150 && x < 2960))
-        details.box(0x5e493e, x, 0.26, z, 0.37, 0.075, 2.9, angle)
+      getTile(x, z).basic.box(0x5e493e, x, 0.266, z, 0.27, 0.068, 2.77, angle)
     }
   }
   for (const rail of data.train.slice(0, 1)) {
@@ -230,7 +234,7 @@ function town(tile, values, material, [cx, cz, radius]) {
   const roof = choose(house ? roofs : [0x65768a, 0x84949b, 0xa8533e, 0x47566b])
   if (historic) tile.basic.box(0xcab29c, x, 0.018, z, w + 2.46, 0.094, d + 5.52, a)
   const g = house ? tile.simple : tile.basic
-  g.box(wall, x, h * 0.5, z, w, h, d, a, house ? undefined : officeMaterial)
+  g.box(wall, x, h * 0.5, z, w, h, d, a, officeMaterial)
   if (house) {
     if (style.startsWith('rij')) g.add('roof', roof, x, h, z, d + 0.5, ridge - h, w + 0.18, a + Math.PI / 2)
     else g.add('roof', roof, x, h, z, w + 0.5, ridge - h, d + 0.55, a)
@@ -309,6 +313,7 @@ function detail(tile) {
       local(0xd0cec1, w * 0.15, h + 1.28, 0, w * 0.28, 1.4, d * 0.24)
     }
   }
+  gardens(tile, b)
   for (const [x, z, w, h, style, rotation] of tile.groves)
     b.add('boom' + style, 0xffffff, x, 0, z, w, h, w, rotation, painted)
   tile.detail = new T.Group()
@@ -319,7 +324,6 @@ function detail(tile) {
 export function buildWorld(scene, data, inventory) {
   const sites = buildPlaces(scene, inventory)
   landscape(scene, data)
-  ribbons(scene, data)
   landmarks(scene)
   const tiles = new Map()
   function getTile(x, z) {
@@ -334,6 +338,7 @@ export function buildWorld(scene, data, inventory) {
         simple: new Batch(),
         medium: new T.Group(),
         groves: [],
+        gardens: [],
         far: new Batch(),
         buildings: [],
         group: new T.Group(),
@@ -341,8 +346,17 @@ export function buildWorld(scene, data, inventory) {
       })
     return tiles.get(key)
   }
+  ribbons(scene, data, getTile)
+  pitches(scene, data)
+  shopfronts(data, getTile)
+  const shapes = cityBlocks(scene, data, getTile)
+  for (const id of data.moorings) shapes.add(id)
+  for (const [id, sign] of data.gardens) {
+    const row = data.blocks[id]
+    getTile(row[0], row[1]).gardens.push([row, id, sign])
+  }
   data.blocks.forEach((block, i) => {
-    if (!sites.replaced.has(i))
+    if (!sites.replaced.has(i) && !shapes.has(i))
       town(getTile(block[0], block[1]), block, inventory.surfaces[i], inventory.historicCentre)
   })
   for (const [x, z] of data.trees) {
@@ -374,10 +388,11 @@ export function buildWorld(scene, data, inventory) {
     sites.update(x, z, dist)
     for (const tile of tiles.values()) {
       const r = Math.hypot(x - tile.x, z - tile.z)
-      const near = r < Math.max(620, dist * 0.64) && dist < 1900
+      const near = r < Math.max(930, Math.min(1960, dist * 1.19)) && dist < 3300
       tile.group.visible = near
       tile.low.visible = !near && r < Math.max(1600, dist * 1.5)
-      const close = near && r < 290 && dist < 490
+      const close =
+        near && r < (tile.detail?.visible ? 376 : 340) && dist < (tile.detail?.visible ? 885 : 810)
       tile.medium.visible = !close
       if (close && !tile.detail) detail(tile)
       if (tile.detail) tile.detail.visible = close

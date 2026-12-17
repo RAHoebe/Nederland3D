@@ -2,6 +2,17 @@ const byId = (id) => document.getElementById(id)
 const minute = 60000
 const stamp = (ms) => new Date(ms).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
 const endpoint = 'https://gateway.apiportal.ns.nl/'
+export function readNSKey(text) {
+  const section = text
+    .replace(/^\uFEFF/, '')
+    .split(/^\s*\[NS\]\s*$/im)[1]
+    ?.split(/^\s*\[/m)[0]
+  return (
+    section?.match(/^\s*API key\s*[:=]\s*([^\s]+)\s*$/im)?.[1] ||
+    text.match(/^\s*NS_API_KEY\s*[:=]\s*([^\s]+)\s*$/im)?.[1] ||
+    ''
+  )
+}
 export function valleyTrips(boards) {
   const trips = []
   for (const [from, to, forward] of [
@@ -59,7 +70,7 @@ export function sources(state) {
     key = ''
     clearTimeout(trainTimer)
     clearTimeout(boardTimer)
-    byId('connect').hidden = false
+    byId('readNS').hidden = byId('connect').hidden = false
     byId('disconnect').hidden = true
     state.trains = state.valley = null
     nsInfo = 'Treinsimulatie actief.'
@@ -85,7 +96,9 @@ export function sources(state) {
       )
       if (token !== session) return
       state.valley = valleyTrips(tables)
-      rsInfo = 'RS34 geschat uit borden van ' + stamp(Date.now())
+      rsInfo = state.valley.length
+        ? 'RS34 · ' + state.valley.length + ' ritten gekoppeld om ' + stamp(Date.now())
+        : 'Geen gekoppelde RS34-ritten'
     } catch {
       if (token !== session) return
       state.valley = null
@@ -101,7 +114,10 @@ export function sources(state) {
       if (token !== session) return
       if (!Array.isArray(data.treinen)) throw new Error()
       state.trains = data.treinen
-      nsInfo = 'NS verbonden om ' + stamp(Date.now())
+      const count = data.treinen.filter(
+        (t) => t.lat > 52.139 && t.lat < 52.1885 && t.lng > 5.3552 && t.lng < 5.4647,
+      ).length
+      nsInfo = 'NS · ' + count + ' posities in de regio · ' + new Date().toLocaleTimeString('nl-NL')
       if (first) boards(token)
     } catch (error) {
       if (token !== session) return
@@ -116,17 +132,35 @@ export function sources(state) {
     railLabel()
     if (token === session) trainTimer = setTimeout(() => trains(token), 20000)
   }
-  byId('connect').onsubmit = (event) => {
-    event.preventDefault()
-    key = byId('key').value.trim()
+  function connectNS(value) {
+    if (byId('connect').hidden) return
+    key = value.trim()
     byId('key').value = ''
     if (!key) return
     controller = new AbortController()
     nsInfo = 'Verbinden met NS…'
     railLabel()
-    byId('connect').hidden = true
+    byId('readNS').hidden = byId('connect').hidden = true
     byId('disconnect').hidden = false
     trains(++session, true)
+  }
+  byId('connect').onsubmit = (event) => {
+    event.preventDefault()
+    connectNS(byId('key').value)
+  }
+  byId('readNS').onclick = () => byId('nsFile').click()
+  byId('nsFile').onchange = async (e) => {
+    const file = e.target.files[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const value = file.size < 64000 && readNSKey(await file.text())
+      if (!value) throw new Error()
+      connectNS(value)
+    } catch {
+      nsInfo = 'Geen NS-sleutel gevonden. Gebruik [NS] met API key op de volgende regel, of NS_API_KEY.'
+      railLabel()
+    }
   }
   byId('disconnect').onclick = stop
 
@@ -264,13 +298,13 @@ export function sources(state) {
     }
     reset()
     byId('helper').textContent =
-      'Extensie verbonden. OVapi wordt elke 30 seconden opgehaald en NDW elke minuut. Beide werken zonder sleutel.'
+      'Extensie verbonden. OVapi en NDW worden elke minuut opgehaald. Beide werken zonder sleutel.'
     auto = state.auto = true
     byId('extension').textContent = 'Automatisch bijwerken stoppen'
     for (const feed of ['ov', 'ndw']) {
       status(feed, 'ophalen…')
       ask(feed)
-      intervals.push(setInterval(() => ask(feed), feed === 'ov' ? 30000 : 60000))
+      intervals.push(setInterval(() => ask(feed), minute))
     }
   }
   window.addEventListener('message', (event) => {

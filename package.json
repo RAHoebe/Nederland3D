@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "build": "node build.mjs", "test": "node --test tests/check.mjs" },
+  "scripts": { "build": "node build.mjs", "test": "node --test tests/check.mjs tests/movement.mjs" },
   "dependencies": {
     "three": "0.187.0",
     "@fontsource-variable/nunito": "5.2.7",

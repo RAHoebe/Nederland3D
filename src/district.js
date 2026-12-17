@@ -1,0 +1,313 @@
+import * as T from 'three'
+import { Batch, generator, painted, Path, windowGlass } from './geometry.js'
+import { officeMaterial } from './facades.js'
+
+// One ring per building. All roofs share a buffer. Each outside segment has a
+// facade in its own local frame, including the walls around recessed entrances.
+export function cityBlocks(scene, data, getTile) {
+  const roofs = new Map(),
+    color = new T.Color(),
+    used = new Set()
+  for (const [id, ring, name, material] of data.footprints) {
+    const [x, z, , , , height] = data.blocks[id]
+    const h = name === 'Eemhuis' ? height - 8 : height
+    const tile = getTile(x, z),
+      b = tile.basic
+    if (!roofs.has(tile)) roofs.set(tile, { vertices: [], colors: [] })
+    const { vertices, colors } = roofs.get(tile)
+    const points = ring.map(([a, c]) => new T.Vector2(a, c))
+    const faces = T.ShapeUtils.triangulateShape(points, [])
+    if (!faces.length) continue
+    used.add(id)
+    const random = generator(id * 831 + 55)
+    const industrial = /fabriek|loods|werkplaats/i.test(name)
+    const glass = material === 'glass' || material === 'metal' || (!material && h > 17 && random() < 0.51)
+    const wall =
+      name === 'Eemhuis'
+        ? 0x795040
+        : glass
+          ? 0x578395
+          : industrial
+            ? 0xa35a42
+            : [0xb16547, 0x964936, 0xe2c69a, 0xc17b60, 0xe1d6c6][id % 5]
+    const roof = glass ? 0x8c9ca3 : industrial ? 0x647881 : 0x7d8184
+    color.setHex(roof)
+    let room = 0,
+      rooftop
+    for (const f of faces) {
+      const [a, c, d] = f.map((k) => points[k])
+      const r = Math.min(a.distanceTo(c), a.distanceTo(d), c.distanceTo(d))
+      if (r > room) {
+        room = r
+        rooftop = [(a.x + c.x + d.x) / 3, (a.y + c.y + d.y) / 3]
+      }
+      for (const i of [f[2], f[1], f[0]]) {
+        vertices.push(points[i].x, h + 0.07, points[i].y)
+        colors.push(color.r, color.g, color.b)
+      }
+    }
+    const clockwise = T.ShapeUtils.isClockWise(points)
+    let longest = 0,
+      door
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i],
+        c = points[(i + 1) % points.length],
+        len = a.distanceTo(c)
+      if (len < 0.08) continue
+      const angle = Math.atan2(c.y - a.y, c.x - a.x)
+      const u = (a.x + c.x) / 2,
+        v = (a.y + c.y) / 2
+      b.box(wall, u, h / 2, v, len + 0.08, h, 0.21, angle, len > 2.65 ? officeMaterial : undefined)
+      b.box(industrial ? 0x465964 : 0xd9d3bf, u, h + 0.15, v, len + 0.19, 0.29, 0.34, angle)
+      if (len > longest) {
+        longest = len
+        door = [u, v, angle + (clockwise ? 0 : Math.PI)]
+      }
+      if (len > 6 && (industrial || name === 'Eemhuis')) {
+        const n = Math.max(2, Math.round(len / (industrial ? 5 : 7)))
+        for (let j = 0; j < n; j++) {
+          const f = (j + 0.5) / n
+          b.box(
+            industrial ? 0x854633 : 0xd5c4a0,
+            a.x + (c.x - a.x) * f,
+            h / 2,
+            a.y + (c.y - a.y) * f,
+            0.36,
+            h,
+            0.53,
+            angle,
+          )
+        }
+      }
+    }
+    if (longest > 6) b.add('entree', 0xffffff, door[0], 0.1, door[1], 1.22, 1, 1.22, door[2], painted)
+    if (name === 'Eemhuis') {
+      // Projecting metal reading rooms above the long Eemplein facade.
+      const a = 2.255,
+        c = Math.cos(a),
+        s = Math.sin(a)
+      const place = (col, i, y, j, w, k, d, mat) =>
+        b.box(col, -295 + c * i - s * j, y, -562 + s * i + c * j, w, k, d, a, mat)
+      b.box(0xdac6af, -324.5, 0.052, -586.5, 102, 0.102, 52, 2.526)
+      for (let j = 0; j < 20; j++) {
+        const a = 2.526
+        b.box(
+          0xb9a893,
+          -324.5 + Math.cos(a) * (j - 9.5) * 5,
+          0.107,
+          -586.5 + Math.sin(a) * (j - 9.5) * 5,
+          0.14,
+          0.012,
+          28,
+          a,
+        )
+      }
+      for (const i of [-23, 0, 23]) {
+        const step = i * 0.5
+        place(0x9eaeb7, i, h + 3.46, step - 5, 18.55, 7.52, 25)
+        place(0x394f61, i, h + 3.56, step + 7.62, 17.87, 5.75, 0.28)
+        for (let j = -8; j <= 8; j += 2) place(0xc9d2d4, i + j, h + 3.56, step + 7.83, 0.112, 5.93, 0.19)
+        for (let j = -8; j <= 8; j += 2)
+          for (let k = 0; k < 4; k++)
+            place(0xc3cdd3, i + j, h + 7.61, step - 14.5 + 6.08 * k, 1.82, 0.81, 5.77)
+        for (const sign of [-1, 1])
+          for (let j = 0; j < 20; j++)
+            place(0xe4e3db, i + sign * 9.34, h + 3.51, step + 6.8 - j * 1.21, 0.19, 7.5, 0.186)
+        place(0xe6e1d3, i, h + 0.18, step - 5, 18.71, 0.23, 25.32)
+      }
+      place(0x224966, 0, 5.15, 3.8, 25, 6.8, 0.57, officeMaterial)
+      for (let j = 0; j < 10; j++)
+        place(0xc8b7a3, 0, 0.12 + j * 0.111, 8 - j * 0.42, 24, 0.23 + j * 0.221, 0.49)
+    } else if (name === 'Prodentfabriek') {
+      const a = 0.3
+      for (let i = 0; i < 8; i++) {
+        const x = -569 + Math.sin(a) * i * 9,
+          z = -752 - Math.cos(a) * i * 9
+        b.add('roof', 0x879697, x, h + 0.19, z, 8.94, 2.25, 34, a + Math.PI / 2)
+        b.box(0x51677b, x, h + 1.14, z, 34, 2.22, 0.23, a)
+      }
+    } else if (room > 8) {
+      const [u, v] = rooftop
+      const w = Math.min(7, room * 0.34)
+      b.box(0x9ea8ad, u, h + 0.8, v, w, 1.49, w * 0.71, door?.[2] || 0)
+      b.box(0xd0d5d1, u, h + 1.6, v, w + 0.23, 0.17, w * 0.71 + 0.23, door?.[2] || 0)
+    }
+    tile.far.box(wall, x, h * 0.5, z, data.blocks[id][2], h, data.blocks[id][3], data.blocks[id][4])
+  }
+  const roofMaterial = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+  for (const [tile, { vertices, colors }] of roofs) {
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+    geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    geo.computeVertexNormals()
+    const roof = new T.Mesh(geo, roofMaterial)
+    roof.receiveShadow = true
+    tile.group.add(roof)
+  }
+  return used
+}
+
+export function gardens(tile, b) {
+  for (const [[x, z, w, d, a], id, sign] of tile.gardens) {
+    const c = Math.cos(a),
+      s = Math.sin(a)
+    function add(type, col, i, j, y, W, H, D) {
+      j = sign * (d * 0.5 + j)
+      b.add(type, col, x + i * c - j * s, y, z + i * s + j * c, W, H, D, a)
+    }
+    const random = generator(623 * id)
+    const lawn = 0x70a840,
+      hedge = 0x41733d
+    add('box', lawn, 0, 3.24, 0.099, w * 0.93, 0.096, 5.1)
+    add('box', 0xd1b490, -w * 0.16, 1.76, 0.165, w * 0.59, 0.09, 2.1)
+    add('box', hedge, 0, 5.57, 0.58, w * 0.96, 1.04, 0.4)
+    add('box', id % 3 ? hedge : 0xa07a54, -w * 0.446, 3.27, 0.64, 0.27, 1.21, 4.49)
+    if (id % 4 === 0) {
+      add('box', 0x8a6243, w * 0.22, 4.26, 1.03, 1.92, 1.89, 1.83)
+      add('box', 0x344c56, w * 0.22, 4.26, 2.03, 2.08, 0.22, 1.98)
+    } else {
+      add('box', 0x76513a, w * 0.29, 4.14, 1.07, 0.15, 1.85, 0.15)
+      add('ball', id % 5 ? 0x598e40 : 0xf7a5a9, w * 0.29, 4.14, 2.26, 1.69, 2.32, 1.83)
+    }
+    for (let i = 0; i < 3; i++)
+      add(
+        'ball',
+        [0xcb516d, 0xf5c940, 0x879bd2, 0xf5aeac][id % 4],
+        -w * 0.34 + i * 0.52,
+        4.84,
+        0.46,
+        0.59,
+        0.56 + random() * 0.32,
+        0.57,
+      )
+  }
+}
+
+export function pitches(scene, data) {
+  const b = new Batch()
+  for (const [sport, x, z, L, W, a] of data.pitches) {
+    const c = Math.cos(a),
+      s = Math.sin(a)
+    function box(col, u, v, l, w, y = 0.23, h = 0.024, angle = 0) {
+      b.box(col, x + c * u - s * v, y, z + s * u + c * v, l, h, w, a + angle)
+    }
+    const white = 0xfff9df
+    const tennis = ['padel', 'tennis', 'volleyball', 'beachvolleyball'].includes(sport)
+    const ball = ['basketball', 'korfball', 'multi'].includes(sport)
+    const hockey = sport === 'field_hockey'
+    const base = tennis
+      ? sport === 'tennis'
+        ? 0xc76442
+        : 0x428ea4
+      : ball
+        ? 0x628f9d
+        : hockey
+          ? 0x309399
+          : 0x55a351
+    box(base, 0, 0, L, W, 0.148, 0.108)
+    const l = L * 0.47,
+      w = W * 0.46,
+      stripe = Math.max(0.107, L * 0.0024)
+    if (!tennis && !ball && !hockey)
+      for (let i = 0; i < 12; i += 2) box(0x66af56, ((i - 5.5) * L) / 12, 0, L / 12, W, 0.211, 0.009)
+    function line(u, v, len, width) {
+      box(white, u, v, len, width)
+    }
+    function circle(u, v, r, start = 0, end = Math.PI * 2) {
+      const n = 28,
+        delta = (end - start) / n
+      for (let j = 0; j < n; j++) {
+        const angle = start + (j + 0.5) * delta
+        box(
+          white,
+          u + Math.cos(angle) * r,
+          v + Math.sin(angle) * r,
+          stripe,
+          r * delta * 1.1,
+          0.234,
+          0.02,
+          angle,
+        )
+      }
+    }
+    line(0, 0, stripe, w * 2)
+    if (!tennis && !hockey) circle(0, 0, Math.min(w * 0.28, 9.15))
+    for (const sign of [-1, 1]) {
+      line(sign * l, 0, stripe, w * 2)
+      line(0, sign * w, 2 * l, stripe)
+      if (tennis) {
+        line(0, sign * w * 0.736, 2 * l, stripe)
+        line(sign * l * 0.54, 0, stripe, 1.47 * w)
+        line(0, 0, 1.08 * l, stripe)
+        box(0xe4ece0, 0, sign * w, 0.107, 0.107, 0.75, 1.12)
+        box(white, 0, 0, 0.063, 2 * w, 1.23, 0.077)
+        for (let i = 1; i <= 5; i++) box(0x374b56, 0, 0, 0.043, 2 * w, 0.22 + i * 0.17, 0.046)
+      } else if (ball) {
+        circle(sign * l * 0.74, 0, Math.min(w * 0.34, 1.96))
+        box(0x425160, sign * l, 0, 0.12, 0.12, 1.89, 3.4)
+        box(white, sign * l, 0, 0.13, 1.73, 3.55, 0.97)
+        box(0xc14b2a, sign * (l - 0.34), 0, 0.72, 0.69, 3.15, 0.09)
+      } else {
+        const goal = Math.min(hockey ? 1.83 : 3.66, w * 0.145),
+          high = Math.min(2.44, goal * 0.89)
+        for (const side of [-1, 1]) box(white, sign * l, side * goal, 0.148, 0.149, 0.22 + high / 2, high)
+        box(white, sign * l, 0, 0.155, goal * 2 + 0.15, high + 0.22, 0.15)
+        if (hockey)
+          circle(
+            sign * l,
+            0,
+            w * 0.5,
+            sign > 0 ? Math.PI / 2 : -Math.PI / 2,
+            sign > 0 ? 1.5 * Math.PI : Math.PI / 2,
+          )
+        else
+          for (const [depth, span] of [
+            [0.321, 0.61],
+            [0.108, 0.28],
+          ]) {
+            line(sign * l * (1 - depth), 0, stripe, span * w * 2)
+            for (const side of [-1, 1]) line(sign * l * (1 - depth * 0.5), side * w * span, l * depth, stripe)
+          }
+      }
+    }
+  }
+  b.finish(scene, false)
+}
+
+export function shopfronts(data, getTile) {
+  const paths = data.streets.filter(([kind]) => kind === 'winkel').map(([, p]) => new Path(p))
+  for (const [x, z, w, d, a, h] of data.blocks) {
+    if (w > 16 || d > 28 || h < 5 || Math.hypot(x - 160, z + 250) > 435) continue
+    const c = Math.cos(a),
+      s = Math.sin(a)
+    for (const sign of [-1, 1]) {
+      const u = x - sign * d * 0.5 * s,
+        v = z + sign * d * 0.5 * c
+      if (
+        !paths.some((path) => {
+          const m = path.project(u, v)
+          if (m.error > 5.85) return false
+          const hit = path.at(m.distance)
+          return sign * ((hit.z - v) * c - (hit.x - u) * s) > 1.65 && Math.abs(Math.sin(hit.angle - a)) < 0.39
+        })
+      )
+        continue
+      const b = getTile(x, z).basic
+      function put(col, xx, y, zz, l, k, m, mat) {
+        b.box(col, u + c * xx - s * sign * zz, y, v + s * xx + c * sign * zz, l, k, m, a, mat)
+      }
+      const col = [0x28726c, 0xa63d30, 0x245174, 0xbd7539][Math.abs(Math.floor(x)) % 4]
+      put(0xcba990, 0, 0.092, 1.67, w, 0.13, 3.55)
+      put(col, 0, 1.84, 0.133, w * 0.986, 3.48, 0.57)
+      put(0x3c5961, 0, 1.51, 0.45, w * 0.895, 2.25, 0.126, windowGlass)
+      for (let i = -1; i < 2; i++) put(col, w * 0.243 * i, 1.51, 0.54, 0.097, 2.43, 0.107)
+      for (let i = 0; i < 11; i++) {
+        const tint = i % 2 ? 0xffebc6 : col
+        put(tint, ((i - 5) * w) / 11, 3.04, 0.91, w / 11, 0.18, 1.55)
+        put(tint, ((i - 5) * w) / 11, 2.88, 1.65, w / 11, 0.354, 0.112)
+      }
+      put(0xf7e4c4, -w * 0.273, 1.27, 0.576, 1.05, 2.57, 0.14)
+      put(0x2a455c, -w * 0.273, 1.55, 0.662, 0.896, 1.67, 0.031)
+    }
+  }
+}

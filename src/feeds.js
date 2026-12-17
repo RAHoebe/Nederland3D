@@ -104,7 +104,17 @@ async function buses(file) {
     if (!/:(KEOLIS|CXX|QBUZZ|EBS|SYN|ARR|UTR|CONNEXXION):/i.test(id)) continue
     const time = (vehicle[5] || header?.[3]) * 1000
     if (!Number.isFinite(time) || time < header[3] * 1000 - 180000) continue
-    result.push({ id, x, z, time })
+    const trip = vehicle[1] ? Object.fromEntries(fields(vehicle[1])) : {}
+    result.push({
+      id,
+      x,
+      z,
+      time,
+      direction: trip[6],
+      stopped: vehicle[4] === 1,
+      speed: pos[5],
+      bearing: pos[3],
+    })
   }
   if (!header?.[3]) throw new Error('GTFS-RT-kop ontbreekt')
   return { rows: result, time: header[3] * 1000 }

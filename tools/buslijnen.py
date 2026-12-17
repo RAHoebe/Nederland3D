@@ -1,0 +1,64 @@
+"""Extract only bus line geometry and local service identifiers from an OVapi NL feed.
+Run with Python 3 + Shapely 2. Supply the directory with the extracted GTFS tables.
+"""
+from collections import defaultdict
+import csv
+import json
+from pathlib import Path
+import sys
+from shapely.geometry import LineString
+
+source = Path(sys.argv[1])
+
+
+
+def table(name):
+    path = source / (name + '.txt')
+    if not path.exists():
+        path = source / ('gtfs-' + name + '.csv')
+    return path.open(encoding='utf-8-sig', newline='')
+
+
+with table('routes') as stream:
+    lines = {row['route_id']: row['route_short_name'] for row in csv.DictReader(stream)
+             if row['route_type'] in ('3', '700')}
+points = defaultdict(list)
+with table('shapes') as stream:
+    for sid, seq, lat, lon, *_ in csv.reader(stream):
+        if not '52.10' < lat < '52.22' or not '5.31' < lon < '5.51':
+            continue
+        points[sid].append((int(seq), (float(lon)-5.387)*68430, (52.154-float(lat))*111270))
+
+geometry, routes, trips = {}, {}, {}
+with table('trips') as stream:
+    for route, _, _, code, label, _, _, direction, _, sid, *_ in csv.reader(stream):
+        if route not in lines or sid not in points or not code:
+            continue
+        if sid not in geometry:
+            source_points = sorted(points[sid])
+            # Split at gaps to avoid drawing straight lines over omitted parts of the feed.
+            pieces, run = [], []
+            for seq, x, z in source_points:
+                if not (-2220<x<5360 and -3880<z<1710):
+                    if run: pieces.append(run)
+                    run = []
+                elif not run or run[-1] != [x,z]:
+                    run.append([x, z])
+            pieces.append(run)
+            geometry[sid] = []
+            for part in pieces:
+                if len(part)<2:
+                    continue
+                line = LineString(part)
+                if line.length > 65:
+                    geometry[sid].append([[round(x,1),round(z,1)] for x,z in line.simplify(.18).coords])
+        if not geometry[sid]:
+            continue
+        base = code.rsplit(':', 1)[0]
+        if sid not in routes:
+            routes[sid] = [base, direction, lines[route], label, geometry[sid]]
+        trips.setdefault(code, sid)
+indices = {sid: index for index, sid in enumerate(routes)}
+out = {'routes': list(routes.values()), 'trips': {code: indices[sid] for code,sid in trips.items()}}
+print(len(routes), 'routes,', len(trips), 'ritcodes')
+Path('data/buslijnen.json').write_text(json.dumps(out, separators=(',',':')),encoding='utf-8')

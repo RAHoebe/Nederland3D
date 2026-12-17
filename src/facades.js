@@ -25,7 +25,8 @@ vec3 masonry(vec3 base, vec2 uv, float kind) {
 export const officeMaterial = new T.MeshLambertMaterial()
 officeMaterial.onBeforeCompile = (shader) => {
   shader.uniforms.dusk = dusk
-  const fields = 'varying vec3 localPos; varying vec3 dimensions; varying vec3 sideN; varying float building;'
+  const fields =
+    'varying vec3 localPos; varying vec3 dimensions; varying vec3 sideN; flat varying float building;'
   shader.vertexShader =
     fields +
     '\n' +
@@ -65,7 +66,7 @@ officeMaterial.onBeforeCompile = (shader) => {
         vec2 border=mix(vec2(.46,.69),vec2(.086,.205),metal);
         vec2 inside=dist-border;
         float edge=min(inside.x,inside.y);
-        float room=randomCell(floor(address)+building);
+        float room=randomCell(floor(address)+floor(building*8.));
         vec3 wall=masonry(diffuseColor.rgb,uv,1.+panel);
         if(metal>.5)wall=vec3(.083,.121,.154);
         if(alt<.52)wall*=.53;
@@ -74,7 +75,7 @@ officeMaterial.onBeforeCompile = (shader) => {
           float refl=smoothstep(.13,.96,fract(address.y));
           wall=mix(vec3(.026,.075,.117),vec3(.151,.291,.375),refl)*(.74+room*.44);
           if(fract(address.y)>.62+room*.29) wall=mix(wall,vec3(.51,.525,.44),.52);
-          lamp=step(.63,room)*(.21+.41*room);
+          lamp=step(.63,room)*(.21+.41*room)*smoothstep(0.,max(.075,fwidth(uv.x)),edge);
           if(abs(fract(address.x)-.5)*unitSize.x<.045 || abs(fract(address.y)-.64)*unitSize.y<.032){
             wall=vec3(.15,.193,.206);
             lamp=0.;
@@ -96,7 +97,7 @@ officeMaterial.onBeforeCompile = (shader) => {
 
 // Apply brick courses to tagged Blender parts only. Window lights vary by building.
 export function finishArchitecture(shader) {
-  const fields = 'varying vec3 worldPoint; varying float finishKind; varying float seed;'
+  const fields = 'varying vec3 worldPoint; varying float finishKind; flat varying float seed;'
   shader.vertexShader =
     fields +
     '\nattribute float finishType;\n' +
@@ -141,6 +142,6 @@ export function finishArchitecture(shader) {
       )
       .replace(
         'intensity * dusk;',
-        'intensity * dusk * (intensity > .8 ? 1. : .22+.78*step(.49, randomCell(vec2(seed,floor(worldPoint.y/3.35)))));',
+        'intensity * dusk * (intensity > .8 ? 1. : .22+.78*step(.49, randomCell(vec2(floor(seed*2.),floor(worldPoint.y/3.35)))));',
       )
 }

@@ -1,32 +1,117 @@
 import * as T from 'three'
-import { geometries, painted } from './geometry.js'
+import { geometries, painted, dusk } from './geometry.js'
 
-// One instanced draw per paint scheme, regardless of the passenger count or traffic flow.
+// A moving miniature must never be baked into the much slower scenery shadow map.
+// Project its footprint on the same road gradient and update in the same frame.
+const material = new T.ShaderMaterial({
+  uniforms: { dusk },
+  vertexShader: `
+    varying vec2 coord;
+    void main(){coord=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}
+  `,
+  fragmentShader: `
+    varying vec2 coord;
+    uniform float dusk;
+    void main(){
+      vec2 edge=abs(coord);
+      float opacity=1.-smoothstep(.72,1.,length(max(edge-.32,vec2(0.)))+.32);
+      gl_FragColor=vec4(.023,.042,.058,opacity*(.36-.19*dusk));
+      #include <colorspace_fragment>
+    }
+  `,
+  transparent: true,
+  depthWrite: false,
+})
+const shadowPlane = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
+const limbMaterial = new T.MeshLambertMaterial({ color: 0x273953 })
+
 export function vehicles(scene, cameraState) {
-  const pools = new Map()
-  const transform = new T.Matrix4()
+  const pools = new Map(),
+    transform = new T.Matrix4(),
+    sizes = new Map()
+  const limbGeo = new T.BoxGeometry(1, 1, 1)
   let view
+  function instance(name, geometry, mat, capacity = 1024) {
+    if (!pools.has(name)) {
+      const mesh = new T.InstancedMesh(geometry, mat, capacity)
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      mesh.frustumCulled = false
+      mesh.receiveShadow = mat !== material
+      mesh.count = 0
+      pools.set(name, mesh)
+      scene.add(mesh)
+    }
+    const mesh = pools.get(name)
+    if (mesh.count < mesh.instanceMatrix.count) mesh.setMatrixAt(mesh.count++, transform)
+  }
+  function dimensions(name) {
+    if (!sizes.has(name)) {
+      const geo = geometries[name]
+      geo.computeBoundingBox()
+      sizes.set(name, geo.boundingBox.getSize(new T.Vector3()))
+    }
+    return sizes.get(name)
+  }
+  const scale = new T.Vector3(),
+    pose = new T.Matrix4(),
+    joint = new T.Matrix4()
+  function legs(bike, phase) {
+    for (const sign of [-1, 1]) {
+      const f = phase + (sign < 0 ? Math.PI : 0)
+      const x = bike ? -0.13 + 0.179 * Math.cos(f) : 0.255 * Math.sin(f)
+      const y = bike ? 0.334 + 0.179 * Math.sin(f) : 0.078 + Math.max(0, 0.134 * Math.cos(f))
+      const hipX = bike ? -0.19 : 0,
+        hipY = bike ? 0.954 : 0.865
+      const length = Math.hypot(x - hipX, y - hipY)
+      const bend = Math.sqrt(Math.max(0, 0.435 ** 2 - (length / 2) ** 2))
+      const kneeX = (x + hipX) / 2 + ((hipY - y) * bend) / length
+      const kneeY = (y + hipY) / 2 + ((x - hipX) * bend) / length
+      function segment(x0, y0, x1, y1, w) {
+        joint.makeRotationZ(Math.atan2(y1 - y0, x1 - x0))
+        joint.scale(scale.set(Math.hypot(x1 - x0, y1 - y0) + 0.034, w, w))
+        joint.setPosition((x0 + x1) / 2, (y0 + y1) / 2, sign * (bike ? 0.177 : 0.119))
+        transform.multiplyMatrices(pose, joint)
+        instance('legs', limbGeo, limbMaterial, 4096)
+      }
+      segment(hipX, hipY, kneeX, kneeY, 0.156)
+      segment(kneeX, kneeY, x, y, 0.129)
+      segment(x - 0.071, y, x + 0.156, y, 0.123)
+    }
+  }
   return {
     begin() {
       view = cameraState()
       for (const mesh of pools.values()) mesh.count = 0
     },
-    place(name, p, angle) {
-      if (Math.hypot(view.x - p.x, view.z - p.z) > Math.max(850, view.d * 2.2)) return
-      if (!pools.has(name)) {
-        const mesh = new T.InstancedMesh(geometries[name], painted, 1024)
-        mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-        mesh.frustumCulled = false
-        mesh.castShadow = mesh.receiveShadow = true
-        mesh.count = 0
-        pools.set(name, mesh)
-        scene.add(mesh)
-      }
-      const mesh = pools.get(name)
-      if (mesh.count === mesh.instanceMatrix.count) return
+    place(name, p, angle, phase = 0) {
+      const person = name.startsWith('wandelaar'),
+        bike = name.startsWith('fiets')
+      const air = name === 'vliegtuig'
+      const range = air
+        ? 23000
+        : person || bike
+          ? Math.min(600, 180 + view.d * 0.84)
+          : Math.max(850, view.d * 2.2)
+      if (Math.hypot(view.x - p.x, view.z - p.z) > range || ((person || bike) && view.d > 1000)) return
       transform.makeRotationY(-angle)
+      if (p.pitch) transform.multiply(joint.makeRotationZ(p.pitch))
+      if (p.scale) transform.scale(scale.setScalar(p.scale))
       transform.setPosition(p.x, p.y, p.z)
-      mesh.setMatrixAt(mesh.count++, transform)
+      pose.copy(transform)
+      instance(name, geometries[name], painted)
+      if (person || bike) legs(bike, phase)
+      const { x: l, y: h, z: w } = dimensions(name)
+      const train = /^(ic|spr|valley)/.test(name)
+      const shadowHeight = air ? 0.26 : train ? 0.38 : Math.max(0.187, p.y + 0.012)
+      const dx = air ? 20 : Math.min(1.3, h * 0.37)
+      transform.copy(pose)
+      transform.scale(scale.set(l * 1.14 + 0.27, 1, w * 1.31 + 0.3))
+      transform.setPosition(
+        p.x + dx,
+        shadowHeight + Math.tan(p.pitch || 0) * dx * (Math.cos(angle) - 0.68 * Math.sin(angle)),
+        p.z - dx * 0.68,
+      )
+      instance('shadow', shadowPlane, material, 4096)
     },
     end() {
       for (const mesh of pools.values()) {

@@ -1,3 +1,4 @@
+import { radar } from './radar.js'
 import * as T from 'three'
 import inventory from '../data/amersfoort-gebouwen.json'
 import { gunzipSync, strFromU8 } from 'fflate'
@@ -80,6 +81,12 @@ const state = {
   ov: null,
   ndw: null,
   auto: false,
+  people: true,
+  water: true,
+  launches: true,
+  air: true,
+  boats: null,
+  flights: null,
 }
 let paused = false,
   speed = 1,
@@ -146,6 +153,7 @@ function placePicker() {
     ],
     ['Kloosters', locations((p) => !p.featured && cloister(p))],
     ['Wonen en werken', inventory.examples],
+    ['Stad en sport', inventory.extra],
     [
       'Kerken en kapellen',
       locations((p) => !p.featured && !cloister(p)).sort(([a], [b]) => a.localeCompare(b, 'nl')),
@@ -374,6 +382,9 @@ function start() {
   const data = JSON.parse(
     strFromU8(gunzipSync(Uint8Array.from(atob(el('data').textContent), (c) => c.charCodeAt(0)))),
   )
+  data.lines = JSON.parse(
+    strFromU8(gunzipSync(Uint8Array.from(atob(el('busData').textContent), (c) => c.charCodeAt(0)))),
+  )
   loadModels(
     JSON.parse(
       strFromU8(gunzipSync(Uint8Array.from(atob(el('models').textContent), (c) => c.charCodeAt(0)))),
@@ -384,24 +395,49 @@ function start() {
   const tiles = buildWorld(scene, data, inventory)
   const moving = motion(scene, data, state, () => view)
   sources(state)
+  radar(state)
+  for (const kind of ['bus', 'boat', 'flight']) {
+    const button = el('find' + kind[0].toUpperCase() + kind.slice(1))
+    button.onclick = () => {
+      const list = [...moving.targets].filter(([, p]) => p.kind === kind)
+      const score = (p) =>
+        Math.hypot(view.x - p.x, view.z - p.z) - (p.live ? 10000 : 0) - (p.speed > 1 ? 5000 : 0)
+      list.sort((a, b) => score(a[1]) - score(b[1]))
+      if (!list.length) {
+        el('locateHint').textContent = 'Op dit moment niets te volgen in dit kaartgebied.'
+        return
+      }
+      el('locateHint').textContent = ''
+      el('panel').close()
+      focus(list[0][0])
+      if (kind === 'bus') goal.yaw = -list[0][1].angle - Math.PI / 2
+      goal.d = kind === 'flight' ? 193 : kind === 'boat' ? 69 : 65
+      goal.tilt = kind === 'flight' ? 0.78 : kind === 'boat' ? 0.96 : 1.04
+    }
+  }
   controls()
   mapControls(moving)
   jump('station')
   view = { ...goal }
   let previous = performance.now(),
-    lastShadow = 0
+    lastShadow = 0,
+    flightHeight = 0
   renderer.shadowMap.autoUpdate = false
   function frame(now) {
     const dt = clamp((now - previous) / 1000, 0, 0.2)
     previous = now
-    const live = state.trains !== null || (state.auto && (state.ov !== null || state.ndw !== null))
+    const live =
+      state.boats !== null ||
+      state.flights !== null ||
+      state.trains !== null ||
+      (state.auto && (state.ov !== null || state.ndw !== null))
     el('speed').disabled = live
     const pace = live ? 1 : speed
     el('speed').textContent = pace + '×'
     const status = paused
       ? 'Gepauzeerd'
       : live
-        ? state.auto && state.ov && state.ndw && !state.trains
+        ? state.auto && state.ov && state.ndw && !state.trains && !state.flights && !state.boats
           ? 'Bus + A28 live'
           : 'Live en simulatie'
         : state.ov || state.ndw
@@ -422,7 +458,21 @@ function start() {
       }
     }
     const blend = 1 - Math.exp(-dt * 6.5)
-    for (const key in view) view[key] += (goal[key] - view[key]) * blend
+    for (const key in view) {
+      const delta = goal[key] - view[key]
+      view[key] =
+        Math.abs(delta) < (key === 'tilt' || key === 'yaw' ? 0.000003 : 0.001)
+          ? goal[key]
+          : view[key] + delta * blend
+    }
+    const followed = selected && moving.targets.get(selected)
+    const flying = followed?.kind === 'flight'
+    flightHeight += ((flying ? followed.y : 0) - flightHeight) * blend
+    if (flying) {
+      view.x = goal.x
+      view.z = goal.z
+      goal.d = Math.max(130, goal.d)
+    }
     const { x, z, d, yaw, tilt } = view
     const near = Math.max(0.65, d * 0.12)
     if (Math.abs(camera.near - near) > 0.03) {
@@ -431,21 +481,27 @@ function start() {
     }
     camera.position.set(
       x + Math.sin(yaw) * d * Math.cos(tilt),
-      d * Math.sin(tilt) + 3,
+      d * Math.sin(tilt) + 3 + flightHeight,
       z + Math.cos(yaw) * d * Math.cos(tilt),
     )
-    camera.lookAt(x, 3, z)
+    camera.lookAt(x, 3 + flightHeight, z)
     el('north').firstElementChild.style.transform = 'rotate(' + yaw + 'rad)'
-    scene.fog.density = 1 / Math.max(525, d * 1.85)
+    scene.fog.density = 1 / Math.max(525 + flightHeight * 5, d * 1.85)
     tiles(x, z, d)
-    if (!lastShadow || (now - lastShadow > 180 && d < 1400)) {
+    if (
+      !lastShadow ||
+      (d < 1700 &&
+        now - lastShadow.time > 155 &&
+        (Math.hypot(x - lastShadow.x, z - lastShadow.z) > Math.max(3, d * 0.055) ||
+          Math.abs(d - lastShadow.d) > Math.max(2, d * 0.055)))
+    ) {
       const span = clamp(d * 1.26, 120, 940)
       sun.position.set(x - 660, 610, z + 430)
       sun.target.position.set(x, 0, z)
       Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span })
       sun.shadow.camera.updateProjectionMatrix()
       renderer.shadowMap.needsUpdate = true
-      lastShadow = now
+      lastShadow = { time: now, x, z, d }
     }
     renderer.render(scene, camera)
     const marker = el('valley')

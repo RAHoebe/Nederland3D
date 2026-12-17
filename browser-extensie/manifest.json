@@ -1,9 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Nederland3D • Verkeer en OV",
-  "description": "Haalt openbare busposities en A28-metingen op voor de lokale Nederland3D-kaart.",
-  "version": "0.1.0",
-  "host_permissions": ["https://opendata.ndw.nu/*", "https://gtfs.ovapi.nl/*"],
+  "description": "Haalt openbare busposities, A28-metingen, schepen en vliegtuigen op voor de lokale Nederland3D-kaart.",
+  "version": "0.2.0",
+  "host_permissions": [
+    "https://opendata.ndw.nu/*",
+    "https://gtfs.ovapi.nl/*",
+    "https://ais.openwaters.io/*",
+    "https://opensky-network.org/*"
+  ],
   "background": { "service_worker": "achtergrond.js" },
   "content_scripts": [
     { "matches": ["file:///*Nederland3D*.html"], "js": ["kaart.js"], "run_at": "document_end" }

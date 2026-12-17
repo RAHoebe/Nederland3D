@@ -1,3 +1,5 @@
+import { busNetwork, along } from './buses.js'
+import { streetLife } from './streetlife.js'
 import { Path, clamp, generator } from './geometry.js'
 import { elevation } from './world.js'
 import { vehicles } from './vehicles.js'
@@ -43,42 +45,6 @@ function trainPositions(rows, tracks, old, clock) {
   return next
 }
 
-function busPositions(rows, last, clock, roads) {
-  const next = new Map()
-  for (const row of rows) {
-    const previous = last.get(row.id)
-    if (previous && previous.time === row.time) {
-      next.set(row.id, previous)
-      continue
-    }
-    const nearby = roads.filter((r) => Math.abs(r.x - row.x) <= r.size && Math.abs(r.z - row.z) <= r.size)
-    let best
-    for (const { path } of nearby) {
-      const match = path.project(row.x, row.z)
-      if (!best || best.error > match.error) best = { ...match, path }
-    }
-    const path = best && best.error < 17 ? best.path : null
-    const snap = path ? path.at(best.distance) : { ...row, angle: 0 }
-    const travel = previous ? Math.hypot(snap.x - previous.x, snap.z - previous.z) : 0
-    const follow = path && previous?.path === path && travel > 1 && travel < 500
-    const from = travel > 1 && travel < 70 ? previous : snap
-    const angle =
-      travel > 2 ? Math.atan2(snap.z - previous.z, snap.x - previous.x) : (previous?.angle ?? snap.angle)
-    next.set(row.id, {
-      ...snap,
-      angle,
-      fromX: from.x,
-      fromZ: from.z,
-      clock,
-      time: row.time,
-      path,
-      distance: best?.distance,
-      start: follow ? previous.distance : null,
-    })
-  }
-  return next
-}
-
 function streams(data) {
   return data.a28.map((points, i) => {
     const path = new Path(points)
@@ -101,12 +67,7 @@ export function motion(scene, data, state, cameraState) {
   const draw = vehicles(scene, cameraState)
   const tracks = data.train.map((p) => new Path(p))
   const lines = data.bus.map((p) => new Path(p))
-  const roads = data.roads
-    .filter(([w]) => w >= 4)
-    .map(([, p]) => {
-      const path = new Path(p)
-      return { ...path.at(path.length / 2), path, size: path.length / 2 + 20 }
-    })
+  const busesLive = busNetwork(data)
   const freeways = streams(data)
   const central = tracks.map((t) => t.project(stationX, 40).distance)
   const hoevelaken = tracks.map((t) => t.project(4825, -1384).distance)
@@ -131,11 +92,11 @@ export function motion(scene, data, state, cameraState) {
   let wallTime = Date.now()
   let clock = 0,
     liveTrains = new Map(),
-    liveBuses = new Map(),
     lastNS,
     lastOV,
     lastNDW
   const targets = new Map()
+  const city = streetLife(data, state, draw, cameraState, targets)
   const valleyProgress = new Map()
   function train(id, type, route, d, sign, source) {
     const count = type === 'ic' ? 6 : type === 'spr' ? 4 : 3
@@ -203,7 +164,14 @@ export function motion(scene, data, state, cameraState) {
       const error = desired - t.draw
       if (Math.abs(error) > 600) t.draw = desired
       else if (error * t.sign > 0 || !t.speed) t.draw += clamp(error, -45 * dt, 45 * dt)
-      train('ns' + id, t.type, t.track, t.draw, t.sign, 'NS · trein ' + id + ' · positie op spoor benaderd')
+      train(
+        'ns' + id,
+        state.valley?.some((trip) => String(trip.id) === id) ? 'valley' : t.type,
+        t.track,
+        t.draw,
+        t.sign,
+        'NS · trein ' + id + ' · positie op spoor benaderd',
+      )
     }
     const now = wallTime
     const active = new Set()
@@ -224,32 +192,32 @@ export function motion(scene, data, state, cameraState) {
         tracks[i],
         distance,
         trip.forward ? 1 : -1,
-        'Geschat · ' + trip.id + ' naar ' + trip.route,
+        'Geschat · ' + trip.id + (/^Ede/.test(trip.route) ? ' via Barneveld' : '') + ' naar ' + trip.route,
       )
     }
     for (const id of valleyProgress.keys()) if (!active.has(id)) valleyProgress.delete(id)
   }
-  function buses() {
+  function buses(dt) {
     if (lastOV !== state.ov) {
       lastOV = state.ov
-      liveBuses = busPositions(state.ov || [], liveBuses, clock, roads)
+      busesLive.update(lastOV || [], clock, state.auto)
     }
     if (state.ov) {
-      for (const [id, b] of liveBuses) {
-        const f = clamp((clock - b.clock) / 20, 0, 1)
-        const p =
-          b.start === null
-            ? { x: b.fromX + (b.x - b.fromX) * f, z: b.fromZ + (b.z - b.fromZ) * f, angle: b.angle }
-            : b.path.at(b.start + (b.distance - b.start) * f)
-        p.y = 0.19
-        draw.place('bus', p, p.angle + (b.start !== null && b.start > b.distance ? Math.PI : 0))
+      busesLive.step(clock, dt, (id, p, b) => {
+        draw.place('bus', p, p.angle)
         targets.set(id, {
           ...p,
           kind: 'bus',
-          title: 'Bus · ' + id.split(':')[1],
-          source: 'OVapi · ' + new Date(b.time).toLocaleTimeString('nl-NL'),
+          speed: b.velocity,
+          title: b.route ? 'Bus ' + b.route.label + ' · ' + b.route.to : 'Bus · ' + id.split(':')[1],
+          source:
+            (state.auto ? 'OVapi' : 'Momentopname') +
+            ' · ' +
+            (b.route ? 'lijnroute' : 'weg benaderd') +
+            ' · ' +
+            new Date(b.time).toLocaleTimeString('nl-NL'),
         })
-      }
+      })
     } else {
       for (let i = 0; i < 5; i++) {
         const x = -100 + i * 9
@@ -262,10 +230,10 @@ export function motion(scene, data, state, cameraState) {
         targets.set('stand' + i, { ...p, kind: 'bus', title: 'Bus', source: 'Simulatie · standplaats' })
       }
       coaches.forEach(({ line, offset, speed }, i) => {
-        const p = line.at(wrap(offset + clock * speed, line.length), 1.1)
+        const p = along(line, wrap(offset + clock * speed, line.length), 1.1, 3.8)
         p.y = 0.19
         draw.place('bus', p, p.angle)
-        targets.set('bus' + i, { ...p, kind: 'bus', title: 'Bus', source: 'Simulatie · Amersfoort' })
+        targets.set('bus' + i, { ...p, kind: 'bus', title: 'Bus', speed, source: 'Simulatie · Amersfoort' })
       })
     }
   }
@@ -290,6 +258,8 @@ export function motion(scene, data, state, cameraState) {
         const density = reading ? reading.flow / Math.max(5, reading.speed) : 0
         if (reading && ((i * 613) % 997) / 997 >= Math.min(1, density / 75)) continue
         p.y = elevation(p.z) + 0.28
+        const rise = elevation(p.z + Math.sin(p.angle) * 2) - elevation(p.z - Math.sin(p.angle) * 2)
+        p.pitch = Math.atan2(rise, 4)
         draw.place('car' + item.color, p, p.angle)
         targets.set('car' + side + '-' + i, {
           ...p,
@@ -311,8 +281,9 @@ export function motion(scene, data, state, cameraState) {
       targets.clear()
       draw.begin()
       if (state.train) trains(dt)
-      if (state.bus) buses()
+      if (state.bus) buses(dt)
       if (state.car) traffic(dt)
+      city(dt, clock, wallTime)
       draw.end()
     },
   }

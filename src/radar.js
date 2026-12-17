@@ -1,0 +1,116 @@
+const byId = (id) => document.getElementById(id)
+const point = (lon, lat) => ({ x: (lon - 5.387) * 68430, z: (52.154 - lat) * 111270 })
+const velocity = (bearing, speed) => {
+  const angle = ((bearing - 90) * Math.PI) / 180
+  return { angle, speed, vx: speed * Math.cos(angle), vz: speed * Math.sin(angle) }
+}
+function valid(p, now, window) {
+  return (
+    [p.x, p.z, p.time, p.speed, p.angle].every(Number.isFinite) &&
+    Math.abs(p.x) < 21000 &&
+    Math.abs(p.z) < 21000 &&
+    p.time < now + 30000 &&
+    now - p.time <= window
+  )
+}
+export function aircraft(data, now) {
+  if (!Number.isFinite(data.time) || Math.abs(data.time * 1000 - now) > 90_000) throw Error()
+  const rows = []
+  for (const s of data.states || []) {
+    if (s[8] || s[5] == null || s[6] == null || s[10] == null || !(s[9] > 0 && s[9] < 425)) continue
+    const p = {
+      ...point(s[5], s[6]),
+      ...velocity(s[10], s[9]),
+      time: s[3] * 1000,
+      altitude: s[13] ?? s[7],
+      id: 'air' + s[0],
+      title: String(s[1] || '').trim() || 'Vliegtuig',
+      air: true,
+    }
+    if (valid(p, now, 45000) && p.altitude > 0) rows.push(p)
+  }
+  return rows
+}
+export function vessels(data, now) {
+  const rows = []
+  for (const { geometry, properties: a } of data.features) {
+    if (geometry?.type !== 'Point' || !a?.mmsi || (a.kind && a.kind !== 'vessel')) continue
+    const course = a.cog != null && a.cog >= 0 && a.cog < 360
+    const p = {
+      ...point(...geometry.coordinates),
+      ...velocity(course ? a.cog : 0, course && a.sog > 0 && a.sog < 55 ? a.sog * 0.514444 : 0),
+      id: 'ais' + a.mmsi,
+      title: a.name || 'Schip',
+      time: Date.parse(a.seen),
+      length: a.length || 8,
+      course,
+    }
+    if (valid(p, now, 900000)) rows.push(p)
+  }
+  return rows
+}
+
+export function radar(state) {
+  const refresh = { boats: 60000, flights: 30000 }
+  const feeds = { boats: vessels, flights: aircraft }
+  const names = { boats: 'Open Waters', flights: 'OpenSky' }
+  for (const feed of Object.keys(feeds)) {
+    const toggle = byId(feed + 'Live'),
+      msg = byId(feed + 'Status')
+    let timer, timeout
+    function result(rows) {
+      clearTimeout(timeout)
+      state[feed] = rows
+      msg.textContent =
+        names[feed] +
+        ' · ' +
+        (rows
+          ? rows.length + ' in de regio · ' + new Date().toLocaleTimeString('nl-NL')
+          : 'tijdelijk niet beschikbaar · simulatie')
+    }
+    function update() {
+      if (document.hidden) return
+      window.postMessage({ type: 'nederland3d-request', feed }, '*')
+      timeout = setTimeout(() => result(null), 22000)
+    }
+    window.addEventListener('message', (e) => {
+      if (
+        !toggle.checked ||
+        e.source !== window ||
+        e.data?.type !== 'nederland3d-data' ||
+        e.data.feed !== feed
+      )
+        return
+      try {
+        const data = JSON.parse(
+          new TextDecoder().decode(Uint8Array.from(atob(e.data.result), (c) => c.charCodeAt(0))),
+        )
+        result(feeds[feed](data, Date.now()))
+        if (feed === 'boats')
+          byId('attribution').textContent = [...new Set(Object.values(data.attribution || {}))].join(' · ')
+      } catch {
+        result(null)
+      }
+    })
+    toggle.onchange = () => {
+      clearTimeout(timeout)
+      clearInterval(timer)
+      if (!toggle.checked) {
+        state[feed] = null
+        msg.textContent = names[feed] + ' · simulatie'
+        if (feed === 'boats') byId('attribution').textContent = ''
+        return
+      }
+      if (!document.documentElement.dataset.luchtWater) {
+        msg.textContent = 'Herlaad extensie 0.2 of nieuwer en open de kaart opnieuw.'
+        toggle.checked = false
+        return
+      }
+      msg.textContent = names[feed] + ' · ophalen…'
+      update()
+      timer = setInterval(update, refresh[feed])
+    }
+  }
+  for (const name of ['people', 'launches', 'water', 'air'])
+    byId(name).onchange = (e) => (state[name] = e.target.checked)
+}

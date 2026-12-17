@@ -60,6 +60,7 @@ test('Standalone HTML embeds the current models, map and background worker', () 
   const html = read('Nederland3D.html')
   for (const [id, file] of [
     ['data', 'data/amersfoort.json'],
+    ['busData', 'data/buslijnen.json'],
     ['models', 'models/modellen.json'],
   ]) {
     const encoded = html
