@@ -1,3 +1,4 @@
+import { dimensions } from './vessels.js'
 import { Path, clamp, generator } from './geometry.js'
 import { streetLevel } from './crossings.js'
 import { along } from './buses.js'
@@ -7,7 +8,7 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const onMap = (p) => p.x > -2180 && p.x < 5320 && p.z > -3840 && p.z < 1670
 const margin = { auto: 2.55, fiets: 1.04, voet: 0.41, winkel: 0.42 }
 
-export function streetLife(data, state, draw, camera, targets) {
+export function streetLife(data, state, draw, camera, targets, local) {
   const rand = generator(2181),
     people = []
   for (const [type, points] of data.streets) {
@@ -193,7 +194,9 @@ export function streetLife(data, state, draw, camera, targets) {
     const eye = camera(),
       range = Math.max(1300, eye.d * 1.72)
     const live = [
-      ...anchored.filter((p) => Math.abs(p.x - eye.x) < range && Math.abs(p.z - eye.z) < range),
+      ...(eye.d < 2800 ? anchored : []).filter(
+        (p) => Math.abs(p.x - eye.x) < range && Math.abs(p.z - eye.z) < range,
+      ),
       ...(state.flights || []),
     ]
     const ids = new Set(live.map((row) => row.id))
@@ -236,13 +239,20 @@ export function streetLife(data, state, draw, camera, targets) {
         occupied.push(p)
       }
       p.y = row.air ? Math.min(425, 127 + row.altitude * 0.026) : 0.113
-      p.scale = row.air ? 1 : row.length > 11 ? clamp((p.length || row.length) / 24, 0.59, 1.34) : 1
-      if (!row.air && !onMap(p) && row.length > 11) {
-        p.scale = 1
-        p.shipLength = clamp(row.length, 12, 370)
-        p.shipBeam = clamp(row.beam || row.length * 0.135, 3, 56)
+      if (!row.air) {
+        const { length, beam } = dimensions(row)
+        p.shipLength = (p.length || length) * 0.9
+        p.scale = p.shipLength / 24
+        p.shipBeam = Math.min(p.shipLength * 0.37, beam * 0.9)
+        if (!onMap(p)) {
+          const dock = local.berth(p, row, p.shipLength, p.shipBeam)
+          if (!dock) continue
+          Object.assign(p, dock)
+          if (occupied.some((o) => intersects(p, o))) continue
+          occupied.push(p)
+        }
       }
-      draw.place(row.air ? 'vliegtuig' : row.length > 11 ? 'schip' : 'sloep0', p, p.angle)
+      draw.place(row.air ? 'vliegtuig' : p.shipLength > 10 ? 'schip' : 'sloep0', p, p.angle)
       targets.set(row.id, {
         ...p,
         kind: row.air ? 'flight' : 'boat',
@@ -256,12 +266,12 @@ export function streetLife(data, state, draw, camera, targets) {
           new Date(row.time).toLocaleTimeString('nl-NL'),
       })
     }
-    if (state.water)
+    if (eye.d < 2800 && state.water)
       for (const [x, z, , , angle] of moorings) {
         const p = { x, z, y: 0.117, scale: 0.76 }
         if (!occupied.some((o) => distance(p, o) < 26)) draw.place('schip', p, angle + Math.PI / 2)
       }
-    if (state.water && state.launches)
+    if (eye.d < 2800 && state.water && state.launches)
       launches.forEach(({ path, offset, speed, name, model }, i) => {
         const d = wrap(clock * speed + offset, path.length)
         const p = along(path, d, 0, 2.1)
@@ -288,4 +298,16 @@ export function streetLife(data, state, draw, camera, targets) {
     crowd(dt)
     waterAir(dt, clock, now)
   }
+}
+
+function intersects(a, b) {
+  const x = a.x - b.x,
+    z = a.z - b.z
+  if (Math.abs(x) + Math.abs(z) > a.shipLength + b.shipLength + 3) return false
+  for (const angle of [a.angle, b.angle, a.angle + Math.PI / 2, b.angle + Math.PI / 2]) {
+    const span = (p) =>
+      Math.abs(Math.cos(angle - p.angle)) * p.shipLength + Math.abs(Math.sin(angle - p.angle)) * p.shipBeam
+    if (Math.abs(x * Math.cos(angle) + z * Math.sin(angle)) > (span(a) + span(b)) * 0.5 + 0.35) return false
+  }
+  return true
 }

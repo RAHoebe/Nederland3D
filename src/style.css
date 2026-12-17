@@ -680,7 +680,9 @@ body:has(#info:not([hidden])) #location {
   padding: 6px 11px 6px 6px;
 }
 #enlarge {
-  width: 35px;
+  width: 58px;
+  font-size: 13px;
+  gap: 3px;
   height: 35px;
   justify-content: center;
   padding: 0;
@@ -801,13 +803,6 @@ body:has(#info:not([hidden])) #location {
   }
 }
 
-#routePath {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  width: 100%;
-  height: 100%;
-}
 #journey {
   display: grid;
   gap: 6px;

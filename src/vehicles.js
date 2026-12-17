@@ -91,7 +91,7 @@ export function vehicles(scene, cameraState, state) {
       const person = name.startsWith('wandelaar'),
         bike = name.startsWith('fiets')
       const air = name === 'vliegtuig'
-      if (p.shipLength && magnified(view, state, 'boat')) return
+      if (view.d >= 2800 && (name === 'schip' || name.startsWith('sloep'))) return
       if (
         (air || name === 'bus' || /^(ic|spr|valley)/.test(name)) &&
         magnified(view, state, air ? 'flight' : name === 'bus' || p.scale === 0.78 ? 'bus' : 'train')

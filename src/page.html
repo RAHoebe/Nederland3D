@@ -12,7 +12,7 @@
 <body>
 <canvas id="view" aria-label="3D-kaart van Nederland. Sleep om te verplaatsen, sleep met de rechtermuisknop om te draaien en kantelen. Scroll om te zoomen."></canvas>
 <div id="loading">Nederland3D wordt opgebouwd…</div>
-<canvas id="routePath" hidden></canvas><aside id="journey" class="float" hidden aria-live="polite"></aside>
+<aside id="journey" class="float" hidden aria-live="polite"></aside>
 <div id="labels"></div>
 <div class="float" id="legend" hidden><span>Snelweg</span><span>Spoor</span><span id="legendTrains" hidden>NS live</span></div>
 <div class="float" id="location"><button id="area" title="Kies een plaats">Nederland</button><span id="scale"></span></div>
@@ -39,9 +39,9 @@
   <button data-layer="car" data-icon="car" aria-pressed="true">Auto’s</button>
 </aside>
 <div class="float" id="magnify">
-  <button id="enlarge" data-icon="size" aria-pressed="true" aria-label="OV en vliegtuigen vergroten" title="OV en vliegtuigen bij uitzoomen vergroten"></button>
-  <input id="factor" type="range" min="1" max="4" step="0.25" value="2" title="Schaal bij uitzoomen" aria-label="Schaal bij uitzoomen">
-  <output id="factorValue" for="factor">2×</output>
+  <button id="enlarge" data-icon="size" aria-pressed="false" aria-label="OV en vliegtuigen vergroten" title="OV en vliegtuigen bij uitzoomen vergroten">OV</button>
+  <input id="factor" disabled type="range" min="1" max="4" step="0.25" value="2" title="Schaal bij uitzoomen" aria-label="Schaal bij uitzoomen">
+  <output id="factorValue" for="factor">Uit</output>
 </div>
 <div class="float" id="camera">
   <button id="photo" data-icon="photo" aria-label="Ander standpunt" title="Ander standpunt"></button>
@@ -100,7 +100,7 @@
       <div id="roadReport" hidden></div>
       <label class="remember"><input type="checkbox" id="boatsLive" checked>Schepen in Nederland · Open Waters</label>
       <p id="boatsStatus">Open Waters · simulatie</p>
-      <button id="findBoat" hidden>Bekijk schip in de buurt</button><small id="attribution"></small>
+      <small id="attribution"></small>
       <label class="remember"><input type="checkbox" id="flightsLive">Vliegtuigen · OpenSky</label>
       <p id="flightsStatus">OpenSky · simulatie</p>
     </section>
@@ -123,6 +123,7 @@
 <script id="tijden" type="application/octet-stream">TIJD_DATA</script>
 <script id="veren" type="application/octet-stream">VEER_DATA</script>
 <script id="bos" type="application/octet-stream">BOS_DATA</script>
+<script id="omgeving" type="application/octet-stream">OMGEVING_DATA</script>
 <script id="duinen" type="application/octet-stream">DUIN_DATA</script>
 <script id="kust" type="application/octet-stream">KUST_DATA</script>
 <script id="oevers" type="application/octet-stream">OEVER_DATA</script>

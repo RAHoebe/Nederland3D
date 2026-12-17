@@ -1,3 +1,4 @@
+import { surroundings } from './nature.js'
 import { journeys } from './journey.js'
 import { favorites } from './favorites.js'
 import { townData, tours } from './oldTowns.js'
@@ -95,7 +96,7 @@ const state = {
   waves: true,
   ferries: true,
   traffic: true,
-  enlarge: true,
+  enlarge: false,
   factor: 2,
   trainLabels: false,
   busLabels: false,
@@ -230,6 +231,20 @@ function placePicker() {
   const dialog = el('places'),
     search = el('filter')
   const extra = [
+    ['Damrak · Amsterdam', [-33792, -24428, 302, -1.19, 0.66, 9]],
+    ['IJ · Amsterdam Centraal', [-33250, -25244, 509, -0.53, 0.73, 3]],
+    ['Amsterdam UMC · locatie AMC', [-29380, -15608, 574, -0.47, 0.69, 14]],
+    ['Oostvaardersplassen · rietmoeras', [-3750, -33750, 4250, -0.3, 1.05]],
+    ['Oostvaardersplassen · overzicht', [-3750, -33750, 5420, -0.3, 1.05]],
+    ['De Hoge Veluwe · heide', [28500, 9140, 325, 0.42, 0.49, 2]],
+    ['Edelherten · De Hoge Veluwe', [28472, 9132, 17, 0.43, 0.31, 1.15]],
+    ['Reeën · De Hoge Veluwe', [30281, 7386, 14, 0.32, 0.31, 0.83]],
+    ['Wild zwijn · De Hoge Veluwe', [27956, 5224, 16, 0.22, 0.29, 0.88]],
+    ['Wolf · De Hoge Veluwe', [28910, 8455, 12, 0.42, 0.23, 0.74]],
+    ['Vos · De Hoge Veluwe', [28087, 6040, 12, 0.22, 0.19, 0.52]],
+    ['Koeienweide', [-1855, -4906, 24, 0.33, 0.31, 1]],
+    ['Paardenweide', [-2905, -3448, 21, 0.46, 0.39, 1]],
+    ['Schapenweide', [-2744, -2787, 26, 0.42, 0.44, 1]],
     ['Zaanse Schans', [-38924, -35635, 309, -1.34, 0.38, 6]],
     ['Dorpsgracht · Giethoorn', [48102, -63307, 122, 1.3, 0.52, 3]],
     ['Witte stadje · Thorn', [31101, 110568, 179, -0.9, 0.45, 6]],
@@ -696,6 +711,7 @@ function start() {
   loadRelief(el('relief'))
   waterWidths(readPacked('waterHints'))
   loadBanks(readPacked('oevers'))
+  surroundings(readPacked('omgeving'))
   const net = JSON.parse(
     strFromU8(gunzipSync(Uint8Array.from(atob(el('network').textContent), (c) => c.charCodeAt(0)))),
   )
@@ -715,14 +731,7 @@ function start() {
   state.journeys = journeys(scene, camera, state, data, moving, readPacked, focus, (cam) => {
     goal = cameraState(cam)
   })
-  radar(
-    state,
-    () => view,
-    (p) => {
-      chooseLocation(p.title, [p.x, p.z, Math.max(112, p.length * 2.7), -0.5, 0.59])
-      focus(p.id)
-    },
-  )
+  radar(state)
   sources(state, () => view)
   const labels = routeLabels(state, (id) => {
     focus(id)
@@ -859,8 +868,8 @@ function start() {
       lastShadow = { time: now, x, z, d }
     }
     sun.castShadow = !far && d < 2400
-    renderer.render(scene, camera)
     state.journeys.outline(selected)
+    renderer.render(scene, camera)
     labels(moving.targets, camera, selected)
     el('loading').hidden = true
     requestAnimationFrame(frame)

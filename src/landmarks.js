@@ -1,14 +1,14 @@
 import * as T from 'three'
 import { Batch, light, generator, painted, windowGlass } from './geometry.js'
 
-export function board(group, text, x, y, z, w, h, color = '#124482') {
+export function board(group, text, x, y, z, w, h, color = '#124482', ink = '#fff') {
   const canvas = document.createElement('canvas')
   canvas.width = 1024
   canvas.height = Math.round((1024 * h) / w)
   const ctx = canvas.getContext('2d')
   ctx.fillStyle = color
   ctx.fillRect(0, 0, canvas.width, canvas.height)
-  ctx.fillStyle = '#fff'
+  ctx.fillStyle = ink
   ctx.font = 'bold ' + Math.floor(canvas.height * 0.62) + 'px Arial'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'

@@ -8,11 +8,9 @@ import collections
 import shapely as sh
 
 base = Path(sys.argv[1])
-places = [
-    a for a in json.loads((base / "places-nl.json").read_text()) if a[0] in ("city", "town", "village")
-]
+places = [a for a in json.loads((base / "places-nl.json").read_text()) if a[0] in ("city", "town", "village")]
 sites = json.loads((base / "special.json").read_text())
-kinds = {}
+kinds = collections.defaultdict(list)
 for line in (base / "details.ndjson").open():
     (typ, name, ref, building, *_), g = json.loads(line)
     if typ not in ("museum", "windmill", "castle", "manor") or not name:
@@ -23,7 +21,7 @@ for line in (base / "details.ndjson").open():
     p = sh.Polygon(pt)
     if p.area > 18000 or p.area < 10:
         continue
-    kinds[name] = typ
+    kinds[name].append((p.centroid.x, p.centroid.y, typ))
     if not building and p.area > 3800:
         continue
     box = p.minimum_rotated_rectangle
@@ -72,7 +70,7 @@ for name, typ, x, z, L, W, a, h in sites:
         "Mauritskazerne",
     ]:
         continue
-    t = kinds.get(name, typ)
+    t = next((kind for u, v, kind in kinds[name] if math.hypot(u - x, v - z) < 24), typ)
     n = name.lower()
     if "brandweer" in n:
         continue

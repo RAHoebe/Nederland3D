@@ -254,6 +254,9 @@ export function national(scene, data, places, state, onLocation) {
   }
   if (data.lake?.[0]?.length)
     land[0].holes.push(new T.Path(data.lake[0].map(([x, z]) => new T.Vector2(x, -z))))
+  // The interior ring is the polder inside the IJsselmeer, including Flevoland.
+  for (const ring of data.lake?.slice(1) || [])
+    land.push(new T.Shape(ring.map(([x, z]) => new T.Vector2(x, -z))))
   const base = new T.Mesh(
     new T.ShapeGeometry(land),
     landscapeMaterial(new T.MeshLambertMaterial({ color: 0x9eca66, side: T.DoubleSide })),

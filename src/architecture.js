@@ -1,3 +1,4 @@
+import { amc, bijenkorf, amcContains } from './amsterdam.js'
 import { elevationAt } from './relief.js'
 import * as T from 'three'
 import { Batch, painted, windowGlass, light, clamp } from './geometry.js'
@@ -56,17 +57,31 @@ export function buildPlaces(scene, inventory) {
       block(slate, x, h + 0.13, z, l + 0.4, 0.36, w + 0.4)
       block(sandstone, x, h - 0.18, z, l + 0.52, 0.23, w + 0.52)
     }
-    if (type === 'dam') {
+    if (type === 'amc') amc(batch, group)
+    else if (type === 'bijenkorf') bijenkorf(batch, group)
+    else if (type === 'dam') {
       const wall = 0xcab493,
         trim = 0xefe2c8,
         copper = 0x62887b
       block(wall, 0, 12, 0, 80, 24, 65)
       block(0xcabba6, -2, 0.052, -68, 97, 0.092, 73)
-      block(0xdbcdbb, -4, 0.066, -119, 56, 0.103, 37)
-      batch.add('pillar', trim, -5, 0.35, -135, 15, 0.53, 15)
-      batch.add('pillar', 0xeee7d3, -5, 9.3, -135, 2.52, 18.3, 2.52)
-      batch.add('pillar', 0xe8dbc4, -5, 1.3, -135, 6, 1.56, 6)
-
+      block(0xdbcdbb, 4, 0.049, -127, 78, 0.092, 48)
+      block(0xcabba6, 30, 0.05, -166, 87, 0.089, 66, 0.04)
+      for (let j = 0; j < 4; j++)
+        batch.add('pillar', trim, 32, 0.21 + j * 0.2, -165, 23 - j * 3, 0.25, 23 - j * 3)
+      batch.add('pillar', 0xeee7d3, 32, 11.64, -165, 3.12, 21.8, 3.12)
+      batch.add('pillar', 0xe8dbc4, 32, 2, -165, 6, 2.72, 6)
+      for (let j = -4; j <= 4; j++)
+        batch.add(
+          'pillar',
+          trim,
+          32 + Math.sin(j * 0.29) * 10,
+          1.6,
+          -165 - Math.cos(j * 0.29) * 10,
+          3.1,
+          3.2,
+          3.1,
+        )
       for (const s of [-1, 1]) {
         const front = s * 32.5
         for (let i = -9; i <= 9; i++) {
@@ -428,6 +443,29 @@ export function buildPlaces(scene, inventory) {
               2.4,
             )
           }
+        // IJ side: the landing and the separate arched bus canopy.
+        block(0xc2b8a8, -4, 0.04, -105, 280, 0.08, 43)
+        block(0x677785, -5, 6.6, -109, 242, 1.05, 27)
+        for (let i = -1; i <= 1; i++) block(0xe4dbce, -5, 7.19, -109 + i * 9, 240, 0.15, 2.4)
+        for (let i = -12; i <= 12; i++)
+          for (const side of [-1, 1]) {
+            block(0xd0d5d2, i * 9.5 - 5, 6.6, -109 + side * 12, 0.79, 13.2, 0.79)
+          }
+        for (let i = -12; i <= 12; i++) {
+          const a = i * 0.102
+          block(
+            i % 4 ? 0x91b3be : 0xd9e4e6,
+            -5,
+            11 + 9 * Math.cos(a),
+            -109 + 16 * Math.sin(a),
+            242,
+            0.56,
+            1.85,
+          )
+        }
+        const sign = board(group, 'A M S T E R D A M', -5, 20.56, -109, 132, 11, '#98b7bf', '#bf3434')
+        sign.rotation.x = -Math.PI / 2
+        sign.rotation.z = Math.PI
         wing(0, 72, 256, 26, 21)
         for (const s of [-1, 1]) spire(s * 28, 77, 13, 44)
       }
@@ -712,7 +750,7 @@ export function buildPlaces(scene, inventory) {
       part('entree', 0, span / 2, 0.79, 0.96, 0.64)
     }
     batch.finish(group)
-    sites.push({ group, x, z, angle, l: L * 0.5, w: W * 0.5 })
+    sites.push({ group, x, z, angle, type, l: L * 0.5, w: W * 0.5 })
   }
   return {
     replaced,
@@ -723,6 +761,10 @@ export function buildPlaces(scene, inventory) {
           dz = z - s.z,
           c = Math.cos(s.angle),
           si = Math.sin(s.angle)
+        if (s.type === 'bijenkorf' && Math.hypot(x + 33671, z + 24424) < 10) return true
+        if (s.type === 'central' && Math.abs(dx * c + dz * si) < 141 && Math.abs(dz * c - dx * si + 114) < 17)
+          return true
+        if (s.type === 'amc') return amcContains(dx * c + dz * si, dz * c - dx * si)
         return Math.abs(dx * c + dz * si) < s.l + 2.2 && Math.abs(dz * c - dx * si) < s.w + 2.2
       })
     },

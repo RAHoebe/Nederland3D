@@ -19,13 +19,7 @@ export function miniature(mode) {
   const glass = 0x143553,
     ice = 0xf6fafb,
     blue = 0x1585d3
-  if (mode === 'boat') {
-    box(0x143553, 0, 0.066, 0, 0.95, 0.149, 0.27)
-    box(0xc25435, 0.03, 0.149, 0, 0.92, 0.076, 0.24)
-    box(ice, -0.3, 0.24, 0, 0.216, 0.135, 0.245)
-    box(glass, -0.3, 0.285, 0, 0.219, 0.05, 0.255)
-    box(0x2d88ac, 0.126, 0.214, 0, 0.53, 0.065, 0.187)
-  } else if (mode === 'flight') {
+  if (mode === 'flight') {
     paint(new T.CylinderGeometry(0.055, 0.078, 0.75, 9).rotateZ(-Math.PI / 2), ice, 0, 0.08, 0)
     paint(new T.SphereGeometry(0.073, 8, 6).scale(1.86, 0.94, 0.94), ice, 0.367, 0.08, 0)
     box(glass, 0.422, 0.125, 0, 0.056, 0.033, 0.116)
@@ -75,7 +69,7 @@ export function miniature(mode) {
   return mergeGeometries(parts)
 }
 export function magnified(view, state, mode) {
-  if (!state.enlarge) return false
+  if (!state.enlarge || mode === 'boat') return false
   const threshold = mode === 'train' ? 4300 : mode === 'flight' ? 3300 : 2800
   return view.d >= threshold
 }
@@ -86,7 +80,7 @@ export function symbols(scene, state) {
   function pool(mode) {
     if (!pools.has(mode)) {
       const mat = new T.MeshLambertMaterial({ vertexColors: true, fog: false, emissive: 0x121319 })
-      const mesh = new T.InstancedMesh(miniature(mode), mat, mode === 'bus' || mode === 'boat' ? 8500 : 1200)
+      const mesh = new T.InstancedMesh(miniature(mode), mat, mode === 'bus' ? 8500 : 1200)
       mesh.frustumCulled = false
       mesh.renderOrder = mode === 'flight' ? 53 : mode === 'train' ? 52 : 51
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -104,8 +98,8 @@ export function symbols(scene, state) {
     const occupied = new Set()
     for (const p of targets.values()) {
       if (
-        !['train', 'bus', 'flight', 'boat'].includes(p.kind) ||
-        (p.kind === 'boat' && !p.live && !p.ferry) ||
+        p.hidden ||
+        !['train', 'bus', 'flight'].includes(p.kind) ||
         Math.hypot(view.x - p.x, view.z - p.z) > view.d * 2.7
       )
         continue
@@ -115,11 +109,7 @@ export function symbols(scene, state) {
       if (!magnified(view, state, mode)) continue
       const length = Math.max(
         air ? 36 : train ? 76 : mode === 'bus' ? 12 : 28,
-        unit *
-          state.factor *
-          Math.max(0.61, density) *
-          (air ? 14 : train ? 16 : mode === 'boat' ? 6.7 : mode === 'bus' ? 6.2 : 10),
-        p.shipLength || 0,
+        unit * state.factor * Math.max(0.61, density) * (air ? 14 : train ? 16 : mode === 'bus' ? 6.2 : 10),
       )
       const angle = Number.isFinite(p.angle) ? p.angle : 0
       if (view.d > 3900) {
@@ -149,6 +139,7 @@ export function routeLabels(state, focus) {
     if (state.trainLabels || state.busLabels)
       for (const [id, p] of targets) {
         if (
+          p.hidden ||
           id === selected ||
           !(p.kind === 'train' ? state.trainLabels : p.kind === 'bus' && state.busLabels)
         )

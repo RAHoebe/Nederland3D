@@ -1,3 +1,4 @@
+import { aboveGround } from './nature.js'
 import { position } from './services.js'
 import { stopSigns } from './busSigns.js'
 import { roadLanes, onRoad, timetable } from './busLane.js'
@@ -97,6 +98,13 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       let p = along(path, d, 0)
       if (Math.hypot(p.x - view.x, p.z - view.z) > range || (view.d >= OVERVIEW_DISTANCE && !atlas.onLand(p)))
         continue
+      if (
+        mode === 'metro' &&
+        (!aboveGround(p) ||
+          !aboveGround(path.at(Math.max(0, d - 16))) ||
+          !aboveGround(path.at(Math.max(0, d - 32))))
+      )
+        continue
       if (mode === 'bus') {
         p = busPose(path, d, 1, p)
         if (!p) continue
@@ -144,7 +152,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
     lastBoard,
     lastOV
   const targets = new Map()
-  const city = streetLife(data, state, draw, cameraState, targets)
+  const city = streetLife(data, state, draw, cameraState, targets, local)
   const valleyProgress = new Map()
   function train(id, type, route, d, sign, source) {
     const count = type === 'ic' ? 6 : type === 'spr' ? 4 : 3
@@ -271,6 +279,13 @@ export function motion(scene, data, state, cameraState, local, atlas) {
         if (Math.hypot(p.x - cameraState().x, p.z - cameraState().z) > Math.max(1700, cameraState().d * 2.7))
           return
         if (cameraState().d >= OVERVIEW_DISTANCE && !atlas.onLand(p)) return
+        if (
+          mode === 'metro' &&
+          (!aboveGround(p) ||
+            !aboveGround(b.path.at(b.draw - 16 * b.sign)) ||
+            !aboveGround(b.path.at(b.draw - 32 * b.sign)))
+        )
+          return
         if (cameraState().d < OVERVIEW_DISTANCE) {
           if (mode === 'bus') {
             p = busPose(b.path, b.draw, b.sign, p)
@@ -331,11 +346,23 @@ export function motion(scene, data, state, cameraState, local, atlas) {
         if (!ride.ferry && ride.time <= ride.calls.at(-1).arrive) {
           const d = position(ride, ride.time)
           const raw = ride.path.at(d)
-          const bus = busPose(ride.path, d, 1, raw)
-          if (bus) draw.place('bus', bus, bus.angle)
+          const rail = ride.mode === 'metro' || ride.mode === 'tram'
+          const bus = rail ? raw : busPose(ride.path, d, 1, raw)
+          const hidden =
+            ride.mode === 'metro' &&
+            [0, 16, 32].some((off) => !aboveGround(ride.path.at(Math.max(0, d - off))))
+          if (rail && !hidden) {
+            for (let j = 0; j < (ride.mode === 'metro' ? 3 : 2) && d >= 16 * j; j++) {
+              const p = along(ride.path, d - 16 * j)
+              p.scale = 0.78
+              draw.place((ride.mode === 'metro' ? 'spr' : 'valley') + (j ? '' : 'Front'), p, p.angle)
+            }
+          } else if (!rail && bus) draw.place('bus', bus, bus.angle)
           const next = ride.calls.find((p) => p.arrive > ride.time)
           targets.set('ride', {
             ...(bus || raw),
+            mode: ride.mode,
+            hidden,
             path: ride.path,
             d,
             kind: 'bus',

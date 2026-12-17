@@ -1,14 +1,16 @@
+import { animals, landscape, localVisitors } from './nature.js'
+import { moorings } from './vessels.js'
 import { localHistory, historicHouse, specialBlock } from './oldTowns.js'
 import { lift, elevationAt, onShore, terrainGeometry, coastalTerrain, groundRelief } from './relief.js'
 import { landscapeMaterial } from './seasons.js'
-import { waterWidth, localBanks } from './water.js'
+import { waterWidth, localBanks, hasBank } from './water.js'
 import { roadLanes } from './busLane.js'
 import { OVERVIEW_DISTANCE } from './mapScale.js'
 import * as T from 'three'
 import { gunzipSync, strFromU8 } from 'fflate'
 import { Batch, Path, generator } from './geometry.js'
 import { town, detail } from './world.js'
-import { gardenSpace, parking } from './grounds.js'
+import { inside, gardenSpace, parking } from './grounds.js'
 import { holidayPark, inPark } from './locality.js'
 import { platforms } from './platforms.js'
 import { cityBlocks, gardens } from './district.js'
@@ -23,7 +25,7 @@ landscapeMaterial(terrain)
 landscapeMaterial(landMaterial)
 const shades = [
   0, 0x378ca0, 0x5d9c50, 0xa18b92, 0xeccd8f, 0x71a879, 0x99c25a, 0x94bd54, 0xc0c866, 0x74af54, 0xa9c97c,
-  0xb7b5a8, 0x61aa58, 0x8c9497, 0x7fbb5e, 0xeed89c, 0xb5c56b, 0x7d994d, 0x9c8688,
+  0xb7b5a8, 0x61aa58, 0x8c9497, 0x7fbb5e, 0xeed89c, 0xb5c56b, 0x7d994d, 0x9c8688, 0x9fa65b,
 ]
 const roadWidths = [10.8, 5.5, 9, 5.5, 8, 5.5, 7.8, 5, 6.6, 4.7, 5.8, 4, 5.5, 6, 6, 2.4, 1.8, 1.6, 4.2]
 const inner = (v) => Uint8Array.from(atob(v), (c) => c.charCodeAt(0))
@@ -50,6 +52,7 @@ export function unpackCell(encoded) {
 function groundMesh(features, group, seed, trees, tx, tz, distant = false) {
   // Separate land from elevated roads. Draw the fills from broad land use to
   // local vegetation, water and parking without touching the 3D depth buffer.
+  const env = landscape(tx + ',' + tz)
   const fills = new Map(),
     roads = []
   const positions = [],
@@ -121,7 +124,8 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false) {
     }
     if (k < 20) {
       if (pts.length < 4) continue
-      const priority = k >= 15 ? 1.8 : k === 10 || k === 11 ? k - 11 : k === 1 ? 15 : k === 13 ? 16 : k
+      const priority =
+        k === 19 ? 9.5 : k >= 15 ? 1.8 : k === 10 || k === 11 ? k - 11 : k === 1 ? 15 : k === 13 ? 16 : k
       if (!fills.has(priority)) fills.set(priority, [])
       const fill = fills.get(priority)
       const ring = pts.slice(0, -1).map(([x, z]) => new T.Vector2(x, z))
@@ -132,7 +136,8 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false) {
         const sample = ring.reduce((a, p) => a.add(p), new T.Vector2()).divideScalar(ring.length)
         if (!onShore(sample.x, sample.y)) tone.setHex(0x56b6be)
       }
-      if (k >= 15) tone.multiplyScalar(0.94 + seed() * 0.11)
+      if (k === 3 && env.park) tone.setHex(0x99828a)
+      if (k >= 15 && k !== 19) tone.multiplyScalar(0.94 + seed() * 0.11)
       if (k === 8 || k === 7) tone.multiplyScalar(0.84 + 0.25 * seed())
       const gaps = Array.isArray(holes)
         ? holes.map((p) => p.slice(0, -1).map(([x, z]) => new T.Vector2(x, z)))
@@ -142,14 +147,16 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false) {
       for (const { x, y } of points) vertex(x, h, y)
       for (const tri of triangles) {
         for (const v of tri) fill.push(first + v)
-        if (distant || (k !== 2 && k !== 9 && k !== 17 && k !== 16)) continue
+        if (distant) continue
+        const scrub = k === 19 || (env.park && (k === 3 || k === 4 || k === 5 || k === 7))
+        if (!scrub && k !== 2 && k !== 9 && k !== 17 && k !== 16) continue
         const [a, b, c] = tri.map((i) => points[i])
-        const forest = Math.abs(tx - 19) <= 1 && Math.abs(tz - 9) <= 1
+        const forest = env.park || (Math.abs(tx - 19) <= 1 && Math.abs(tz - 9) <= 1)
         const n = Math.min(
           forest ? 150 : 73,
           Math.floor(
             Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) /
-              (k === 2 ? (forest ? 130 : 260) : k === 17 ? 392 : 810) +
+              (scrub ? (k === 4 ? 1180 : 420) : k === 2 ? (forest ? 130 : 260) : k === 17 ? 392 : 810) +
               seed(),
           ),
         )
@@ -186,9 +193,33 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false) {
       )
       if (k < 27) strip(pts, 0.15, 0.149, 0xffeed3)
       if (k === 20) for (const side of [-1, 1]) strip(pts, 0.22, 0.151, 0xfff0cc, side * 4.74)
-      if (!distant && k !== 34 && k !== 20 && k !== 21 && k !== 38) {
+      if (!distant && k !== 34 && k !== 20 && k !== 21) {
         const path = new Path(pts)
-        if (path.length > 35) moving.push({ path, kind: k, seed: seed() })
+        if (path.length > 35 && k !== 38) moving.push({ path, kind: k, seed: seed() })
+        if (path.length > 22 && [30, 31, 32, 35, 36, 37, 38].includes(k)) {
+          const p = path.at(path.length / 2)
+          const local = inPark(p.x, p.z) ? 'camp' : localVisitors(env, p)
+          if (local && (k !== 38 || local === 'camp')) {
+            const slow = k === 30 || k === 31 || k === 32 || k === 38
+            const density = local === 'camp' ? 148 : 380
+            if (slow || k !== 35)
+              moving.push({
+                path,
+                kind: 36,
+                seed: seed(),
+                density,
+                edge: slow ? roadWidths[k - 20] * 0.46 : 0.37,
+              })
+            if (slow || k === 35)
+              moving.push({
+                path,
+                kind: 35,
+                seed: seed(),
+                density: density * 1.6,
+                edge: slow ? -roadWidths[k - 20] * 0.34 : 0.4,
+              })
+          }
+        }
       }
     }
   }
@@ -230,7 +261,16 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false) {
       if (x < c.left - limit || x > c.right + limit || z < c.top - limit || z > c.bottom + limit) return false
       return c.path.project(x, z).error < limit
     })
-  return { mesh, moving, obstructs }
+  return {
+    mesh,
+    moving,
+    obstructs,
+    piers: features.filter(([k]) => k === 36 || k === 37).map(([, line]) => line),
+    rings: [
+      ...polygons,
+      ...features.filter(([k]) => k === 1).map(([, ring, holes]) => [ring, ...(holes || [])]),
+    ],
+  }
 }
 function release(tile) {
   tile.group.removeFromParent()
@@ -245,6 +285,7 @@ function release(tile) {
 export function localMap(scene, encoded, woods = {}) {
   const updatePlatforms = platforms(scene)
   const cache = new Map()
+  const docks = moorings(cache)
   const localSites = new Map()
   for (const p of heritage) {
     const key = Math.floor(p.x / 1000) + ',' + Math.floor(p.z / 1000)
@@ -266,6 +307,15 @@ export function localMap(scene, encoded, woods = {}) {
     }
   }
   function lookup(u, v, key) {
+    const encoded = lookupPack(u, v, key)
+    if (encoded) return encoded
+    // Pure water and reed cells can be absent from the building/road archive.
+    const zone = Math.floor(u / 20) + '_' + Math.floor(v / 20)
+    if (!index[zone] || typeof index[zone] === 'object' || loaded.has(zone)) {
+      if (landscape(key).marsh || hasBank(key) || woods[key]) return true
+    }
+  }
+  function lookupPack(u, v, key) {
     const zone = Math.floor(u / 20) + '_' + Math.floor(v / 20)
     const info = index[zone]
     if (!info) return
@@ -284,15 +334,28 @@ export function localMap(scene, encoded, woods = {}) {
   }
   const visible = []
   function load(tx, tz, key, distant = false) {
-    const { blocks, features, outlines } = unpackCell(lookup(tx, tz, key))
+    const encoded = lookup(tx, tz, key)
+    const { blocks, features, outlines } =
+      encoded === true ? { blocks: [], features: [], outlines: [] } : unpackCell(encoded)
     if (woods[key]) features.push(...JSON.parse(strFromU8(gunzipSync(inner(woods[key])))))
     features.push(...coastalTerrain(key))
+    const env = landscape(key)
+    if (env.marsh) features.push(...env.marsh)
     const seed = generator(7531 + tx * 1777 + tz * 523)
     const group = new T.Group(),
       trees = []
     scene.add(group)
-    const { mesh, moving, obstructs } = groundMesh(features, group, seed, trees, tx, tz, distant)
-    if (distant) return { tx, tz, group, mesh, moving, parts: new Map(), distant }
+    docks.changed()
+    const { mesh, moving, obstructs, rings, piers } = groundMesh(
+      features,
+      group,
+      seed,
+      trees,
+      tx,
+      tz,
+      distant,
+    )
+    if (distant) return { tx, tz, group, mesh, moving, rings, piers, parts: new Map(), distant }
     const parts = new Map()
     const part = (x, z) => {
       const u = Math.floor(x / 250),
@@ -334,6 +397,7 @@ export function localMap(scene, encoded, woods = {}) {
         Math.abs((x + 18970) * 0.5 + (z - 7188) * 0.866) < 215
       if (
         traits[id].hidden ||
+        Math.hypot(x + 33754, z + 24348) < 11 ||
         (holiday && (inPark(x, z) || (Math.hypot(x - 19322, z - 9671) < 34 && b[2] * b[3] > 230))) ||
         (platform && b[2] * b[3] < 375) ||
         sights.occupied(x, z) ||
@@ -383,7 +447,19 @@ export function localMap(scene, encoded, woods = {}) {
           t.gardens.push([b, id, left <= right ? -1 : 1, Math.min(left, right)])
       }
     }
+    if (env.animals && !inCore(...env.animals)) {
+      const obstacles = features
+        .filter(([k]) => k === 1 || k === 13 || k >= 20)
+        .map(([k, ring, holes]) => ({ k, ring, holes, path: new Path(ring) }))
+      const [x, z] = env.animals
+      const clear = obstacles.every(({ k, ring, holes, path }) => {
+        if (k === 1 || k === 13) return !inside(x, z, ring) || holes?.some((h) => inside(x, z, h))
+        return path.project(x, z).error > 11 + (roadWidths[k - 20] || 5) / 2
+      })
+      if (clear) animals(env.animals, part, obstructs)
+    }
     for (const [x, z, kind] of trees) {
+      if (env.animals && Math.hypot(x - env.animals[0], z - env.animals[1]) < 10) continue
       if (
         inCore(x, z) ||
         (holiday && inPark(x, z)) ||
@@ -392,6 +468,29 @@ export function localMap(scene, encoded, woods = {}) {
         obstructs(x, z, 1.5)
       )
         continue
+      if ([3, 4, 5, 7, 19].includes(kind)) {
+        const reed = kind === 19 || kind === 5
+        const b = part(x, z).basic
+        const h = reed ? 1.5 : kind === 4 ? 0.4 : 0.59
+        for (let i = 0; i < 5; i++) {
+          const colour = reed
+            ? [0x878d40, 0xb5ab59, 0x939c56]
+            : kind === 3
+              ? [0x795171, 0xac699e, 0x758542]
+              : [0x718444, 0xa0ad55, 0xd3c58a]
+          b.add(
+            reed ? 'pine' : 'ball',
+            colour[i % 3],
+            x + seed() * 2,
+            h * 0.45,
+            z + seed() * 2,
+            reed ? 0.45 : 1.55,
+            h * (0.65 + seed() * 0.67),
+            reed ? 0.48 : 1.42,
+          )
+        }
+        continue
+      }
       if (kind === 16 || kind === 17) {
         const b = part(x, z).basic
         for (let n = 0; n < 3; n++)
@@ -410,7 +509,7 @@ export function localMap(scene, encoded, woods = {}) {
       const t = part(x, z),
         h = 5 + seed() * 7,
         w = h * 0.61,
-        style = Math.floor(seed() * 3)
+        style = Math.floor(seed() * (env.park ? 2 : 3))
       t.groves.push([x, z, w, h, style, seed() * 6.28])
       t.simple.box(0x875b37, x, h * 0.26, z, 0.52, h * 0.5, 0.52)
       t.simple.add(
@@ -437,7 +536,7 @@ export function localMap(scene, encoded, woods = {}) {
         .map(([k, p]) => [roadWidths[k - 20], p]),
     )
     lift(group)
-    return { tx, tz, group, mesh, moving, parts, lane }
+    return { tx, tz, group, mesh, moving, rings, piers, parts, lane }
   }
   let frame = 0
   function update(x, z, d, travelling) {
@@ -500,19 +599,20 @@ export function localMap(scene, encoded, woods = {}) {
     )
     const occupied = new Map()
     for (const t of visible)
-      for (const { path, kind, seed } of t.moving) {
+      for (const { path, kind, seed, density, edge } of t.moving) {
         const walk = kind === 33 || kind === 36 || kind === 37,
           cycle = kind === 35,
           highway = kind === 20
         if (walk || cycle ? !state.people : !state.car) continue
         const n = Math.floor(
-          path.length / (walk ? (kind === 33 ? 8 : 127) : highway ? 41 : cycle ? 94 : 153) + seed,
+          path.length / (density || (walk ? (kind === 33 ? 8 : 127) : highway ? 41 : cycle ? 94 : 153)) +
+            seed,
         )
         for (let i = 0; i < n; i++) {
           const d =
             (clock * (walk ? 1.27 : cycle ? 4 : highway ? 26 : 7) + path.length * (seed + i / n)) %
             path.length
-          const p = path.at(d, highway ? ((i % 3) - 1) * 3.1 : walk ? 0.55 : cycle ? 0.41 : 1.26)
+          const p = path.at(d, edge ?? (highway ? ((i % 3) - 1) * 3.1 : walk ? 0.55 : cycle ? 0.41 : 1.26))
           if (inCore(p.x, p.z) || Math.hypot(view.x - p.x, view.z - p.z) > 1050) continue
           if (
             buses.some(
@@ -559,5 +659,5 @@ export function localMap(scene, encoded, woods = {}) {
       }
     return best
   }
-  return { update, traffic, lane }
+  return { update, traffic, lane, berth: docks.place }
 }

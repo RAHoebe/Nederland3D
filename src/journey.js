@@ -1,3 +1,6 @@
+import { Line2 } from 'three/addons/lines/Line2.js'
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import * as T from 'three'
 import { Batch, Path } from './geometry.js'
 import { departures, serviceDays, position, hhmm } from './services.js'
@@ -68,8 +71,11 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
       if (ferry && i === calls.length - 1) c.d = path.length
       last = c.d
     }
-    const title = (ferry ? 'Veer ' + id[2] : 'Bus ' + line[2]) + ' · ' + to
+    const mode = ferry ? 'boat' : line[5] === 1 ? 'metro' : line[5] === 0 ? 'tram' : 'bus'
+    const title =
+      (ferry ? 'Veer ' + id[2] : { metro: 'Metro ', tram: 'Tram ', bus: 'Bus ' }[mode] + line[2]) + ' · ' + to
     const trip = {
+      mode,
       ferry,
       path,
       calls,
@@ -196,53 +202,65 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
     board(...hit)
     return true
   }
-  const canvas = el('routePath'),
-    ctx = canvas.getContext('2d')
+  // These lines participate in the scene depth test, including all instanced
+  // vehicles. Keep a fixed screen width while zooming.
+  const strokes = [
+    [0xfffaf0, 7],
+    [0x008783, 4],
+  ].map(([color, linewidth]) => {
+    const mesh = new Line2(
+      new LineGeometry(),
+      new LineMaterial({ color, linewidth, transparent: true, opacity: 0.85, depthWrite: false }),
+    )
+    return mesh
+  })
+  const markers = new T.Points(
+    new T.BufferGeometry(),
+    new T.PointsMaterial({
+      color: 0xffdd66,
+      size: 6,
+      sizeAttenuation: false,
+      transparent: true,
+      depthWrite: false,
+    }),
+  )
+  const overlay = [...strokes, markers]
+  overlay.forEach((m, i) => {
+    m.visible = false
+    m.renderOrder = 10 + i
+    scene.add(m)
+  })
+  let previousPath, previousCalls
   function outline(selected) {
     const t = moving.targets.get(selected)
     const path = t?.path || route?.path
-    if (!path?.points || path.points.length < 2) {
-      canvas.hidden = true
-      return
-    }
-    canvas.hidden = false
-    if (canvas.width !== innerWidth || canvas.height !== innerHeight) {
-      canvas.width = innerWidth
-      canvas.height = innerHeight
-    }
-    ctx.clearRect(0, 0, innerWidth, innerHeight)
-    if (t && t.ferry && selected === 'ride') {
-      canvas.hidden = true
-      return
-    }
-    ctx.beginPath()
-    let drawing = false
-    for (const [x, z] of path.points) {
-      const [u, v, ok] = project(x, elevationAt(x, z) + 0.45, z)
-      if (ok) {
-        if (drawing) ctx.lineTo(u, v)
-        else ctx.moveTo(u, v)
+    const show = path?.points?.length > 1 && !(t?.ferry && selected === 'ride')
+    for (const m of overlay) m.visible = !!show
+    if (!show) return
+    const stops = route?.calls || data.calls[t?.index]
+    if (path === previousPath && stops === previousCalls) return
+    previousPath = path
+    previousCalls = stops
+    const coords = []
+    for (let i = 0; i < path.points.length; i++) {
+      const [x, z] = path.points[i],
+        [u, v] = path.points[Math.max(0, i - 1)]
+      const n = Math.max(1, Math.ceil(Math.hypot(u - x, v - z) / 24))
+      for (let j = 1; j <= n; j++) {
+        const a = u + ((x - u) * j) / n,
+          b = v + ((z - v) * j) / n
+        coords.push(a, elevationAt(a, b) + 0.34, b)
       }
-      drawing = ok
     }
-    ctx.lineJoin = ctx.lineCap = 'round'
-    ctx.strokeStyle = '#fff9'
-    ctx.lineWidth = 7
-    ctx.stroke()
-    ctx.strokeStyle = '#008783ce'
-    ctx.lineWidth = 4
-    ctx.stroke()
-    const calls = route?.calls || data.calls[t?.index]?.map(([d]) => path.at(d)) || []
-    for (const { x, z } of calls) {
-      const [u, v, ok] = project(x, elevationAt(x, z) + 0.68, z)
-      if (!ok) continue
-      ctx.beginPath()
-      ctx.arc(u, v, 4, 0, Math.PI * 2)
-      ctx.fillStyle = '#ffe474'
-      ctx.fill()
-      ctx.lineWidth = 2
-      ctx.stroke()
+    for (const line of strokes) {
+      line.geometry.dispose()
+      line.geometry = new LineGeometry().setPositions(coords)
     }
+    const calls = route?.calls || stops?.map(([d]) => path.at(d)) || []
+    markers.geometry.dispose()
+    markers.geometry = new T.BufferGeometry().setFromPoints(
+      calls.map(({ x, z }) => new T.Vector3(x, elevationAt(x, z) + 0.39, z)),
+    )
   }
   function step(view, dt) {
     group.visible = state.ferries && view.d < 2800
@@ -265,12 +283,31 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
         }
       nextRefresh = now + 10000
     }
+    const reports = []
+    if (view.d < 2800 && state.ferries)
+      for (const p of moving.targets.values()) {
+        if (p.kind === 'boat' && p.live) reports.push(p)
+      }
     function show(trip, time, id) {
       if (time > trip.calls.at(-1).arrive) return
       const d = position(trip, time),
-        p = trip.path.at(d)
+        inset = Math.min(trip.path.length / 2, 13.2 * trip.size),
+        p = trip.path.at(Math.max(inset, Math.min(trip.path.length - inset, d)))
       if (id !== 'ride' && Math.hypot(view.x - p.x, view.z - p.z) > Math.max(1200, view.d * 1.7)) return
-      if (view.d < 2800 || !state.enlarge) {
+      if (id !== 'ride') {
+        if (view.d >= 2800 || state.ride?.path === trip.path) return
+        // Prefer a reported IJ ferry on this crossing to a second timetable
+        // estimate. Elsewhere at least leave room around all live hulls.
+        if (
+          reports.some(
+            (q) =>
+              Math.hypot(q.x - p.x, q.z - p.z) < 13 * trip.size + q.shipLength / 2 ||
+              (/^IJ[ -]?VEER/i.test(q.title) && trip.path.project(q.x, q.z).error < 38),
+          )
+        )
+          return
+      }
+      if (view.d < 2800) {
         if (!ships[used]) {
           ships[used] = vessel()
           scene.add(ships[used])
@@ -310,7 +347,7 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
       state.ride = null
       route = null
       panel.hidden = true
-      canvas.hidden = true
+      for (const mesh of overlay) mesh.visible = false
     },
   }
 }

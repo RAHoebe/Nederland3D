@@ -13,6 +13,8 @@ export const heritage = records.map(([city, name, type, x, z, length, width, ang
   camera: [x, z, range, -angle - 0.48, 0.47, type === 'mill' ? 9 : 5],
 }))
 export const attractions = [
+  ['Amsterdam', 'Amsterdam UMC locatie AMC', 'amc', -29380, -15608, 351, 306, -0.4712, 583],
+  ['Amsterdam', 'De Bijenkorf', 'bijenkorf', -33712, -24433, 112, 40, 2.259, 165],
   ['Rotterdam', 'Euromast', 'euromast', -62982, 27663, 29, 27, 2.4, 410],
   ['Groningen', 'Martinitoren', 'martini', 80830, -118545, 18, 17, 1.198, 259],
   ['Groningen', 'Martinikerk', 'basilica', 80877, -118561, 84, 42, 2.795, 259],

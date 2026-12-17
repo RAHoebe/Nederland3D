@@ -5,6 +5,7 @@ export function loadBanks([grid, waters]) {
   cells = grid
   overviewWater = waters
 }
+export const hasBank = (key) => !!cells[key]
 export function localBanks(key) {
   return cells[key]
     ? JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob(cells[key]), (c) => c.charCodeAt(0)))))
