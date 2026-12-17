@@ -244,7 +244,7 @@ function placePicker() {
         ['Bospark Ede', [19312, 9530, 635, -0.42, 0.73]],
         ['Bospark Ede · chalet aan de vijver', [19188, 9409, 35, -0.18, 0.52, 1.7]],
         ['Bekensteinselaan · appartementen', [106, 375, 78, -0.34, 0.44, 6]],
-        ['PLUS · Arnhemseweg', [-95, 236, 48, 1.1, 0.37, 4]],
+        ['PLUS · Arnhemseweg', [-95, 238, 45, 1.48, 0.71, 5.5]],
         ['Bankgebouw · Stadsring', [11, 201, 125, 2.77, 0.57, 9]],
         ['Park Randenbroek', [711, 535, 189, 0.32, 0.49]],
         ['Elisabeth Groen', [880, 1040, 480, 0.31, 0.64]],
