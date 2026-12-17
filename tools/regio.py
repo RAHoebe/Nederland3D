@@ -1,0 +1,148 @@
+"""Extract NL transport and regional features. Run from the repository with
+python tools/regio.py nederland.pbf workdir, followed by tiles.py.
+The intermediate files are deliberately kept outside the git checkout.
+"""
+
+import json
+import sys
+import osmium as o
+from pathlib import Path
+
+src, folder = sys.argv[1:3]
+base = Path(folder)
+target = base / "features.ndjson"
+factory = o.geom.GeoJSONFactory()
+
+
+def xy(lon, lat):
+    return round((lon - 5.387) * 68430), round((52.154 - lat) * 111270)
+
+
+def inside(lon, lat, r):
+    return ((lon - 5.387) * 68430) ** 2 + ((52.154 - lat) * 111270) ** 2 < r * r
+
+
+ways = [
+    "motorway",
+    "motorway_link",
+    "trunk",
+    "trunk_link",
+    "primary",
+    "primary_link",
+    "secondary",
+    "secondary_link",
+    "tertiary",
+    "tertiary_link",
+    "residential",
+    "living_street",
+    "unclassified",
+    "pedestrian",
+    "busway",
+    "cycleway",
+]
+land = [
+    "forest",
+    "residential",
+    "industrial",
+    "commercial",
+    "retail",
+    "recreation_ground",
+    "orchard",
+    "allotments",
+    "grass",
+    "farmland",
+    "meadow",
+]
+filters = (
+    [("highway", i) for i in ways]
+    + [("landuse", i) for i in land]
+    + [("natural", i) for i in ["water", "wood", "heath", "sand", "wetland"]]
+    + [("leisure", i) for i in ["park", "pitch", "golf_course"]]
+    + [("waterway", i) for i in ["river", "canal", "stream"]]
+    + [("railway", "rail"), ("railway", "station"), ("railway", "halt")]
+)
+features = o.filter.TagFilter(*filters)
+places = []
+for n in o.FileProcessor(src, o.osm.NODE).with_filter(
+    o.filter.TagFilter(
+        ("railway", "station"),
+        ("railway", "halt"),
+        ("place", "city"),
+        ("place", "town"),
+        ("place", "village"),
+    )
+):
+    name = n.tags.get("name")
+    if not name or not n.location.valid():
+        continue
+    kind = n.tags.get("railway") or n.tags.get("place")
+    if kind == "village" and not inside(n.lon, n.lat, 51000):
+        continue
+    if "subway" == n.tags.get("station") or n.tags.get("tram") == "yes":
+        continue
+    places.append([kind, name, *xy(n.lon, n.lat)])
+(base / "places-nl.json").write_text(json.dumps(places))
+print("locations", len(places), flush=True)
+# Use the fast native location index. First stream non-building features so the
+# national layer can be processed while the second pass extracts addresses.
+for buildings in [False, True]:
+    out = (base / "houses.ndjson") if buildings else target
+    count = 0
+    with out.open("w", encoding="utf8") as f:
+        for w in (
+            o.FileProcessor(src)
+            .with_locations("sparse_mem_array")
+            .with_filter(o.filter.EntityFilter(o.osm.WAY))
+            .with_filter(o.filter.KeyFilter("building") if buildings else features)
+        ):
+            nodes = w.nodes
+            if len(nodes) < 2:
+                continue
+            n = nodes[0]
+            if not n.location.valid():
+                continue
+            near = inside(n.lon, n.lat, 51500)
+            if buildings:
+                if not near or not w.is_closed() or len(nodes) < 4:
+                    continue
+                typ = w.tags.get("building")
+                if typ in ("shed", "garage", "garages", "roof", "carport", "greenhouse", "hut", "barn"):
+                    continue
+                tag = [
+                    "b",
+                    w.tags.get("building:levels", ""),
+                    w.tags.get("height", ""),
+                    typ,
+                    w.tags.get("name", ""),
+                ]
+            else:
+                t = w.tags
+                if t.get("railway") == "rail":
+                    if t.get("service") and (not near or t.get("service") != "crossover"):
+                        continue
+                    tag = ["r", t.get("ref", "")]
+                elif t.get("highway") in ways:
+                    k = ways.index(t.get("highway"))
+                    if not near and k > 0:
+                        continue
+                    tag = ["h", k, t.get("ref", "")]
+                elif t.get("waterway") in ("river", "canal", "stream"):
+                    if not near and t.get("waterway") != "river":
+                        continue
+                    tag = ["w", t.get("waterway")]
+                elif w.is_closed() and len(nodes) >= 4:
+                    if not near and t.get("natural") != "water":
+                        continue
+                    tag = ["p", t.get("natural") or t.get("landuse") or t.get("leisure")]
+                else:
+                    continue
+            try:
+                geom = factory.create_linestring(w)
+            except RuntimeError:
+                continue
+            f.write("[" + json.dumps(tag, separators=(",", ":")) + "," + geom + "]\n")
+            count += 1
+            if count % 250000 == 0:
+                print(out.name, count, flush=True)
+    print(out.name, count, flush=True)
+    (base / (out.name + ".ok")).write_text(str(count))

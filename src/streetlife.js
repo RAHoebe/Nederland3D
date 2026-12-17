@@ -78,9 +78,11 @@ export function streetLife(data, state, draw, camera, targets) {
   const busPositions = []
   function crowd(dt) {
     const view = camera()
-    if (view.d > 1600) return
+    if (view.d > 1600 || view.x < -5000 || view.x > 8200 || view.z < -6800 || view.z > 4500) return
     busPositions.length = 0
-    for (const t of targets.values()) if (t.kind === 'bus') busPositions.push(t)
+    for (const t of targets.values())
+      if (t.kind === 'bus' && Math.abs(t.x - view.x) < 2700 && Math.abs(t.z - view.z) < 2700)
+        busPositions.push(t)
     const cells = new Map()
     const own = (x, z) => Math.floor(x / 9) * 65536 + Math.floor(z / 9)
     for (const item of people) {

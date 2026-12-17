@@ -55,7 +55,222 @@ export function buildPlaces(scene, inventory) {
       block(slate, x, h + 0.13, z, l + 0.4, 0.36, w + 0.4)
       block(sandstone, x, h - 0.18, z, l + 0.52, 0.23, w + 0.52)
     }
-    if (type === 'joris') {
+    if (type === 'dom' || type === 'eusebius') {
+      const dom = type === 'dom'
+      const tx = dom ? 0 : -L * 0.4
+      if (!dom) {
+        nave(5, 0, L - 11, 34, 21)
+        for (const s of [-1, 1]) nave(4, 15 * s, L - 20, 21, 10)
+        nave(9, 0, W, 32, 14, quarter)
+      }
+      const stone = dom ? 0xa38b75 : 0xccb28f
+      for (const [bottom, height, width] of [
+        [0, 39, 18],
+        [39, 31, 14],
+      ]) {
+        block(stone, tx, bottom + height / 2, 0, width, height, width)
+        for (const side of [-1, 1]) {
+          for (let j = -1; j <= 1; j++) {
+            const mid = bottom + height * 0.56
+            for (const flip of [false, true]) {
+              const u = j * width * 0.245,
+                v = side * width * 0.506
+              block(
+                coal,
+                tx + (flip ? v : u),
+                mid,
+                flip ? u : v,
+                flip ? 0.25 : width * 0.15,
+                height * 0.56,
+                flip ? width * 0.15 : 0.25,
+              )
+              block(
+                sandstone,
+                tx + (flip ? v * 1.03 : u),
+                mid,
+                flip ? u : v * 1.03,
+                flip ? 0.28 : 0.28,
+                height * 0.6,
+                0.28,
+              )
+            }
+          }
+          for (const s of [-1, 1]) {
+            block(
+              0x887568,
+              tx + side * width * 0.47,
+              bottom + height / 2,
+              s * width * 0.47,
+              1.83,
+              height + 3,
+              1.83,
+            )
+            batch.add(
+              'cap',
+              slate,
+              tx + side * width * 0.47,
+              bottom + height + 3.1,
+              s * width * 0.47,
+              2,
+              4,
+              2,
+            )
+          }
+        }
+        for (const y of [bottom + height - 0.6, bottom + height - 2.1])
+          block(sandstone, tx, y, 0, width + 1.6, 0.64, width + 1.6)
+      }
+      for (const side of [-1, 1]) {
+        for (let j = 0; j < 12; j++) {
+          const a = (j * Math.PI) / 6
+          block(0xf4cd66, tx + 2.18 * Math.cos(a), 65.8 + 2.18 * Math.sin(a), side * 7.31, 0.38, 0.38, 0.22)
+        }
+        block(coal, tx, 65.8, side * 7.11, 5.3, 5.3, 0.22)
+        block(0xf4cd66, tx, 66.55, side * 7.34, 0.16, 1.63, 0.18)
+        block(0xf4cd66, tx + 0.56, 65.8, side * 7.34, 1.23, 0.16, 0.18)
+      }
+      if (dom) {
+        batch.add('pillar', coal, 0, 84, 0, 11.6, 28, 11.6)
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4
+          for (const j of [-0.135, 0.135])
+            block(stone, 6 * Math.cos(a + j), 84.4, 6 * Math.sin(a + j), 0.87, 29, 0.87, a)
+          batch.add('cap', slate, 6 * Math.cos(a), 99, 6 * Math.sin(a), 1.2, 5, 1.2)
+        }
+        for (const y of [71, 75, 92, 98]) batch.add('pillar', sandstone, 0, y, 0, 14.4, 1, 14.4)
+        batch.add('pine', slate, 0, 103.6, 0, 13, 10.3, 13)
+        batch.add('pillar', 0xffce68, 0, 110, 0, 0.4, 4.64, 0.4)
+      } else {
+        block(0xc8b59f, tx, 80, 0, 12, 20, 12)
+        for (const s of [-1, 1]) {
+          block(glass, tx + s * 7, 74, 0, 5, 3.8, 4, 0, windowGlass)
+          for (let i = -3; i <= 3; i++) block(coal, tx + i * 1.48, 80, s * 6.1, 0.64, 17, 0.4)
+        }
+        batch.add('cap', slate, tx, 91.4, 0, 12.4, 3.2, 12.4)
+      }
+    } else if (type === 'wave' || type === 'central') {
+      const wave = type === 'wave'
+      // The glass concourse is above the platforms so trains can pass beneath.
+      if (wave) {
+        block(0x6a8a91, 0, 10, 0, L, 1.4, W)
+        for (let i = -60; i <= 60; i++) {
+          const x = (i * L) / 121,
+            y = 22.8 + 3.1 * Math.cos(i * 0.15)
+          const next = 22.8 + 3.1 * Math.cos((i + 1) * 0.15)
+          const a = Math.atan2(next - y, L / 121)
+          const strip = new T.Mesh(
+            new T.BoxGeometry(L / 121 + 0.18, 1.4, W + 4),
+            new T.MeshLambertMaterial({ color: i % 11 === 0 ? 0xc1ebed : 0xeee9d9 }),
+          )
+          strip.position.set(x, y, 0)
+          strip.rotation.z = a
+          strip.castShadow = true
+          group.add(strip)
+          for (const s of [-1, 1]) {
+            block(0x6499ab, x, (10 + y) / 2, s * W * 0.5, L / 121 + 0.01, y - 10, 0.6, 0, windowGlass)
+            block(coal, x, (10 + y) / 2, s * (W * 0.5 + 0.35), 0.15, y - 10, 0.26)
+          }
+        }
+      } else {
+        for (const j of [-1, 0, 1])
+          for (let i = -14; i <= 14; i++) {
+            const a = i * 0.091
+            block(
+              i % 4 ? 0x729ba2 : 0xbcced0,
+              0,
+              9 + 19 * Math.cos(a),
+              j * 47 - 14 + 22 * Math.sin(a),
+              L,
+              1.55,
+              2.4,
+            )
+          }
+        wing(0, 72, 256, 26, 21)
+        for (const s of [-1, 1]) spire(s * 28, 77, 13, 44)
+      }
+    } else if (type === 'dudok') {
+      const ochre = 0xd5a965
+      for (const [x, z, l, h, w] of [
+        [0, 0, 56, 13, 32],
+        [17, 17, 24, 17, 20],
+        [-17, -18, 26, 9, 23],
+        [0, 20, 62, 7, 9],
+        [-12, 12, 10, 47, 10],
+      ]) {
+        hall(x, z, l, h, w, ochre)
+        block(0x413b32, x, h + 0.19, z, l + 2.6, 0.57, w + 2.6)
+        for (const side of [-1, 1])
+          for (let y = 4; y < Math.min(h, 17); y += 4)
+            block(glass, x, y, z + side * w * 0.505, l * 0.91, 1.45, 0.32, 0, windowGlass)
+      }
+      for (let i = 0; i < 4; i++) block(coal, -15 + 2 * i, 39, 17.1, 0.82, 8, 0.35)
+      block(0x458995, 5, 0.12, 33, 45, 0.13, 11)
+    } else if (type === 'kunstlinie') {
+      hall(0, 0, L, 7, W, 0xd7e2de)
+      for (const [x, z, l, h, w] of [
+        [-21, -18, 41, 26, 37],
+        [17, 19, 29, 17, 25],
+        [27, -16, 16, 13, 22],
+      ])
+        hall(x, z, l, h, w, 0xb7ccc9)
+      for (let i = -25; i <= 25; i++)
+        block(glass, i * 2, 3.4, W * 0.5 + 0.15, 1.85, 5.9, 0.13, 0, windowGlass)
+    } else if (type === 'agora') {
+      block(glass, 0, 4, 0, 52, 8, 56)
+      const geo = new T.IcosahedronGeometry(1, 0)
+      const mesh = new T.Mesh(geo, new T.MeshStandardMaterial({ color: 0xff781d, flatShading: true }))
+      mesh.scale.set(39, 16, 41)
+      mesh.rotation.y = 0.54
+      mesh.position.y = 15
+      mesh.castShadow = true
+      group.add(mesh)
+      block(0xe4591e, 6, 25, -8, 24, 18, 26, 0.22)
+    } else if (type === 'palace' || type === 'museum') {
+      const museum = type === 'museum'
+      const h = museum ? 31 : Math.min(23, L * 0.19)
+      wing(0, -W * 0.28, L * 0.88, h, W * 0.22)
+      for (const s of [-1, 1]) {
+        wing(s * L * 0.4, W * 0.05, W * 0.74, h * 0.76, L * 0.117, quarter)
+        for (const j of [-1, 1]) wing(s * L * 0.335, W * 0.28 * j, L * 0.145, h * 0.94, W * 0.185)
+        if (museum) {
+          wing(s * L * 0.245, W * 0.35, L * 0.415, h, W * 0.21)
+          spire(s * 16, W * 0.35, 11, 55)
+          for (const j of [1, -1]) spire(s * L * 0.4, W * 0.33 * j, 9, 38)
+        }
+      }
+      if (museum) {
+        block(brick, 0, 22, W * 0.35, 30, 18, 22)
+        batch.add('roof', slate, 0, 31, W * 0.35, 32, 9, 24)
+      } else {
+        wing(0, -W * 0.28, L * 0.32, h * 1.23, W * 0.31)
+        for (const s of [-1, 1]) for (let j = -3; j <= 3; j++) tree(s * L * 0.25, j * W * 0.068 + W * 0.13, 6)
+      }
+    } else if (type === 'dome') {
+      batch.add('pillar', brick, 0, 9, 0, 30, 18, 30)
+      batch.add('ball', 0x598674, 0, 19, 0, 32, 23, 32)
+      batch.add('pillar', sandstone, 0, 33, 0, 5.5, 8, 5.5)
+      batch.add('pine', slate, 0, 40, 0, 7, 8, 7)
+      for (let i = 0; i < 16; i++) {
+        const a = (i * Math.PI) / 8
+        block(sandstone, 15 * Math.cos(a), 9, 15 * Math.sin(a), 1, 19, 1, a)
+      }
+    } else if (type === 'gate') {
+      for (const s of [-1, 1]) block(brick, s * 5.7, 4, 0, 6.6, 8, 6)
+      block(brick, 0, 9, 0, 18, 6, 6)
+      batch.add('roof', slate, 0, 12, 0, 7, 5, 18.4, quarter)
+      spire(0, 0, 2.9, 11, 12)
+    } else if (type === 'gothic') {
+      hall(0, 0, L, 14, W, 0xe2ceac)
+      batch.add('roof', slate, 0, 14, 0, W + 1, 9, L + 0.8, quarter)
+      for (const s of [-1, 1]) {
+        for (let i = -5; i <= 5; i++)
+          for (const y of [4, 10]) {
+            block(glass, i * 3.48, y, s * 6.12, 1.35, 3.8, 0.26, 0, windowGlass)
+            for (const side of [-1, 1]) block(0xaa3227, i * 3.48 + side * 1.05, y, s * 6.14, 0.6, 3, 0.17)
+          }
+        for (const j of [-1, 1]) spire(s * 20, j * 5, 2.2, 15, 12)
+      }
+    } else if (type === 'joris') {
       // Three parallel ridges, longer choir, tower embedded in the southern nave.
       nave(-8, -11.32, 57, 24.3, 11.55)
       nave(-2, 0, 69, 26.8, 11.62)
@@ -260,7 +475,7 @@ export function buildPlaces(scene, inventory) {
     replaced,
     occupied(x, z) {
       return sites.some((s) => {
-        if (Math.abs(x - s.x) > 93 || Math.abs(z - s.z) > 93) return false
+        if (Math.abs(x - s.x) > s.l + s.w + 3 || Math.abs(z - s.z) > s.l + s.w + 3) return false
         const dx = x - s.x,
           dz = z - s.z,
           c = Math.cos(s.angle),

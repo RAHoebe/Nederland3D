@@ -144,7 +144,13 @@ export function sources(state) {
       const count = data.treinen.filter(
         (t) => t.lat > 52.139 && t.lat < 52.1885 && t.lng > 5.3552 && t.lng < 5.4647,
       ).length
-      nsInfo = 'NS · ' + count + ' posities in de regio · ' + new Date().toLocaleTimeString('nl-NL')
+      nsInfo =
+        'NS · ' +
+        data.treinen.length +
+        ' landelijk · ' +
+        count +
+        ' rond Amersfoort · ' +
+        new Date().toLocaleTimeString('nl-NL')
       if (first) boards(token)
     } catch (error) {
       if (token !== session) return

@@ -9,6 +9,7 @@ import sys
 from shapely.geometry import LineString
 
 source = Path(sys.argv[1])
+region = '--regio' in sys.argv
 
 
 
@@ -25,7 +26,9 @@ with table('routes') as stream:
 points = defaultdict(list)
 with table('shapes') as stream:
     for sid, seq, lat, lon, *_ in csv.reader(stream):
-        if not '52.10' < lat < '52.22' or not '5.31' < lon < '5.51':
+        if region:
+            if not ('51.68' < lat < '52.63' and '4.62' < lon < '6.15'):continue
+        elif not '52.10' < lat < '52.22' or not '5.31' < lon < '5.51':
             continue
         points[sid].append((int(seq), (float(lon)-5.387)*68430, (52.154-float(lat))*111270))
 
@@ -39,7 +42,7 @@ with table('trips') as stream:
             # Split at gaps to avoid drawing straight lines over omitted parts of the feed.
             pieces, run = [], []
             for seq, x, z in source_points:
-                if not (-2220<x<5360 and -3880<z<1710):
+                if not (x*x+z*z<50100**2 if region else -2220<x<5360 and -3880<z<1710):
                     if run: pieces.append(run)
                     run = []
                 elif not run or run[-1] != [x,z]:
@@ -51,7 +54,7 @@ with table('trips') as stream:
                     continue
                 line = LineString(part)
                 if line.length > 65:
-                    geometry[sid].append([[round(x,1),round(z,1)] for x,z in line.simplify(.18).coords])
+                    geometry[sid].append([[round(x,1),round(z,1)] for x,z in line.simplify(.55 if region else .18).coords])
         if not geometry[sid]:
             continue
         base = code.rsplit(':', 1)[0]
@@ -61,4 +64,4 @@ with table('trips') as stream:
 indices = {sid: index for index, sid in enumerate(routes)}
 out = {'routes': list(routes.values()), 'trips': {code: indices[sid] for code,sid in trips.items()}}
 print(len(routes), 'routes,', len(trips), 'ritcodes')
-Path('data/buslijnen.json').write_text(json.dumps(out, separators=(',',':')),encoding='utf-8')
+Path('data/buslijnen-regio.json' if region else 'data/buslijnen.json').write_text(json.dumps(out, separators=(',',':')),encoding='utf-8')

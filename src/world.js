@@ -211,7 +211,14 @@ function ribbons(scene, data, getTile) {
   scene.add(mesh)
 }
 
-function town(tile, values, material, [cx, cz, radius]) {
+export function town(
+  tile,
+  values,
+  material,
+  [cx, cz, radius],
+  random = generator((values[0] * 5031 + values[1] * 1877) | 0),
+) {
+  const choose = (list) => list[Math.floor(random() * list.length)]
   const [x, z, w, d, a, levels, roofType] = values
   if (x > -970 && x < -720 && z > -84 && z < 2 && w > 40) return
   const house = roofType == null ? w < 15 && d < 32 && levels <= 10 : roofType > 0
@@ -243,7 +250,7 @@ function town(tile, values, material, [cx, cz, radius]) {
   tile.far.box(roof, x, h * 0.49, z, w, h, d, a)
   tile.buildings.push({ x, z, w, d, a, h, house, style, ridge })
 }
-function detail(tile) {
+export function detail(tile) {
   const b = new Batch()
   for (const { x, z, w, d, a, h, house, style, ridge } of tile.buildings) {
     const c = Math.cos(a),

@@ -27,7 +27,7 @@ function streams(data) {
   })
 }
 
-export function motion(scene, data, state, cameraState) {
+export function motion(scene, data, state, cameraState, local, atlas) {
   const draw = vehicles(scene, cameraState)
   const stations = ['4b', '2', '5a', '7', '1', '6', '4a']
   const tracks = [
@@ -41,6 +41,8 @@ export function motion(scene, data, state, cameraState) {
   ]
   const lines = data.bus.map((p) => new Path(p))
   const busesLive = busNetwork(data)
+  let regionalBuses
+  const coreBus = (p) => p.x > -2180 && p.x < 5320 && p.z > -3840 && p.z < 1670
   const freeways = streams(data)
   const central = tracks.map((t, i) => stationDistance(t, stations[i]))
   const hoevelaken = tracks.map((t) => t.project(4786, -1392).distance)
@@ -178,10 +180,17 @@ export function motion(scene, data, state, cameraState) {
   function buses(dt) {
     if (lastOV !== state.ov) {
       lastOV = state.ov
-      busesLive.update(lastOV || [], clock, state.auto)
+      busesLive.update((lastOV || []).filter(coreBus), clock, state.auto)
+      if (lastOV && !regionalBuses)
+        regionalBuses = busNetwork({ ...data, roads: [], lines: data.loadBuses() })
+      regionalBuses?.update(
+        (lastOV || []).filter((p) => !coreBus(p)),
+        clock,
+        state.auto,
+      )
     }
     if (state.ov) {
-      busesLive.step(clock, dt, (id, p, b) => {
+      const visit = (id, p, b) => {
         draw.place('bus', streetLevel(p), p.angle)
         targets.set(id, {
           ...p,
@@ -195,7 +204,9 @@ export function motion(scene, data, state, cameraState) {
             ' · ' +
             new Date(b.time).toLocaleTimeString('nl-NL'),
         })
-      })
+      }
+      busesLive.step(clock, dt, visit)
+      regionalBuses?.step(clock, dt, visit)
     } else {
       for (let i = 0; i < 5; i++) {
         const x = -100 + i * 9
@@ -258,9 +269,15 @@ export function motion(scene, data, state, cameraState) {
       if (dt > 0) wallTime = Date.now()
       targets.clear()
       draw.begin()
+      atlas.traffic(draw, cameraState(), clock, targets)
+      if (cameraState().d >= 6100) {
+        draw.end()
+        return
+      }
       if (state.train) trains(dt)
       if (state.bus) buses(dt)
       if (state.car) traffic(dt)
+      local.traffic(draw, cameraState(), state, clock, targets)
       city(dt, clock, wallTime)
       draw.end()
     },

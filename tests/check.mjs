@@ -61,6 +61,8 @@ test('Standalone HTML embeds the current models, map and background worker', () 
   for (const [id, file] of [
     ['data', 'data/amersfoort.json'],
     ['busData', 'data/buslijnen.json'],
+    ['busRegion', 'data/buslijnen-regio.json'],
+    ['network', 'data/netwerk.json'],
     ['models', 'models/modellen.json'],
   ]) {
     const encoded = html
@@ -125,6 +127,8 @@ test('GTFS-RT keeps local, recent buses and skips trains, old reports and distan
     ...vehicle('rail:KEOLIS:2314:4', 5.387, 15),
   ]
   const parsed = await worker.buses(new Blob([Uint8Array.from(data)]))
+  const regional = await worker.buses(new Blob([Uint8Array.from(data)]), true)
+  assert.deepEqual(Array.from(regional.rows, (r) => r.id), ['bus:KEOLIS:4:1', 'bus:CXX:9:3'])
   assert.equal(parsed.time, time * 1000)
   assert.deepEqual(
     Array.from(parsed.rows, (row) => row.id),

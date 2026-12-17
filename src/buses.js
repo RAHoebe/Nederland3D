@@ -23,6 +23,11 @@ export function busNetwork(data) {
     to,
     paths: parts.map((p) => new Path(p)),
   }))
+  const byBase = new Map()
+  for (const route of routes) {
+    if (!byBase.has(route.base)) byBase.set(route.base, [])
+    byBase.get(route.base).push(route)
+  }
   const roads = data.roads
     .filter(([w]) => w >= 3.7 && w <= 9)
     .map(([, p]) => {
@@ -40,13 +45,13 @@ export function busNetwork(data) {
       const score = m.error + cost + (old && old.path !== path ? 8 : 0)
       if (!best || score < best.score) best = { ...m, score, path, route }
     }
-    for (const route of routes) {
-      if (route !== exact && route.base !== base) continue
+    for (const route of byBase.get(base) || []) {
       const cost = route === exact ? 0 : String(row.direction) === route.dir ? 4 : 11
       for (const path of route.paths) consider(path, route, cost)
     }
     if (!best || best.error > 29) {
       best = null
+      if (row.x < -2210 || row.x > 5350 || row.z < -3870 || row.z > 1700) return null
       for (const road of roads)
         if (Math.hypot(road.x - row.x, road.z - row.z) < road.r) consider(road.path, null, 0)
     }

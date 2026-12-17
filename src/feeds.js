@@ -84,7 +84,7 @@ function* fields(bytes) {
     }
   }
 }
-async function buses(file) {
+async function buses(file, region = false) {
   const result = []
   const utf = new TextDecoder()
   let header
@@ -98,7 +98,7 @@ async function buses(file) {
     const pos = Object.fromEntries(fields(vehicle[2]))
     const x = (pos[2] - 5.387) * 68430,
       z = (52.154 - pos[1]) * 111270
-    if (!(x > -2180 && x < 5320 && z > -3840 && z < 1670)) continue
+    if (region ? x * x + z * z > 50000 ** 2 : !(x > -2180 && x < 5320 && z > -3840 && z < 1670)) continue
     const id = utf.decode(entity[1])
     if (/:KEOLIS:231[34]:/.test(id)) continue
     if (!/:(KEOLIS|CXX|QBUZZ|EBS|SYN|ARR|UTR|CONNEXXION):/i.test(id)) continue
@@ -122,7 +122,7 @@ async function buses(file) {
 onmessage = async ({ data: { file, feed, request } }) => {
   try {
     if (file.size > 100000000) throw new Error('Bestand te groot')
-    const result = await (feed === 'ndw' ? traffic(file) : buses(file))
+    const result = await (feed === 'ndw' ? traffic(file) : buses(file, true))
     postMessage({ result, feed, request })
   } catch {
     postMessage({ error: true, feed, request })

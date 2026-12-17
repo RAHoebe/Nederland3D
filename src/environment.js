@@ -28,6 +28,7 @@ export function skyDome(scene) {
       void main(){
         ray=position;
         gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
+        gl_Position.z=gl_Position.w;
       }
     `,
       fragmentShader: `

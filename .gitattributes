@@ -5,3 +5,7 @@ models/modellen.json linguist-generated=true -diff
 models/*.blend binary
 data/buslijnen.json linguist-generated=true -diff
 data/sporen.json linguist-generated=true -diff
+data/regio.bin binary
+data/netwerk.json linguist-generated=true -diff
+data/buslijnen-regio.json linguist-generated=true -diff
+data/perrons.json linguist-generated=true -diff

@@ -6,25 +6,28 @@
 <meta name="application-name" content="Nederland3D">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src https://gateway.apiportal.ns.nl">
-<title>Nederland3D · Amersfoort</title>
+<title>Nederland3D · Spoor en stad</title>
 <style>/*STYLE*/</style>
 </head>
 <body>
-<canvas id="view" aria-label="3D-kaart van Amersfoort. Sleep om te verplaatsen, sleep met de rechtermuisknop om te draaien en kantelen. Scroll om te zoomen."></canvas>
-<div id="loading">Amersfoort wordt opgebouwd…</div>
+<canvas id="view" aria-label="3D-kaart van Nederland. Sleep om te verplaatsen, sleep met de rechtermuisknop om te draaien en kantelen. Scroll om te zoomen."></canvas>
+<div id="loading">Nederland3D wordt opgebouwd…</div>
+<div id="labels"></div>
+<div class="float" id="legend" hidden><span>Snelweg</span><span>Spoor</span><span id="legendTrains" hidden>NS live</span></div>
+<div class="float" id="location"><button id="area" title="Kies een plaats">Amersfoort</button><span id="scale"></span></div>
 <header class="float">
   <svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="14" fill="#08766e"/><path d="M6 22 17 11l8 7 5-4 7 7-11 10-10-6-5 3z" fill="#aff190"/><path d="M6 22v6l10 6 10-3-10-6-5 3z" fill="#ffb747"/><path d="m6 22 10 5 10-6 10 3" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="27" cy="10" r="4" fill="#ffb448"/></svg>
   <div><h1>Nederland<span>3D</span></h1><div id="status">Simulatie</div></div>
 </header>
 <nav class="float" id="views" aria-label="Camerastand">
-  <button id="station" data-icon="train" aria-pressed="true">Centraal</button>
-  <button id="city" data-icon="city">Binnenstad</button>
-  <button id="motorway" data-icon="road">A28</button>
-  <button id="hoevelaken" data-icon="bridge">Hoevelaken</button>
-  <button id="overview" data-icon="map">Overzicht</button>
+  <button id="station" data-icon="train" aria-pressed="true">Station</button>
+  <button id="city" data-icon="city">Centrum</button>
+  <button id="motorway" data-icon="road">Snelweg</button>
+  <button id="hoevelaken" data-icon="bridge">Regio</button>
+  <button id="overview" data-icon="map">Nederland</button>
 </nav>
 <div class="float" id="actions">
-  <button id="locate" data-icon="pin" title="Kies een gebouw" aria-label="Kies een gebouw"><span>Gebouwen</span></button>
+  <button id="locate" data-icon="pin" title="Zoek plaats of gebouw" aria-label="Zoek plaats of gebouw"><span>Verkennen</span></button>
   <button id="day" data-icon="sun" aria-label="Nachtweergave" title="Nachtweergave"></button>
   <button id="settings" data-icon="sliders" title="Databronnen en instellingen" aria-label="Databronnen en instellingen"></button>
   <button id="full" data-icon="full" aria-label="Volledig scherm" title="Volledig scherm"></button>
@@ -48,8 +51,8 @@
 <div id="info" class="float" hidden><div><strong id="title"></strong><small id="subtitle"></small></div><button id="dismiss" data-icon="close" aria-label="Sluiten"></button></div>
 <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-bijdragers</a>
 <dialog id="places" aria-labelledby="placesTitle">
-  <div class="row"><h2 id="placesTitle">Gebouwen in beeld</h2><button id="exitPlaces" data-icon="close" aria-label="Sluiten"></button></div>
-  <input id="filter" type="search" placeholder="Zoek een gebouw…" aria-label="Zoek een gebouw">
+  <div class="row"><h2 id="placesTitle">Verken Nederland</h2><button id="exitPlaces" data-icon="close" aria-label="Sluiten"></button></div>
+  <input id="filter" type="search" placeholder="Zoek een plaats, station of gebouw…" aria-label="Zoek plaats, station of gebouw">
   <div id="options"></div>
 </dialog>
 <dialog id="panel" aria-labelledby="heading">
@@ -70,7 +73,7 @@
     <button id="readNS">NS-sleutel uit lokaal bestand</button>
     <input id="nsFile" hidden type="file" accept=".txt">
     <button id="disconnect" hidden>Verbinding stoppen</button>
-    <p>Voor de RS34 schatten we de positie tussen Amersfoort en Hoevelaken uit stationstijden. <a target="_blank" rel="noopener" href="https://apiportal.ns.nl/">NS API-portaal ↗</a></p>
+    <p>Alleen bij Amersfoort Centraal en Hoevelaken gebruiken we perrongegevens. Voor de RS34 schatten we de positie tussen Amersfoort en Hoevelaken uit stationstijden. <a target="_blank" rel="noopener" href="https://apiportal.ns.nl/">NS API-portaal ↗</a></p>
   </section>
   <section>
     <h3>Op straat, op het water en in de lucht</h3>
@@ -92,7 +95,7 @@
   </section>
   </div><div>
   <section>
-    <h3>Bussen en A28</h3>
+    <h3>Regiobussen en A28 bij Amersfoort</h3>
     <p id="ovStatus" role="status">Bussen · simulatie</p>
     <p id="ndwStatus" role="status">Auto’s · simulatie</p>
     <div id="roadReport" hidden></div>
@@ -107,10 +110,13 @@
   <section>
     <details><summary>Bediening en kaartbronnen</summary>
     <p>Sleep om de kaart te verplaatsen. Draai en kantel met de rechtermuisknop of met twee vingers. Zoom met het muiswiel of knijp met twee vingers. Klik op een voertuig om het te volgen.</p>
-    <p>Gestileerde kaart van Amersfoort en omgeving op basis van OpenStreetMap via Geofabrik. Hoogtes op basis van de <a href="https://www.pdok.nl/-/mijlpaal-3d-basisvoorziening-publiceert-gebouwen-en-terreinen-met-hoogtesituatie-2025" target="_blank" rel="noopener">3D Basisvoorziening 2025 van het Kadaster</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Gebouwen en voertuigmodellen zijn vereenvoudigd.</p></details>
+    <p>Gestileerde kaart van Nederland met regionale bebouwing binnen 50 km van Amersfoort, kust en meren van Natural Earth en wegen en spoor op basis van OpenStreetMap via Geofabrik. Amersfoortse hoogtes op basis van de <a href="https://www.pdok.nl/-/mijlpaal-3d-basisvoorziening-publiceert-gebouwen-en-terreinen-met-hoogtesituatie-2025" target="_blank" rel="noopener">3D Basisvoorziening 2025 van het Kadaster</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Gebouwen en voertuigmodellen zijn vereenvoudigd.</p></details>
   </section>
   </div></div>
 </dialog>
+<script id="busRegion" type="application/octet-stream">REGIONAL_BUS</script>
+<script id="network" type="application/octet-stream">NETWORK_DATA</script>
+<script id="cells" type="application/json">REGIONAL_CELLS</script>
 <script id="models" type="application/octet-stream">MODEL_DATA</script>
 <script id="busData" type="application/octet-stream">BUS_DATA</script>
 <script id="data" type="application/octet-stream">MAP_DATA</script>
