@@ -1,0 +1,7 @@
+node_modules/
+*.local.*
+.env*
+*.key
+*keys*.txt
+*.log
+__pycache__/

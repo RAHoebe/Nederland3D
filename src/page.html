@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="application-name" content="Nederland3D">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src https://gateway.apiportal.ns.nl">
+<title>Nederland3D · Amersfoort</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<canvas id="view" aria-label="3D-kaart van Amersfoort. Sleep om te verplaatsen, sleep met de rechtermuisknop om te draaien en kantelen. Scroll om te zoomen."></canvas>
+<div id="loading">Amersfoort wordt opgebouwd…</div>
+<header class="float">
+  <svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="14" fill="#08766e"/><path d="M6 22 17 11l8 7 5-4 7 7-11 10-10-6-5 3z" fill="#aff190"/><path d="M6 22v6l10 6 10-3-10-6-5 3z" fill="#ffb747"/><path d="m6 22 10 5 10-6 10 3" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="27" cy="10" r="4" fill="#ffb448"/></svg>
+  <div><h1>Nederland<span>3D</span></h1><div id="status">Simulatie</div></div>
+</header>
+<nav class="float" id="views" aria-label="Camerastand">
+  <button id="station" data-icon="train" aria-pressed="true">Centraal</button>
+  <button id="city" data-icon="city">Binnenstad</button>
+  <button id="motorway" data-icon="road">A28</button>
+  <button id="hoevelaken" data-icon="bridge">Hoevelaken</button>
+  <button id="overview" data-icon="map">Overzicht</button>
+</nav>
+<div class="float" id="actions">
+  <button id="day" data-icon="sun" aria-label="Avondweergave" title="Avondweergave"></button>
+  <button id="settings" data-icon="sliders" title="Databronnen en instellingen" aria-label="Databronnen en instellingen"></button>
+  <button id="full" data-icon="full" aria-label="Volledig scherm" title="Volledig scherm"></button>
+</div>
+<aside class="float" id="layers" aria-label="Voertuigen">
+  <button data-layer="train" data-icon="train" aria-pressed="true">Treinen</button>
+  <button data-layer="bus" data-icon="bus" aria-pressed="true">Bussen</button>
+  <button data-layer="car" data-icon="car" aria-pressed="true">Auto’s</button>
+</aside>
+<div class="float" id="timebar">
+  <button id="play" data-icon="pause" aria-label="Pauzeren" title="Pauzeren"></button>
+  <button id="speed" title="Simulatiesnelheid" aria-label="Simulatiesnelheid">1×</button>
+</div>
+<div class="float" id="camera">
+  <button id="north" title="Richt naar het noorden" aria-label="Richt naar het noorden"><svg width="29" height="29" viewBox="0 0 30 30"><path d="M15 1 9 16 15 14 21 16Z" fill="#ed6339"/><path d="M15 29 9 16 15 14 21 16Z" fill="#35626a"/></svg></button>
+  <button id="plus" data-icon="plus" aria-label="Inzoomen" title="Inzoomen"></button>
+  <button id="minus" data-icon="minus" aria-label="Uitzoomen" title="Uitzoomen"></button>
+</div>
+<button id="valley" hidden aria-label="Volg Valleilijn RS34">RS34</button>
+<div id="info" class="float" hidden><div><strong id="title"></strong><small id="subtitle"></small></div><button id="dismiss" data-icon="close" aria-label="Sluiten"></button></div>
+<a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-bijdragers</a>
+<dialog id="panel" aria-labelledby="heading">
+  <div class="row"><h2 id="heading">Databronnen</h2><button id="close" data-icon="close" aria-label="Sluiten"></button></div>
+  <p>De kaart start met een lokale simulatie. Kies welke gegevens je wilt gebruiken.</p>
+  <section>
+    <h3>Treinen · NS en Valleilijn</h3>
+    <p id="railStatus" role="status">Simulatie met Intercity, Sprinter en RS34.</p>
+    <div id="tripBox" hidden><p id="trip"></p><button id="findTrip" hidden>Volg RS34</button></div>
+    <form id="connect" autocomplete="off">
+      <input id="key" type="password" placeholder="Eigen NS API-sleutel" aria-label="Eigen NS API-sleutel" required autocomplete="off" maxlength="160">
+      <button class="primary">Verbinden</button>
+    </form>
+    <button id="disconnect" hidden>Verbinding stoppen</button>
+    <p>Je sleutel gaat rechtstreeks naar NS en blijft alleen in dit tabblad. Voor de RS34 schatten we de positie tussen Amersfoort en Hoevelaken uit stationstijden. <a target="_blank" rel="noopener" href="https://apiportal.ns.nl/">NS API-portaal ↗</a></p>
+  </section>
+  <section>
+    <h3>Bussen en A28</h3>
+    <p id="ovStatus" role="status">Bussen · simulatie</p>
+    <p id="ndwStatus" role="status">Auto’s · simulatie</p>
+    <button id="extension" class="primary">Automatisch bijwerken</button>
+    <p id="helper">Met de meegeleverde browserextensie kun je actuele OV- en NDW-gegevens laden. Geef de extensie toegang tot bestands-URL’s.</p>
+    <div class="row"><button id="pickBus">Open OV-bestand</button><button id="pickRoad">Open NDW-bestand</button></div>
+    <input id="file" type="file" hidden>
+    <p>Voor een momentopname download je <a href="https://gtfs.ovapi.nl/nl/vehiclePositions.pb" target="_blank" rel="noopener">OVapi (.pb)</a> of <a href="https://opendata.ndw.nu/snelheden_en_intensiteiten_meetgegevens.xml.gz" target="_blank" rel="noopener">NDW (.xml.gz)</a> en open je het bestand hierboven. De autootjes verbeelden snelheid en drukte per rijrichting.</p>
+    <button id="resetFeeds" hidden>Bussen en A28 weer simuleren</button>
+  </section>
+  <section>
+    <h3>Bediening</h3>
+    <p>Sleep om de kaart te verplaatsen. Draai en kantel met de rechtermuisknop of met twee vingers. Zoom met het muiswiel of knijp met twee vingers. Klik op een voertuig om het te volgen.</p>
+    <p>Gestileerde kaart van Amersfoort en omgeving op basis van OpenStreetMap via Geofabrik. Gebouwen en voertuigmodellen zijn vereenvoudigd.</p>
+  </section>
+</dialog>
+<script id="data" type="application/octet-stream">MAP_DATA</script>
+<script id="feeds" type="text/plain">WORKER_CODE</script>
+<script>/*BUNDLE*/</script>
+<!-- LICENSES -->
+</body></html>

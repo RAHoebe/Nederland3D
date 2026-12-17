@@ -1,0 +1,123 @@
+import * as T from 'three'
+
+export const TAU = Math.PI * 2
+export const clamp = T.MathUtils.clamp
+export function generator(seed) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+}
+
+// Coordinates are metres east and south of the local Amersfoort origin.
+export class Path {
+  constructor(points) {
+    this.points = points
+    this.distances = [0]
+    this.length = 0
+    for (let i = 1; i < points.length; i++) {
+      const [x, z] = points[i]
+      const [u, v] = points[i - 1]
+      this.length += Math.hypot(x - u, z - v)
+      this.distances.push(this.length)
+    }
+  }
+  at(distance, offset = 0) {
+    const d = clamp(distance, 0, this.length)
+    let low = 0,
+      high = this.points.length - 1
+    while (high - low > 1) {
+      const mid = (low + high) >> 1
+      if (this.distances[mid] <= d) low = mid
+      else high = mid
+    }
+    const [x, z, h = 0] = this.points[low]
+    const [u, v, k = 0] = this.points[high]
+    const len = this.distances[high] - this.distances[low] || 1
+    const a = (u - x) / len,
+      b = (v - z) / len
+    const t = d - this.distances[low]
+    return {
+      x: x + t * a - offset * b,
+      z: z + t * b + offset * a,
+      y: h + ((k - h) * t) / len,
+      angle: Math.atan2(b, a),
+    }
+  }
+  project(x, z) {
+    let best = Infinity,
+      distance = 0
+    for (let i = 1; i < this.points.length; i++) {
+      const [u, v] = this.points[i - 1],
+        [p, q] = this.points[i]
+      const dx = p - u,
+        dz = q - v
+      const t = clamp(((x - u) * dx + (z - v) * dz) / (dx * dx + dz * dz || 1), 0, 1)
+      const error = (x - u - dx * t) ** 2 + (z - v - dz * t) ** 2
+      if (error < best) {
+        best = error
+        distance = this.distances[i - 1] + t * (this.distances[i] - this.distances[i - 1])
+      }
+    }
+    return { error: Math.sqrt(best), distance }
+  }
+}
+
+export function prism(points) {
+  const shape = new T.Shape(points.map(([x, z]) => new T.Vector2(x, z)))
+  const geom = new T.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false })
+  geom.translate(0, 0, -0.5)
+  return geom
+}
+
+export const geometries = {
+  box: new T.BoxGeometry(),
+  roof: prism([
+    [-0.5, 0],
+    [0.5, 0],
+    [0, 1],
+  ]),
+  ball: new T.IcosahedronGeometry(0.55, 1),
+  pine: new T.ConeGeometry(0.54, 1, 7),
+  pillar: new T.CylinderGeometry(0.5, 0.5, 1, 10),
+  cap: new T.ConeGeometry(0.71, 1, 4).rotateY(Math.PI / 4),
+  disc: new T.CircleGeometry(0.5, 12).rotateX(-Math.PI / 2),
+}
+export const matte = new T.MeshLambertMaterial({ flatShading: true })
+export const windowGlass = new T.MeshLambertMaterial({ emissive: 0xff9f35, emissiveIntensity: 0 })
+export const light = new T.MeshBasicMaterial()
+export const shade = new T.MeshBasicMaterial({ transparent: true, opacity: 0.2, depthWrite: false })
+const transform = new T.Object3D()
+const colour = new T.Color()
+
+export class Batch {
+  constructor() {
+    this.items = new Map()
+  }
+  add(type, color, x, y, z, w, h, d, angle = 0, material = matte) {
+    const key = type + material.id
+    if (!this.items.has(key)) this.items.set(key, { type, material, matrices: [], colors: [] })
+    const data = this.items.get(key)
+    transform.position.set(x, y, z)
+    transform.scale.set(w, h, d)
+    transform.rotation.set(0, -angle, 0)
+    transform.updateMatrix()
+    data.matrices.push(...transform.matrix.elements)
+    colour.set(color)
+    data.colors.push(colour.r, colour.g, colour.b)
+  }
+  box(...args) {
+    this.add('box', ...args)
+  }
+  finish(parent, cast = true) {
+    for (const { type, material, matrices, colors } of this.items.values()) {
+      const mesh = new T.InstancedMesh(geometries[type], material, matrices.length / 16)
+      mesh.instanceMatrix.array.set(matrices)
+      mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(colors), 3)
+      mesh.castShadow = cast && type !== 'disc' && material === matte
+      mesh.receiveShadow = material === matte
+      parent.add(mesh)
+    }
+    this.items.clear()
+  }
+}

@@ -1,0 +1,369 @@
+import * as T from 'three'
+import { gunzipSync, strFromU8 } from 'fflate'
+import { buildWorld } from './world.js'
+import { motion } from './motion.js'
+import { sources } from './sources.js'
+import { clamp, TAU, windowGlass } from './geometry.js'
+
+const el = (id) => document.getElementById(id)
+const icons = {
+  train:
+    'M5 15V6Q5 3 8 3H16Q19 3 19 6V15Q19 18 16 18H8Q5 18 5 15Z M5 11H19M12 4V11M8 14H9M15 14H16M8 18L5 21M16 18L19 21',
+  bus: 'M4 16V6Q4 3 8 3H16Q20 3 20 6V16Q20 18 18 18H6Q4 18 4 16ZM4 11H20M8 15H9M15 15H16M7 18V21M17 18V21M2 8V11M22 8V11',
+  car: 'M3 17V12L6 6H18L21 12V17H3ZM4 11H20M6 14H8M16 14H18M5 18V20M19 18V20',
+  bridge: 'M2 11H22M5 8V20M19 8V20M5 19C8 11 16 11 19 19M9 8V11M15 8V11',
+  city: 'M2 20H22M4 20V9L8 5L12 9V20M12 20V4H20V20M8 13V14M16 8V9M16 13V14',
+  road: 'M7 3L3 21M17 3L21 21M12 4V7M12 11V14M12 18V21',
+  map: 'M3 6L9 3L15 6L21 3V18L15 21L9 18L3 21ZM9 3V18M15 6V21',
+  sun: 'M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5',
+  moon: 'M20 15A9 9 0 0 1 9 3A9 9 0 1 0 20 15Z',
+  sliders:
+    'M3 6H7M11 6H21M3 12H14M18 12H21M3 18H8M12 18H21M7 6A2 2 0 1 1 11 6A2 2 0 1 1 7 6M14 12A2 2 0 1 1 18 12A2 2 0 1 1 14 12M8 18A2 2 0 1 1 12 18A2 2 0 1 1 8 18',
+  full: 'M3 9V4H8M16 4H21V9M3 15V20H8M16 20H21V15',
+  plus: 'M4 12H20M12 4V20',
+  minus: 'M4 12H20',
+  pause: 'M8 6V18M16 6V18',
+  play: 'M7 5V19L19 12Z',
+  close: 'M6 6L18 18M6 18L18 6',
+}
+function icon(button, name) {
+  button.querySelector('svg')?.remove()
+  button.insertAdjacentHTML(
+    'afterbegin',
+    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' +
+      (name === 'pause' ? 4 : 2) +
+      '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
+      icons[name] +
+      '"/></svg>',
+  )
+}
+document.querySelectorAll('[data-icon]').forEach((button) => icon(button, button.dataset.icon))
+const canvas = el('view')
+const presets = {
+  station: [-973, 48, 180, 0.72, 0.48],
+  city: [-45, -239, 380, -0.48, 0.57],
+  motorway: [2506, -1776, 186, 0.81, 0.5],
+  hoevelaken: [4820, -1381, 230, -0.77, 0.57],
+  overview: [1130, -930, 5160, 0.16, 1.12],
+}
+const cameraState = ([x, z, d, yaw, tilt]) => ({ x, z, d, yaw, tilt })
+let view = cameraState(presets.station),
+  goal = { ...view },
+  selected = null
+const state = {
+  train: true,
+  bus: true,
+  car: true,
+  trains: null,
+  valley: null,
+  ov: null,
+  ndw: null,
+  auto: false,
+}
+let paused = false,
+  speed = 1,
+  night = false
+const camera = new T.PerspectiveCamera(42, 1, 0.65, 16000)
+const scene = new T.Scene()
+const sun = new T.DirectionalLight(0xffefd0, 2.1)
+const sky = new T.HemisphereLight(0xfffefa, 0xf5c699, 1.6)
+sun.castShadow = true
+sun.shadow.mapSize.set(2048, 2048)
+sun.shadow.normalBias = 0.24
+sun.shadow.bias = -0.00015
+sun.shadow.camera.near = 10
+sun.shadow.camera.far = 2400
+scene.add(sky, sun, sun.target)
+scene.fog = new T.FogExp2(0xfff2d9, 0.0011)
+scene.background = new T.Color(0xfff2d9)
+
+function focus(id) {
+  selected = id
+  el('info').hidden = !id
+}
+function jump(id) {
+  focus(null)
+  goal = cameraState(presets[id])
+  if (innerWidth < 680) goal.d *= 1.34
+  view.yaw = goal.yaw + Math.atan2(Math.sin(view.yaw - goal.yaw), Math.cos(view.yaw - goal.yaw))
+  for (const button of el('views').children) button.setAttribute('aria-pressed', String(button.id === id))
+}
+function controls() {
+  for (const button of el('views').children) button.onclick = () => jump(button.id)
+  el('dismiss').onclick = () => focus(null)
+  el('settings').onclick = () => el('panel').showModal()
+  el('close').onclick = () => el('panel').close()
+  el('panel').onclose = () => {
+    el('key').value = ''
+  }
+  el('full').hidden = !document.fullscreenEnabled
+  el('full').onclick = () =>
+    document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+  el('day').onclick = () => {
+    night = !night
+    windowGlass.emissiveIntensity = night ? 1.26 : 0
+    sky.color.setHex(night ? 0x8796f8 : 0xfffefa)
+    sky.groundColor.setHex(night ? 0x8e78b0 : 0xf5c699)
+    sky.intensity = night ? 1.15 : 1.6
+    sun.intensity = night ? 1.1 : 2.1
+    sun.color.setHex(night ? 0xffab77 : 0xffefd0)
+    scene.background.setHex(night ? 0xcd83a0 : 0xfff2d9)
+    scene.fog.color.copy(scene.background)
+    icon(el('day'), night ? 'moon' : 'sun')
+    el('day').title = night ? 'Dagweergave' : 'Avondweergave'
+    el('day').setAttribute('aria-label', el('day').title)
+  }
+  for (const button of el('layers').children)
+    button.onclick = () => {
+      const layer = button.dataset.layer
+      state[layer] = !state[layer]
+      button.setAttribute('aria-pressed', String(state[layer]))
+    }
+  el('play').onclick = () => {
+    paused = !paused
+    if (paused) el('status').textContent = 'Gepauzeerd'
+    icon(el('play'), paused ? 'play' : 'pause')
+    el('play').title = paused ? 'Hervatten' : 'Pauzeren'
+    el('play').setAttribute('aria-label', el('play').title)
+  }
+  el('speed').onclick = () => {
+    speed = speed === 4 ? 1 : speed * 2
+    el('speed').textContent = speed + '×'
+  }
+  el('north').onclick = () => {
+    goal.yaw = Math.round(goal.yaw / TAU) * TAU
+  }
+  el('plus').onclick = () => zoom(0.68)
+  el('minus').onclick = () => zoom(1.47)
+  window.addEventListener('keydown', (event) => {
+    if (el('panel').open || event.target.tagName === 'BUTTON') return
+    if (event.key === 'Escape') focus(null)
+    if (event.code === 'Space') {
+      event.preventDefault()
+      el('play').click()
+    }
+    if (event.key === '+') zoom(0.72)
+    if (event.key === '-') zoom(1.38)
+  })
+}
+function zoom(factor) {
+  goal.d = clamp(goal.d * factor, 38, 6900)
+}
+function mapControls(moving) {
+  const pointers = new Map()
+  let pressed,
+    dragged = false
+  canvas.oncontextmenu = (e) => e.preventDefault()
+  canvas.onwheel = (e) => {
+    e.preventDefault()
+    zoom(Math.exp(e.deltaY * 0.0011))
+  }
+  canvas.onpointerdown = (e) => {
+    canvas.setPointerCapture(e.pointerId)
+    pointers.set(e.pointerId, e)
+    pressed = e
+    dragged = pointers.size > 1
+  }
+  canvas.onpointermove = (e) => {
+    const old = pointers.get(e.pointerId)
+    if (!old) return
+    const dx = e.clientX - old.clientX,
+      dy = e.clientY - old.clientY
+    if (Math.hypot(e.clientX - pressed.clientX, e.clientY - pressed.clientY) > 4) dragged = true
+    const other = [...pointers.values()].find((p) => p.pointerId !== e.pointerId)
+    if (other) {
+      const polar = (p) => [
+        Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY),
+        Math.atan2(p.clientY - other.clientY, p.clientX - other.clientX),
+      ]
+      const [r, a] = polar(old),
+        [s, b] = polar(e)
+      if (s > 4 && r > 4) {
+        zoom(r / s)
+        goal.yaw += b - a
+      }
+      goal.tilt = clamp(goal.tilt + dy * 0.004, 0.23, 1.47)
+    } else if (e.buttons === 2 || e.shiftKey) {
+      goal.yaw -= dx * 0.006
+      goal.tilt = clamp(goal.tilt + dy * 0.006, 0.23, 1.47)
+    } else {
+      focus(null)
+      const u = (dx * goal.d * 0.8) / innerHeight,
+        v = (dy * goal.d * 0.8) / innerHeight / Math.sin(goal.tilt)
+      goal.x = clamp(goal.x - u * Math.cos(goal.yaw) - v * Math.sin(goal.yaw), -2050, 5100)
+      goal.z = clamp(goal.z + u * Math.sin(goal.yaw) - v * Math.cos(goal.yaw), -3620, 1500)
+    }
+    pointers.set(e.pointerId, e)
+  }
+  canvas.onpointercancel = (e) => pointers.delete(e.pointerId)
+  canvas.onpointerup = (e) => {
+    pointers.delete(e.pointerId)
+    if (dragged || e.button !== 0) return
+    let best = 36,
+      hit = null
+    for (const [id, p] of moving.targets) {
+      for (const pos of p.coaches || [p]) {
+        const point = new T.Vector3(pos.x, pos.y + (p.kind === 'train' ? 3 : 1.5), pos.z).project(camera)
+        if (Math.abs(point.z) > 1 || Math.abs(point.x) > 1 || Math.abs(point.y) > 1) continue
+        const d = Math.hypot(
+          ((1 + point.x) * innerWidth) / 2 - e.clientX,
+          ((1 - point.y) * innerHeight) / 2 - e.clientY,
+        )
+        if (d < best) {
+          best = d
+          hit = id
+        }
+      }
+    }
+    focus(hit)
+    if (hit) goal.d = Math.min(goal.d, 130)
+  }
+}
+
+function tripControl(moving) {
+  const box = el('tripBox')
+  box.hidden = !state.valley
+  if (box.hidden) return
+  const now = Date.now()
+  const trip = state.valley.filter((t) => t.end > now).sort((a, b) => a.start - b.start)[0]
+  const time = (ms) =>
+    new Date(ms).toLocaleTimeString('nl-NL', {
+      timeZone: 'Europe/Amsterdam',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+  const label = trip
+    ? 'RS34 · ' +
+      trip.id +
+      ' naar ' +
+      trip.route +
+      ' · ' +
+      (trip.forward ? 'Amersfoort' : 'Hoevelaken') +
+      ' ' +
+      time(trip.start) +
+      ' → ' +
+      (trip.forward ? 'Hoevelaken' : 'Amersfoort') +
+      ' ' +
+      time(trip.end)
+    : 'Geen RS34-rit gevonden op de actuele stationsborden.'
+  if (el('trip').textContent !== label) el('trip').textContent = label
+  const target = trip && ['rs' + trip.id, 'ns' + trip.id].find((id) => moving.targets.has(id))
+  el('findTrip').hidden = !target
+  el('findTrip').onclick = () => {
+    el('panel').close()
+    focus(target)
+    goal.d = 135
+  }
+}
+
+function start() {
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFShadowMap
+  const resize = () => {
+    renderer.setPixelRatio(Math.min(1.6, window.devicePixelRatio))
+    renderer.setSize(innerWidth, innerHeight, false)
+    camera.aspect = innerWidth / innerHeight
+    camera.updateProjectionMatrix()
+  }
+  resize()
+  window.addEventListener('resize', resize)
+  const data = JSON.parse(
+    strFromU8(gunzipSync(Uint8Array.from(atob(el('data').textContent), (c) => c.charCodeAt(0)))),
+  )
+  const tiles = buildWorld(scene, data)
+  const moving = motion(scene, data, state)
+  sources(state)
+  controls()
+  mapControls(moving)
+  jump('station')
+  view = { ...goal }
+  let previous = performance.now(),
+    lastShadow = 0
+  renderer.shadowMap.autoUpdate = false
+  function frame(now) {
+    const dt = clamp((now - previous) / 1000, 0, 0.2)
+    previous = now
+    const live = state.trains !== null || (state.auto && (state.ov !== null || state.ndw !== null))
+    el('speed').disabled = live
+    const pace = live ? 1 : speed
+    el('speed').textContent = pace + '×'
+    const status = paused
+      ? 'Gepauzeerd'
+      : live
+        ? 'Live en simulatie'
+        : state.ov || state.ndw
+          ? 'Momentopname'
+          : 'Simulatie'
+    if (el('status').textContent !== status) el('status').textContent = status
+    el('status').classList.toggle('active', live)
+    moving.step(paused ? 0 : dt * pace)
+    if (el('panel').open) tripControl(moving)
+    if (selected) {
+      const p = moving.targets.get(selected)
+      if (!p) focus(null)
+      else {
+        goal.x = p.x
+        goal.z = p.z
+        el('title').textContent = p.title
+        el('subtitle').textContent = p.source
+      }
+    }
+    const blend = 1 - Math.exp(-dt * 6.5)
+    for (const key in view) view[key] += (goal[key] - view[key]) * blend
+    const { x, z, d, yaw, tilt } = view
+    const near = Math.max(0.65, d * 0.12)
+    if (Math.abs(camera.near - near) > 0.03) {
+      camera.near = near
+      camera.updateProjectionMatrix()
+    }
+    camera.position.set(
+      x + Math.sin(yaw) * d * Math.cos(tilt),
+      d * Math.sin(tilt) + 3,
+      z + Math.cos(yaw) * d * Math.cos(tilt),
+    )
+    camera.lookAt(x, 3, z)
+    el('north').firstElementChild.style.transform = 'rotate(' + yaw + 'rad)'
+    scene.fog.density = 1 / Math.max(800, d * 2.12)
+    tiles(x, z, d)
+    if (!lastShadow || (now - lastShadow > 180 && d < 1400)) {
+      const span = clamp(d * 1.04, 120, 940)
+      sun.position.set(x - 720, 725, z + 220)
+      sun.target.position.set(x, 0, z)
+      Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span })
+      sun.shadow.camera.updateProjectionMatrix()
+      renderer.shadowMap.needsUpdate = true
+      lastShadow = now
+    }
+    renderer.render(scene, camera)
+    const marker = el('valley')
+    marker.hidden = true
+    for (const [id, p] of moving.targets) {
+      if (!p.valley || selected) continue
+      const at = new T.Vector3(p.x, 7, p.z).project(camera)
+      if (Math.abs(at.x) > 0.93 || Math.abs(at.y) > 0.82 || Math.abs(at.z) > 1) continue
+      marker.style.transform =
+        'translate(' +
+        (((1 + at.x) * innerWidth) / 2 - 26) +
+        'px,' +
+        (((1 - at.y) * innerHeight) / 2 - 36) +
+        'px)'
+      marker.hidden = false
+      marker.onclick = () => {
+        focus(id)
+        goal.d = 127
+      }
+      break
+    }
+    el('loading').hidden = true
+    requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+}
+try {
+  start()
+} catch (error) {
+  console.error(error)
+  el('loading').textContent =
+    'De kaart kon niet starten. Open dit bestand in een recente browser met WebGL 2 en hardwareversnelling.'
+}
