@@ -1,3 +1,10 @@
+import { journeys } from './journey.js'
+import { favorites } from './favorites.js'
+import { townData, tours } from './oldTowns.js'
+import { elevationAt, loadRelief, loadDunes } from './relief.js'
+import { scenery, landscapeMaterial } from './seasons.js'
+import { waterWidths, loadBanks } from './water.js'
+import { painted } from './geometry.js'
 import { OVERVIEW_DISTANCE } from './mapScale.js'
 import { normal, localList, coordinates, pdok, roadNear } from './explore.js'
 import { localMap, inCore, inRegion } from './region.js'
@@ -83,6 +90,11 @@ let view = cameraState(presets.station),
   goal = { ...view },
   selected = null
 const state = {
+  season: 'summer',
+  wind: true,
+  waves: true,
+  ferries: true,
+  traffic: true,
   enlarge: true,
   factor: 2,
   trainLabels: false,
@@ -124,8 +136,10 @@ function focus(id) {
     goal.tilt = 0.28
     goal.fov = 42
   }
+  if (id !== 'ride') state.journeys?.clear()
   selected = id
   el('info').hidden = !id
+  el('location').hidden = !!id
 }
 // All shortcuts share the current location until the user pans or chooses a new place.
 function regionalPresets({ x, z } = goal) {
@@ -216,12 +230,38 @@ function placePicker() {
   const dialog = el('places'),
     search = el('filter')
   const extra = [
+    ['Zaanse Schans', [-38924, -35635, 309, -1.34, 0.38, 6]],
+    ['Dorpsgracht · Giethoorn', [48102, -63307, 122, 1.3, 0.52, 3]],
+    ['Witte stadje · Thorn', [31101, 110568, 179, -0.9, 0.45, 6]],
+    ['Binnenduin · Schoorl', [-50680, -61660, 487, 1.18, 0.145, 3]],
+    ['Strand en duinen · Zandvoort', [-60560, -20540, 514, 0.55, 0.31, 5]],
+    ...state.journeys.terminals,
+    ...tours,
+    ['Waal · Tiel', [4220, 30200, 1850, 0.12, 0.87]],
+    ['Amsterdam-Rijnkanaal · Tiel', [5020, 28010, 3280, -0.17, 1.05]],
+    ['Duinen bij Castricum', [-53473, -43940, 382, 0.53, 0.215, 4]],
+    ['Schoorlse Duinen', [-48560, -61530, 741, -1.07, 0.145, 5]],
+    ['Duinen bij Zandvoort', [-58600, -21920, 934, 1.48, 0.158, 8]],
+    ['Herengracht · Amsterdam', [-34167, -24308, 151, -0.53, 0.48, 5]],
+    ['De Dam · Amsterdam', [-33905, -24377, 139, 1.66, 0.47, 15]],
+    ['Bankgebouw · Stadsring 117', [11, 191, 52, 3.44, 0.32, 7]],
+    ['Initium · Stadsring 195', [691, -175, 54, -2.14, 0.28, 5]],
+    ['Stadsring 167', [577, -59, 65, -2.3, 0.32, 6]],
+    ['Stadsring 202', [-96, 74, 63, -0.72, 0.26, 4]],
+    ['Bospark Ede · restaurant en zwembad', [19335, 9656, 85, 1.0, 0.76, 1]],
+    ['Bospark Ede · terras', [19334, 9661, 31, 1.06, 0.36, 1.3]],
+    ['Bospark Ede · zwembad', [19329, 9645, 36, 0.9, 0.55, 1]],
+    ['Barneveldsche Beek · Barneveld', [13750, 2810, 1170, 0, 1.15]],
+    ['Windpark bij Zeewolde', [1320, -13450, 535, -0.48, 0.46, 45]],
+    ['Veluwe · Posbank', [43300, 13632, 1800, -0.55, 0.24, 7]],
+    ['Utrechtse Heuvelrug · Amerongen', [6180, 16240, 1420, 1.06, 0.168, 10]],
+    ['Zuid-Limburg · Vaalserberg', [43360, 155960, 2200, -0.6, 0.24, 15]],
     ['Bospark Ede', [19312, 9530, 635, -0.42, 0.73]],
     ['Bospark Ede · chalet aan de vijver', [19187.6, 9410, 19, 0.044, 0.123, 2.19, 40]],
     ['Bekensteinselaan · appartementen', [108, 378, 62, 0.14, 0.33, 6.7]],
     ['Bisschopsweg · straatbeeld', [106.9, 383.1, 29, 0.12, -0.134, 6.55, 61]],
     ['PLUS · Arnhemseweg', [-95, 238, 45, 1.48, 0.71, 5.5]],
-    ['Bankgebouw · Stadsring', [11, 201, 125, 2.77, 0.57, 9]],
+
     ['Park Randenbroek', [711, 535, 189, 0.32, 0.49]],
     ['Elisabeth Groen', [880, 1040, 480, 0.31, 0.64]],
 
@@ -274,6 +314,7 @@ function placePicker() {
       btn.onclick = () => {
         dialog.close()
         chooseLocation(name, cam)
+        state.journeys.open(name, cam)
       }
       node.append(btn)
     }
@@ -331,6 +372,7 @@ function placePicker() {
     for (const el of [more, online, host]) el.replaceChildren()
     const { x, z } = view
     const location = settlementAt(catalogNL, x, z)
+    el('favorites').hidden = !!term
     lookup.hidden = term.length < 2
     if (!term) {
       el('placesTitle').textContent = 'Verken ' + location[1]
@@ -410,6 +452,24 @@ function placePicker() {
   el('area').onclick = el('locate').onclick
   el('exitPlaces').onclick = () => dialog.close()
 }
+function lighting(mode) {
+  const twilight = mode === 'twilight'
+  night = mode === 'night'
+  el('lightMode').value = mode
+  document.documentElement.classList.toggle('night', night)
+  dusk.value = night ? 1 : twilight ? 0.58 : 0
+  windowGlass.emissiveIntensity = dusk.value * 0.78
+  sky.color.setHex(night ? 0x81b9de : twilight ? 0xa9b8de : 0xc0e1ff)
+  sky.groundColor.setHex(night ? 0x567990 : twilight ? 0xd29982 : 0xf7e4d5)
+  sky.intensity = night ? 0.83 : twilight ? 0.97 : 1.29
+  sun.intensity = night ? 0.93 : twilight ? 1.82 : 2.66
+  sun.color.setHex(night ? 0x96c6ef : twilight ? 0xffab79 : 0xfff4e3)
+  scene.background.setHex(night ? 0x132738 : twilight ? 0xe2a58a : 0xc8deed)
+  scene.fog.color.copy(scene.background)
+  icon(el('day'), night ? 'moon' : 'sun')
+  el('day').title = night ? 'Dagweergave' : 'Nachtweergave'
+  el('day').setAttribute('aria-label', el('day').title)
+}
 function controls() {
   placePicker()
   for (const button of el('views').children)
@@ -428,22 +488,11 @@ function controls() {
   el('full').hidden = !document.fullscreenEnabled
   el('full').onclick = () =>
     document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
-  el('day').onclick = () => {
-    night = !night
-    document.documentElement.classList.toggle('night', night)
-    dusk.value = night ? 1 : 0
-    windowGlass.emissiveIntensity = night ? 0.78 : 0
-    sky.color.setHex(night ? 0x81b9de : 0xc0e1ff)
-    sky.groundColor.setHex(night ? 0x567990 : 0xf7e4d5)
-    sky.intensity = night ? 0.83 : 1.29
-    sun.intensity = night ? 0.93 : 2.66
-    sun.color.setHex(night ? 0x96c6ef : 0xfff4e3)
-    scene.background.setHex(night ? 0x132738 : 0xc8deed)
-    scene.fog.color.copy(scene.background)
-    icon(el('day'), night ? 'moon' : 'sun')
-    el('day').title = night ? 'Dagweergave' : 'Nachtweergave'
-    el('day').setAttribute('aria-label', el('day').title)
-  }
+  el('day').onclick = () => lighting(night ? 'day' : 'night')
+  el('lightMode').onchange = (e) => lighting(e.target.value)
+  el('season').onchange = (e) => (state.season = e.target.value)
+  for (const name of ['wind', 'waves', 'ferries', 'traffic'])
+    el(name).onchange = (e) => (state[name] = e.target.checked)
   for (const button of el('layers').children)
     button.onclick = () => {
       const layer = button.dataset.layer
@@ -535,11 +584,16 @@ function mapControls(moving) {
   canvas.onpointerup = (e) => {
     pointers.delete(e.pointerId)
     if (dragged || e.button !== 0) return
+    if (state.journeys.pick(e.clientX, e.clientY)) return
     let best = 36,
       hit = null
     for (const [id, p] of moving.targets) {
       for (const pos of p.coaches || [p]) {
-        const point = new T.Vector3(pos.x, pos.y + (p.kind === 'train' ? 3 : 1.5), pos.z).project(camera)
+        const point = new T.Vector3(
+          pos.x,
+          (pos.y || 0) + elevationAt(pos.x, pos.z) + (p.kind === 'train' ? 3 : 1.5),
+          pos.z,
+        ).project(camera)
         if (Math.abs(point.z) > 1 || Math.abs(point.x) > 1 || Math.abs(point.y) > 1) continue
         const d = Math.hypot(
           ((1 + point.x) * innerWidth) / 2 - e.clientX,
@@ -586,6 +640,14 @@ function tripControl(moving) {
   if (el('trip').textContent !== label) el('trip').textContent = label
 }
 
+function readPacked(id) {
+  const node = el(id)
+  const data = JSON.parse(
+    strFromU8(gunzipSync(Uint8Array.from(atob(node.textContent), (c) => c.charCodeAt(0)))),
+  )
+  node.remove()
+  return data
+}
 function start() {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.shadowMap.enabled = true
@@ -612,13 +674,15 @@ function start() {
   haltData.remove()
   data.calls = calls
   busStops = data.sites = sites
+  let regional
   data.loadBuses = () => {
+    if (regional) return regional
     const source = el('busRegion')
     const rows = JSON.parse(
       strFromU8(gunzipSync(Uint8Array.from(atob(source.textContent), (c) => c.charCodeAt(0)))),
     )
     source.remove()
-    return rows
+    return (regional = rows)
   }
   loadModels(
     JSON.parse(
@@ -626,10 +690,16 @@ function start() {
     ),
   )
   skyDome(scene)
-  grain(matte)
+  landscapeMaterial(grain(matte) || matte)
+  landscapeMaterial(painted)
+  const updateScenery = scenery(scene, state)
+  loadRelief(el('relief'))
+  waterWidths(readPacked('waterHints'))
+  loadBanks(readPacked('oevers'))
   const net = JSON.parse(
     strFromU8(gunzipSync(Uint8Array.from(atob(el('network').textContent), (c) => c.charCodeAt(0)))),
   )
+  net.coast = loadDunes(readPacked('duinen'), readPacked('kust'))
   catalogNL = catalog(net)
   const atlas = national(scene, net, catalogNL, state, (p) =>
     chooseLocation(p[1], p[1] === 'Amersfoort' ? presets.city : cameraFor(p)),
@@ -637,11 +707,22 @@ function start() {
   const regionScene = new T.Group(),
     home = new T.Group()
   scene.add(regionScene, home)
-  const local = localMap(regionScene, el('cells').textContent)
+  townData(readPacked('historie'), readPacked('panden'), regionScene)
+  const local = localMap(regionScene, el('cells').textContent, readPacked('bos'))
   el('cells').remove()
   const tiles = buildWorld(home, data, inventory)
   const moving = motion(scene, data, state, () => view, local, atlas)
-  radar(state)
+  state.journeys = journeys(scene, camera, state, data, moving, readPacked, focus, (cam) => {
+    goal = cameraState(cam)
+  })
+  radar(
+    state,
+    () => view,
+    (p) => {
+      chooseLocation(p.title, [p.x, p.z, Math.max(112, p.length * 2.7), -0.5, 0.59])
+      focus(p.id)
+    },
+  )
   sources(state, () => view)
   const labels = routeLabels(state, (id) => {
     focus(id)
@@ -651,6 +732,15 @@ function start() {
   mapControls(moving)
   jump('station')
   el('locate').querySelector('span').textContent = 'Verkennen'
+  favorites(
+    state,
+    () => view,
+    (name, cam) => {
+      chooseLocation(name, cam)
+      goal = cameraState(cam)
+    },
+    lighting,
+  )
   view = { ...goal }
   let previous = performance.now(),
     lastShadow = 0,
@@ -671,6 +761,7 @@ function start() {
         : 'Simulatie'
     if (el('status').textContent !== status) el('status').textContent = status
     el('status').classList.toggle('active', live)
+    updateScenery(view, dt)
     moving.step(dt)
     if (el('panel').open) tripControl(moving)
     if (selected) {
@@ -680,6 +771,10 @@ function start() {
         goal.height = 3
         goal.x = p.x
         goal.z = p.z
+        if (p.path && goal.d < 240) {
+          const yaw = -Math.PI * 0.5 - p.angle + (p.ferry ? 0.68 : 0)
+          goal.yaw += Math.atan2(Math.sin(yaw - goal.yaw), Math.cos(yaw - goal.yaw)) * (1 - Math.exp(-dt * 2))
+        }
         el('title').textContent = p.title
         const feed = { train: 'trains', bus: 'ov', boat: 'boats', flight: 'flights' }[p.kind]
         el('subtitle').textContent = (state.backup?.has(feed) ? 'Laatste meting · ' : '') + p.source
@@ -702,6 +797,7 @@ function start() {
       goal.d = Math.max(130, goal.d)
     }
     const { x, z, d, yaw, tilt, height } = view
+    const terrainHeight = d >= OVERVIEW_DISTANCE ? 0 : elevationAt(x, z)
     const near = Math.max(0.65, d * 0.12)
     camera.far = Math.max(16000, d * 4)
     if (Math.abs(camera.near - near) > 0.03 || Math.abs(camera.fov - view.fov) > 0.005) {
@@ -711,10 +807,10 @@ function start() {
     }
     camera.position.set(
       x + Math.sin(yaw) * d * Math.cos(tilt),
-      Math.max(1.7, d * Math.sin(tilt) + height + flightHeight),
+      Math.max(1.7, d * Math.sin(tilt) + height + flightHeight) + terrainHeight,
       z + Math.cos(yaw) * d * Math.cos(tilt),
     )
-    camera.lookAt(x, height + flightHeight, z)
+    camera.lookAt(x, height + flightHeight + terrainHeight, z)
     el('north').firstElementChild.style.transform = 'rotate(' + yaw + 'rad)'
     scene.fog.density = 1 / Math.max(525 + flightHeight * 5, d * 1.85)
     camera.updateMatrixWorld()
@@ -755,8 +851,8 @@ function start() {
           Math.abs(d - lastShadow.d) > Math.max(2, d * 0.055)))
     ) {
       const span = clamp(d * 1.26, 120, 940)
-      sun.position.set(x - 660, 610, z + 430)
-      sun.target.position.set(x, 0, z)
+      sun.position.set(x - 660, 610 + terrainHeight, z + 430)
+      sun.target.position.set(x, terrainHeight, z)
       Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span })
       sun.shadow.camera.updateProjectionMatrix()
       renderer.shadowMap.needsUpdate = true
@@ -764,6 +860,7 @@ function start() {
     }
     sun.castShadow = !far && d < 2400
     renderer.render(scene, camera)
+    state.journeys.outline(selected)
     labels(moving.targets, camera, selected)
     el('loading').hidden = true
     requestAnimationFrame(frame)

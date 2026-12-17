@@ -1,0 +1,87 @@
+const el = (id) => document.getElementById(id)
+const key = 'nederland3d.favorieten.1'
+export function favorites(state, view, visit, lighting) {
+  let rows = []
+  const toggles = [
+    'wind',
+    'waves',
+    'ferries',
+    'traffic',
+    'water',
+    'air',
+    'launches',
+    'people',
+    'trainLabels',
+    'busLabels',
+  ]
+  try {
+    const read = JSON.parse(localStorage.getItem(key))
+    if (Array.isArray(read))
+      rows = read.filter(
+        (r) =>
+          typeof r?.name === 'string' &&
+          Array.isArray(r.cam) &&
+          r.cam.length === 7 &&
+          r.cam.every(Number.isFinite) &&
+          r.cam[2] > 0,
+      )
+  } catch {}
+  function open(r) {
+    el('places').close()
+    visit(r.name, r.cam)
+    lighting(r.light)
+    el('season').value = state.season = r.season
+    for (const name of toggles) if (typeof r[name] === 'boolean') el(name).checked = state[name] = r[name]
+    for (const b of el('layers').children) if (state[b.dataset.layer] !== r[b.dataset.layer]) b.click()
+    if (state.enlarge !== r.enlarge) el('enlarge').click()
+    el('factor').value = state.factor = r.factor
+    el('factorValue').textContent = state.enlarge ? state.factor.toLocaleString('nl-NL') + '×' : 'Uit'
+  }
+  function draw() {
+    const target = el('savedPlaces')
+    target.replaceChildren()
+    for (const r of rows) {
+      const item = document.createElement('div')
+      const btn = (title, label, action) => {
+        const b = document.createElement('button')
+        b.textContent = title
+        b.title = label
+        b.setAttribute('aria-label', label)
+        b.onclick = action
+        item.append(b)
+      }
+      btn(r.name, r.name, () => open(r))
+      btn(r.home ? '★' : '☆', (r.home ? 'Startbeeld wissen' : 'Als startbeeld') + ' · ' + r.name, () => {
+        const active = !r.home
+        for (const a of rows) a.home = a === r && active
+        save()
+      })
+      btn('×', 'Verwijder ' + r.name, () => {
+        rows = rows.filter((a) => a !== r)
+        save()
+      })
+      target.append(item)
+    }
+  }
+  function save() {
+    draw()
+    try {
+      localStorage.setItem(key, JSON.stringify(rows))
+    } catch {
+      el('saveHint').textContent = 'Opslaan is geblokkeerd. Je favorieten zijn tijdelijk.'
+    }
+  }
+  el('savePlace').onsubmit = (e) => {
+    e.preventDefault()
+    const { x, z, d, yaw, tilt, height, fov } = view()
+    const name = el('spotName').value.trim() || el('area').textContent
+    const r = { name, cam: [x, z, d, yaw, tilt, height, fov], light: el('lightMode').value }
+    for (const k of [...toggles, 'season', 'train', 'car', 'bus', 'enlarge', 'factor']) r[k] = state[k]
+    rows.unshift(r)
+    save()
+    el('spotName').value = ''
+  }
+  draw()
+  const initial = rows.find((r) => r.home)
+  if (initial) open(initial)
+}

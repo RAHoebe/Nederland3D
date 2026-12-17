@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Batch, generator, painted, Path, windowGlass } from './geometry.js'
-import { officeMaterial } from './facades.js'
+import { historicMaterial, officeMaterial } from './facades.js'
 
 // One ring per building. All roofs share a buffer. Each outside segment has a
 // facade in its own local frame, including the walls around recessed entrances.
@@ -30,7 +30,7 @@ export function cityBlocks(scene, data, getTile) {
           : industrial
             ? 0xa35a42
             : [0xb16547, 0x964936, 0xe2c69a, 0xc17b60, 0xe1d6c6][id % 5]
-    const roof = glass ? 0x8c9ca3 : industrial ? 0x647881 : 0x7d8184
+    const roof = name === 'Historisch' ? 0x524d4a : glass ? 0x8c9ca3 : industrial ? 0x647881 : 0x7d8184
     color.setHex(roof)
     let room = 0,
       rooftop
@@ -57,7 +57,17 @@ export function cityBlocks(scene, data, getTile) {
       const angle = Math.atan2(c.y - a.y, c.x - a.x)
       const u = (a.x + c.x) / 2,
         v = (a.y + c.y) / 2
-      b.box(wall, u, h / 2, v, len + 0.08, h, 0.21, angle, len > 2.65 ? officeMaterial : undefined)
+      b.box(
+        wall,
+        u,
+        h / 2,
+        v,
+        len + 0.08,
+        h,
+        0.21,
+        angle,
+        len > 2.65 ? (name === 'Historisch' ? historicMaterial : officeMaterial) : undefined,
+      )
       b.box(industrial ? 0x465964 : 0xd9d3bf, u, h + 0.15, v, len + 0.19, 0.29, 0.34, angle)
       if (len > longest) {
         longest = len
@@ -81,7 +91,37 @@ export function cityBlocks(scene, data, getTile) {
       }
     }
     if (longest > 6) b.add('entree', 0xffffff, door[0], 0.1, door[1], 1.22, 1, 1.22, door[2], painted)
-    if (name === 'Eemhuis') {
+    if (name === 'Historisch') {
+      if (door) {
+        const [u, v, a] = door
+        const n = Math.max(1, Math.floor(longest / 6.4))
+        for (let i = 0; i < n; i++) {
+          const off = ((i + 0.5 - n * 0.5) * longest) / n,
+            side = longest / n
+          const x = u + Math.cos(a) * off,
+            z = v + Math.sin(a) * off
+          const depth = Math.min(9, room)
+          b.add(
+            'roof',
+            i % 3 === 0 ? 0x4c5568 : 0xa35239,
+            x + Math.sin(a) * depth * 0.5,
+            h,
+            z - Math.cos(a) * depth * 0.5,
+            side,
+            2.4,
+            depth,
+            a,
+          )
+          b.box(0xdac6a7, x, h + 0.19, z, side, 0.46, 0.54, a)
+          b.box(wall, x, h + 1.12, z, side * 0.54, 1.91, 0.54, a)
+          b.box(0x324657, x, h + 1.26, z, 0.85, 1.21, 0.59, a)
+          b.box(0xf5ddb7, x, h + 2.18, z, side * 0.64, 0.22, 0.59, a)
+        }
+      }
+    } else if (name === 'Woningen' && door) {
+      const [u, v, a] = door
+      for (let k = 1; k < h / 3.5; k++) b.box(0xdedbc8, u, k * 3.35, v, longest * 0.93, 0.25, 2.8, a)
+    } else if (name === 'Eemhuis') {
       // Projecting metal reading rooms above the long Eemplein facade.
       const a = 2.255,
         c = Math.cos(a),

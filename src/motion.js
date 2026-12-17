@@ -1,3 +1,4 @@
+import { position } from './services.js'
 import { stopSigns } from './busSigns.js'
 import { roadLanes, onRoad, timetable } from './busLane.js'
 import { OVERVIEW_DISTANCE } from './mapScale.js'
@@ -14,7 +15,7 @@ import { vehicles } from './vehicles.js'
 const wrap = (d, length) => ((d % length) + length) % length
 const names = { ic: 'Intercity', spr: 'Sprinter', valley: 'RS34 · Valleilijn' }
 export function motion(scene, data, state, cameraState, local, atlas) {
-  const draw = vehicles(scene, cameraState)
+  const draw = vehicles(scene, cameraState, state)
   const icons = symbols(scene, state)
   const highways = motorways(scene, atlas.items, state)
 
@@ -72,6 +73,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       const seed = generator(30271 * routes.length)()
       for (let i = 0; i < n; i++)
         routes.push({
+          index,
           id: 'sim:' + base + ':' + dir + ':' + i,
           service,
           mode,
@@ -89,7 +91,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
     const view = cameraState()
     planned ??= simulation()
     const range = Math.max(1300, view.d * 1.65)
-    for (const { id, mode, path, label, to, name, service, middle, offset } of planned) {
+    for (const { id, index, mode, path, label, to, name, service, middle, offset } of planned) {
       if (Math.hypot(middle.x - view.x, middle.z - view.z) > range + path.length / 2) continue
       const { d, stop, speed } = service.at(offset + clock)
       let p = along(path, d, 0)
@@ -111,6 +113,9 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       targets.set(id, {
         ...p,
         kind: 'bus',
+        path,
+        d,
+        index,
         mode,
         short: name + ' ' + label,
         title: name + ' ' + label + ' · ' + to,
@@ -149,6 +154,9 @@ export function motion(scene, data, state, cameraState, local, atlas) {
     targets.set(id, {
       ...p,
       kind: 'train',
+      path: route,
+      d,
+      angle: p.angle + facing,
       valley: type === 'valley',
       title: names[type],
       short:
@@ -278,6 +286,9 @@ export function motion(scene, data, state, cameraState, local, atlas) {
         targets.set(id, {
           ...p,
           kind: 'bus',
+          path: b.path,
+          d: b.draw,
+          index: b.route?.index,
           speed: b.velocity,
           mode,
           short: name + ' ' + (b.route?.label || ''),
@@ -301,6 +312,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
   }
   return {
     targets,
+    signs,
     step(dt) {
       clock += dt
       if (dt > 0) wallTime = Date.now()
@@ -313,6 +325,26 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       highways(cameraState(), dt, draw, targets)
       local.traffic(draw, cameraState(), state, clock, targets)
       city(dt, clock, wallTime)
+      if (state.ride) {
+        const ride = state.ride
+        ride.time += dt
+        if (!ride.ferry && ride.time <= ride.calls.at(-1).arrive) {
+          const d = position(ride, ride.time)
+          const raw = ride.path.at(d)
+          const bus = busPose(ride.path, d, 1, raw)
+          if (bus) draw.place('bus', bus, bus.angle)
+          const next = ride.calls.find((p) => p.arrive > ride.time)
+          targets.set('ride', {
+            ...(bus || raw),
+            path: ride.path,
+            d,
+            kind: 'bus',
+            title: ride.title,
+            source: 'Rijsimulatie' + (next ? ' · ' + next.name : ''),
+          })
+        }
+      }
+      state.journeys.step(cameraState(), dt)
       icons(cameraState(), targets)
       draw.end()
     },

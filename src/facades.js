@@ -61,10 +61,22 @@ officeMaterial.onBeforeCompile = (shader) => {
         float panel=step(.51,diffuseColor.g);
         float floors=max(1.,floor(.5+dimensions.y/3.42));
         vec2 cells=vec2(max(1.,floor(len/mix(3.56,2.52,metal))),floors);
+        #ifdef HISTORIC
+          float houses=max(1.,floor(.5+len/6.7));
+          cells.x=max(1.,floor(len/2.1+.5));
+          float section=(uv.x/len+.5)*houses;
+          float brick=randomCell(vec2(floor(section),floor(building)));
+          diffuseColor.rgb=mix(vec3(.145,.049,.036),vec3(.39,.133,.079),brick);
+          if(brick>.875)diffuseColor.rgb=vec3(.66,.5,.31);
+          metal=0.;panel=0.;
+        #endif
         vec2 address=(uv+vec2(len*.5,0.))*cells/extent;
         vec2 unitSize=extent/cells;
         vec2 dist=(.5-abs(fract(address)-.5))*unitSize;
         vec2 border=mix(vec2(.46,.69),vec2(.086,.205),metal);
+        #ifdef HISTORIC
+          border=vec2(max(.3,unitSize.x*.216),.59);
+        #endif
         vec2 inside=dist-border;
         float edge=min(inside.x,inside.y);
         float room=randomCell(floor(address)+floor(building*8.));
@@ -80,10 +92,20 @@ officeMaterial.onBeforeCompile = (shader) => {
           lamp=step(.63,room)*(.21+.41*room)*smoothstep(0.,pixel,edge);
           float bar=min(abs(fract(address.x)-.5)*unitSize.x-.045,abs(fract(address.y)-.64)*unitSize.y-.032);
           float frame=(1.-smoothstep(-pixel*.5,pixel*.5,bar))*(1.-smoothstep(.085,.45,pixel));
-          wall=mix(wall,vec3(.15,.193,.206),frame);
+          #ifdef HISTORIC
+            wall=mix(wall,vec3(.82,.71,.56),frame);
+          #else
+            wall=mix(wall,vec3(.15,.193,.206),frame);
+          #endif
           lamp*=1.-frame;
           wall*=smoothstep(-.075,.12,edge);
         }
+        #ifdef HISTORIC
+          float sill=abs(dist.y-.415);
+          if(sill<.07 && fract(address.y)<.5 && inside.x>-.23)wall=vec3(.7,.57,.41);
+          if(alt<.38)wall=vec3(.096,.097,.088);
+          if(alt>dimensions.y-.29)wall=vec3(.76,.67,.5);
+        #endif
         diffuseColor.rgb=wall;
       }
     `,
@@ -96,6 +118,10 @@ officeMaterial.onBeforeCompile = (shader) => {
     `,
       )
 }
+
+export const historicMaterial = new T.MeshLambertMaterial()
+historicMaterial.defines = { HISTORIC: 1 }
+historicMaterial.onBeforeCompile = officeMaterial.onBeforeCompile
 
 // Apply brick courses to tagged Blender parts only. Window lights vary by building.
 export function finishArchitecture(shader) {

@@ -1,3 +1,4 @@
+import { ringBuildings, recreation } from './cityDetails.js'
 import { woodChalet, pondFence } from './chalet.js'
 import { appartementen } from './appartementen.js'
 import * as T from 'three'
@@ -117,20 +118,14 @@ export function holidayPark(part) {
     ground.add(ring, 0.073, seed() < 0.5 ? 0x8bc562 : 0x78b152)
     fence(part(x, z).basic, ring, 0.78, 0.39)
   }
+  recreation(part(19329, 9645).basic)
   for (const ring of plots.cabins) {
     let [x, z, w, d, a] = shape(ring)
     if (!inPark(x, z)) continue
     const b = part(x, z).basic
     const featured = Math.hypot(19188 - x, 9408 - z) < 3
     if (featured) a = 0.539
-    if (Math.hypot(x - 19322, z - 9671) < 5) {
-      const f = boxAt(b, 19318, 9669, -0.35)
-      f(0x9a6d4f, -5, 2.4, -1, 16, 4.76, 39, officeMaterial)
-      f(0x44484c, -5, 4.89, -1, 17, 0.47, 40)
-      f(0xb38361, 7, 2.35, 16, 36, 4.58, 10, officeMaterial)
-      f(0x545b5e, 7, 4.77, 16, 36.8, 0.47, 10.8)
-      continue
-    }
+    if (Math.hypot(x - 19322, z - 9671) < 33 && w * d > 210) continue
     if (w > 14 || d > 26) {
       const f = boxAt(b, x, z, a)
       f(0xa97150, 0, 2.33, 0, w * 0.85, 4.6, d * 0.93, officeMaterial)
@@ -194,10 +189,6 @@ export function holidayPark(part) {
     b.add('ball', 0x618742, x, 0.55, z, 1.1, 0.98, 1.2)
     b.add('ball', 0xe8a3c4, x, 0.9, z, 0.41, 0.42, 0.4)
   }
-  const pool = boxAt(part(19330, 9644).basic, 19331, 9644, -0.33)
-  pool(0xe4d8c6, 0, 0.25, 0, 17, 0.4, 26)
-  pool(0x46c8dc, 0, 0.49, 0, 8.5, 0.1, 14.6)
-  for (let j = -2; j <= 2; j++) pool(0xfaf5e9, -6.2, 0.73, j * 2.7, 1.97, 0.28, 0.8)
   for (let i = 0; i < 320; i++) {
     const x = 18950 + seed() * 650,
       z = 9210 + seed() * 620
@@ -209,6 +200,12 @@ export function holidayPark(part) {
 function avenue(data, part) {
   const ring = plots.ring.filter((p) => p.length > 1).map((pts) => new Path(pts))
   const ids = new Set([49, 3505, 4515, 5225, 18470, 18483, 18749, 18760])
+  ringBuildings(
+    data,
+    part,
+    ids,
+    plots.office.find((r) => r.length < 30),
+  )
   const blocks = data.blocks
   for (const [id, b] of blocks.entries()) {
     const [x, z, w, d, a, h] = b
@@ -237,7 +234,7 @@ function avenue(data, part) {
       box(0x2a5458, 0, 2.47, f, w * 0.81, 0.38, 0.84)
     }
   }
-  for (const id of [49, 3505]) {
+  for (const id of [3505]) {
     const p = plots.office.find((r) => (id === 49 ? r.length < 30 : r.length >= 30))
     data.blocks[id][5] = id === 49 ? 20.5 : 15.8
     if (p) data.footprints.push([id, p, id === 49 ? 'Bank' : 'Winkelgalerij', id === 49 ? 'glass' : 'brick'])
@@ -337,11 +334,6 @@ function avenue(data, part) {
       plus(0xb4bdc1, (2.3 + i * 0.93) * s, 0.85, 14.18, 0.152, 0.08, 0.152)
     }
   }
-  const bank = boxAt(part(11, 202).basic, 11, 202, 0.175)
-  bank(0x8db6bc, -1, 20.86, -1, 7, 0.64, 10)
-  for (let j = 0; j < 3; j++) bank(0x45767d, -1, 21.21, j * 3 - 4, 7, 0.14, 0.12)
-  bank(0x08776f, 2, 18, -15, 6, 2.52, 0.68)
-  bank(0xe8c954, 2, 17.1, -15.4, 6, 0.71, 0.18)
   // Low brick and plaster wings around the estate courtyard.
   for (const [x, z, w, d, a, h, wall] of [
     [714, 534, 30.7, 9.3, -0.675, 9.3, 0xf6e6c6],

@@ -1,3 +1,5 @@
+import { elevationAt } from './relief.js'
+import { magnified } from './symbols.js'
 import { OVERVIEW_DISTANCE } from './mapScale.js'
 import * as T from 'three'
 import { geometries, painted, dusk } from './geometry.js'
@@ -26,7 +28,7 @@ const material = new T.ShaderMaterial({
 const shadowPlane = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
 const limbMaterial = new T.MeshLambertMaterial({ color: 0x273953 })
 
-export function vehicles(scene, cameraState) {
+export function vehicles(scene, cameraState, state) {
   const pools = new Map(),
     transform = new T.Matrix4(),
     sizes = new Map()
@@ -89,6 +91,12 @@ export function vehicles(scene, cameraState) {
       const person = name.startsWith('wandelaar'),
         bike = name.startsWith('fiets')
       const air = name === 'vliegtuig'
+      if (p.shipLength && magnified(view, state, 'boat')) return
+      if (
+        (air || name === 'bus' || /^(ic|spr|valley)/.test(name)) &&
+        magnified(view, state, air ? 'flight' : name === 'bus' || p.scale === 0.78 ? 'bus' : 'train')
+      )
+        return
       const range = air
         ? 23000
         : person || bike
@@ -97,8 +105,18 @@ export function vehicles(scene, cameraState) {
       if (Math.hypot(view.x - p.x, view.z - p.z) > range || ((person || bike) && view.d > 1000)) return
       transform.makeRotationY(-angle)
       if (p.pitch) transform.multiply(joint.makeRotationZ(p.pitch))
-      if (p.scale) transform.scale(scale.setScalar(p.scale))
-      transform.setPosition(p.x, p.y, p.z)
+      if (p.shipLength) {
+        const size = dimensions(name)
+        transform.scale(
+          scale.set(
+            p.shipLength / size.x,
+            Math.min(3, Math.max(0.7, p.shipBeam / size.z)),
+            p.shipBeam / size.z,
+          ),
+        )
+      } else if (p.scale) transform.scale(scale.setScalar(p.scale))
+      const hill = air ? 0 : elevationAt(p.x, p.z)
+      transform.setPosition(p.x, p.y + hill, p.z)
       pose.copy(transform)
       instance(name, geometries[name], painted)
       if (person || bike) legs(bike, phase)
@@ -110,7 +128,7 @@ export function vehicles(scene, cameraState) {
       transform.scale(scale.set(l * 1.14 + 0.27, 1, w * 1.31 + 0.3))
       transform.setPosition(
         p.x + dx,
-        shadowHeight + Math.tan(p.pitch || 0) * dx * (Math.cos(angle) - 0.68 * Math.sin(angle)),
+        shadowHeight + hill + Math.tan(p.pitch || 0) * dx * (Math.cos(angle) - 0.68 * Math.sin(angle)),
         p.z - dx * 0.68,
       )
       instance('shadow', shadowPlane, material, 4096)

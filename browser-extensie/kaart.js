@@ -31,6 +31,6 @@ if (document.querySelector('meta[name="application-name"][content="Nederland3D"]
     const result = await chrome.runtime.sendMessage({ feed }).catch(() => null)
     window.postMessage({ type: 'nederland3d-data', feed, result }, '*')
   })
-  document.documentElement.dataset.luchtWater = 'beschikbaar'
+  document.documentElement.dataset.luchtWater = 'nederland'
   document.documentElement.dataset.verkeer = 'beschikbaar'
 }

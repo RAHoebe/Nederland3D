@@ -1,0 +1,316 @@
+import * as T from 'three'
+import { Batch, Path } from './geometry.js'
+import { departures, serviceDays, position, hhmm } from './services.js'
+import { elevationAt, lift } from './relief.js'
+const el = (id) => document.getElementById(id)
+function vessel() {
+  const g = new T.Group(),
+    b = new Batch()
+  b.box(0x133855, 0, 0.91, 0, 26, 1.97, 8)
+  b.box(0xb02f24, 0, 0.31, 0, 26.12, 0.42, 8.14)
+  b.box(0xfaf0d6, 0, 2.4, 0, 20, 1.36, 7.53)
+  b.box(0x26485a, 0, 3.54, 0, 19.87, 1.23, 7.4)
+  for (let i = -9; i <= 9; i += 2) b.box(0xfbf7db, i, 3.6, 0, 0.25, 1.34, 7.56)
+  b.box(0xf5f2e8, 0, 4.32, 0, 21, 0.45, 7.9)
+  b.box(0x26546c, 5.6, 5.2, 0, 3, 1.54, 5.92)
+  b.box(0xfffaf0, 5.6, 6.14, 0, 3.56, 0.35, 6.44)
+  b.box(0xe8862e, -6.8, 5.48, 0, 2.51, 2.56, 2.41)
+  b.box(0x253342, -6.8, 6.82, 0, 2.59, 0.48, 2.48)
+  for (const s of [-1, 1]) b.box(0x74d6db, -15, 0.134, s * 3.68, 6, 0.06, 0.27, -s * 0.2)
+  b.finish(g, false)
+  return g
+}
+export function journeys(scene, camera, state, data, moving, read, focus, setView) {
+  const [quays, tracks, sailings, dates] = read('veren')
+  const terminals = quays.map(([x, z, name]) => ['Veer · ' + name, [x, z, 155, -0.6, 0.59, 3]])
+  const group = new T.Group(),
+    docks = new Batch()
+  for (const [x, z] of quays) {
+    docks.box(0x5a4f40, x, 0.47, z, 6, 0.62, 3)
+    docks.box(0x435762, x, 2.14, z, 0.22, 4.36, 0.22)
+    docks.box(0x145e97, x, 4.31, z, 2.4, 1.61, 0.3)
+    docks.box(0xffe399, x, 4.91, z, 2.46, 0.4, 0.32)
+  }
+  docks.finish(group)
+  lift(group)
+  scene.add(group)
+  const ships = [],
+    trips = new Map(),
+    panel = el('journey')
+  let schedule,
+    route,
+    active = [],
+    nextRefresh = 0
+  function makeTrip(pattern, ferry) {
+    if (trips.has(pattern)) return trips.get(pattern)
+    const [id, to, times] = pattern
+    const stops = ferry ? quays : data.sites
+    const line = ferry ? null : data.loadBuses().routes[id]
+    const calls = []
+    for (let i = 0; i < times.length; i += 3) {
+      const j = times[i],
+        site = stops[j]
+      calls.push({
+        id: j,
+        x: site[0],
+        z: site[1],
+        name: site[ferry ? 2 : 3],
+        arrive: times[i + 1],
+        depart: Math.max(times[i + 1], times[i + 2]),
+      })
+    }
+    const pts = ferry ? tracks[id[0]] : line[4].reduce((a, b) => (a.length > b.length ? a : b), [])
+    const path = new Path(pts?.length > 1 ? pts : calls.map((p) => [p.x, p.z]))
+    let last = 0
+    for (const [i, c] of calls.entries()) {
+      const known = !ferry && data.calls[id]?.find(([d, j]) => j === c.id && d >= last)
+      c.d = Math.min(path.length, Math.max(last, known ? known[0] : path.project(c.x, c.z).distance))
+      if (ferry && i === calls.length - 1) c.d = path.length
+      last = c.d
+    }
+    const title = (ferry ? 'Veer ' + id[2] : 'Bus ' + line[2]) + ' · ' + to
+    const trip = {
+      ferry,
+      path,
+      calls,
+      title,
+      size: ferry && ['TESO', 'DOK', 'WPD'].includes(id[1]) ? 3.9 : 1,
+    }
+    trips.set(pattern, trip)
+    return trip
+  }
+  function row(name, callback, cls) {
+    const node = document.createElement(callback ? 'button' : 'div')
+    node.textContent = name
+    if (callback) node.onclick = callback
+    if (cls) node.className = cls
+    panel.append(node)
+    return node
+  }
+  function header(title, sub) {
+    panel.hidden = false
+    panel.replaceChildren()
+    row('×', () => focus(null), 'cross').setAttribute('aria-label', 'Reisvenster sluiten')
+    row(title, null, 'journeyTitle')
+    row(sub, null, 'journeySub')
+  }
+  function board(id, ferry = false) {
+    focus(null)
+    const stops = ferry ? quays : data.sites
+    const [x, z] = stops[id],
+      name = stops[id][ferry ? 2 : 3]
+    const ids = new Set([id])
+    if (ferry)
+      quays.forEach(([u, v, label], j) => {
+        if (label === name && Math.hypot(u - x, v - z) < 650) ids.add(j)
+      })
+    else schedule ??= read('tijden')
+    const days = serviceDays(ferry ? dates : schedule[0])
+    const patterns = ferry ? sailings : schedule[1]
+    const next = departures(patterns, days, ids)
+    header(name, 'Gepland vertrek · Nederlandse tijd')
+    for (const entry of next.slice(0, 6)) {
+      const t = makeTrip(entry.p, ferry)
+      row((entry.tomorrow ? 'Morgen ' : '') + hhmm(entry.time) + '   ' + t.title, () =>
+        preview(t, entry, () => board(id, ferry)),
+      )
+    }
+    if (!next.length) {
+      row('Geen gepland vertrek binnen 24 uur.')
+      const p = patterns.find(([, , t]) => t.some((j, i) => i % 3 === 0 && ids.has(j) && i < t.length - 3))
+      if (p)
+        row('Bekijk de lijn zonder vertrektijd', () =>
+          preview(makeTrip(p, ferry), { i: p[2].findIndex((j, i) => i % 3 === 0 && ids.has(j)) }, () =>
+            board(id, ferry),
+          ),
+        )
+    }
+  }
+  function overview(path) {
+    let x = Infinity,
+      z = Infinity,
+      u = -Infinity,
+      v = -Infinity
+    for (const [a, b] of path.points) {
+      x = Math.min(x, a)
+      u = Math.max(u, a)
+      z = Math.min(z, b)
+      v = Math.max(v, b)
+    }
+    setView([
+      (x + u) / 2,
+      (z + v) / 2,
+      Math.max(230, (((u - x) * innerHeight) / innerWidth) * 2.15, (v - z) * 1.95),
+      0,
+      1.17,
+    ])
+  }
+  function preview(trip, entry, back) {
+    route = trip
+    overview(trip.path)
+    header(trip.title, 'Lijnroute · ' + trip.calls.length + ' haltes')
+    const start = entry.i / 3
+    for (const stop of trip.calls.slice(start, start + 4)) {
+      row((entry.start != null ? hhmm(entry.start + stop.arrive) + '   ' : '') + stop.name, () =>
+        setView([stop.x, stop.z, 92, -0.26, 0.63]),
+      )
+    }
+    row(
+      trip.ferry ? 'Vaar mee · simulatie' : 'Rijd mee · simulatie',
+      () => {
+        const p = trip.path.at(trip.calls[start].d)
+        state.ride = { ...trip, time: trip.calls[start].depart - 2 }
+        setView([
+          p.x,
+          p.z,
+          trip.ferry ? Math.max(88, trip.size * 56) : 51,
+          -Math.PI / 2 - p.angle + (trip.ferry ? 0.68 : 0),
+          trip.ferry ? 0.56 : 0.39,
+        ])
+        panel.hidden = true
+        focus('ride')
+      },
+      'primary',
+    )
+    row('Terug naar vertrektijden', back)
+  }
+  const vector = new T.Vector3()
+  function project(x, y, z) {
+    vector.set(x, y, z).project(camera)
+    return [((1 + vector.x) * innerWidth) / 2, ((1 - vector.y) * innerHeight) / 2, Math.abs(vector.z) <= 1]
+  }
+  function pick(x, y) {
+    let best = 19,
+      hit = null
+    function test(p, ferry) {
+      const [u, v, visible] = project(p.x, p.y + (ferry ? 4.3 : 2.91), p.z)
+      const d = Math.hypot(x - u, y - v)
+      if (visible && d < best) {
+        best = d
+        hit = [p.id, ferry]
+      }
+    }
+    for (const p of moving.signs.visible) test(p, false)
+    if (group.visible) quays.forEach(([x, z], id) => test({ x, z, id, y: elevationAt(x, z) }, true))
+    if (!hit) return false
+    board(...hit)
+    return true
+  }
+  const canvas = el('routePath'),
+    ctx = canvas.getContext('2d')
+  function outline(selected) {
+    const t = moving.targets.get(selected)
+    const path = t?.path || route?.path
+    if (!path?.points || path.points.length < 2) {
+      canvas.hidden = true
+      return
+    }
+    canvas.hidden = false
+    if (canvas.width !== innerWidth || canvas.height !== innerHeight) {
+      canvas.width = innerWidth
+      canvas.height = innerHeight
+    }
+    ctx.clearRect(0, 0, innerWidth, innerHeight)
+    if (t && t.ferry && selected === 'ride') {
+      canvas.hidden = true
+      return
+    }
+    ctx.beginPath()
+    let drawing = false
+    for (const [x, z] of path.points) {
+      const [u, v, ok] = project(x, elevationAt(x, z) + 0.45, z)
+      if (ok) {
+        if (drawing) ctx.lineTo(u, v)
+        else ctx.moveTo(u, v)
+      }
+      drawing = ok
+    }
+    ctx.lineJoin = ctx.lineCap = 'round'
+    ctx.strokeStyle = '#fff9'
+    ctx.lineWidth = 7
+    ctx.stroke()
+    ctx.strokeStyle = '#008783ce'
+    ctx.lineWidth = 4
+    ctx.stroke()
+    const calls = route?.calls || data.calls[t?.index]?.map(([d]) => path.at(d)) || []
+    for (const { x, z } of calls) {
+      const [u, v, ok] = project(x, elevationAt(x, z) + 0.68, z)
+      if (!ok) continue
+      ctx.beginPath()
+      ctx.arc(u, v, 4, 0, Math.PI * 2)
+      ctx.fillStyle = '#ffe474'
+      ctx.fill()
+      ctx.lineWidth = 2
+      ctx.stroke()
+    }
+  }
+  function step(view, dt) {
+    group.visible = state.ferries && view.d < 2800
+    let used = 0
+    const now = Date.now()
+    if (now >= nextRefresh) {
+      active = []
+      const days = serviceDays(dates)
+      for (const p of sailings)
+        for (const { sec, valid } of days) {
+          for (const [start, service] of p[3]) {
+            if (start > sec) break
+            if (sec >= start + p[2].at(-2) || !valid.has(service)) continue
+            active.push({
+              trip: makeTrip(p, true),
+              origin: now - (sec - start) * 1000,
+              id: 'veer:' + p[0][0] + ':' + start,
+            })
+          }
+        }
+      nextRefresh = now + 10000
+    }
+    function show(trip, time, id) {
+      if (time > trip.calls.at(-1).arrive) return
+      const d = position(trip, time),
+        p = trip.path.at(d)
+      if (id !== 'ride' && Math.hypot(view.x - p.x, view.z - p.z) > Math.max(1200, view.d * 1.7)) return
+      if (view.d < 2800 || !state.enlarge) {
+        if (!ships[used]) {
+          ships[used] = vessel()
+          scene.add(ships[used])
+        }
+        const m = ships[used++]
+        m.visible = true
+        m.rotation.y = -p.angle
+        m.scale.setScalar(trip.size)
+        m.position.set(p.x, elevationAt(p.x, p.z) + 0.127, p.z)
+      }
+      moving.targets.set(id, {
+        ...p,
+        path: trip.path,
+        d,
+        kind: 'boat',
+        ferry: true,
+        title: trip.title,
+        source: id === 'ride' ? 'Vaarsimulatie' : 'Geschat volgens dienstregeling',
+      })
+    }
+    if (state.ferries) for (const { trip, origin, id } of active) show(trip, (now - origin) / 1000, id)
+    if (state.ride?.ferry) show(state.ride, state.ride.time, 'ride')
+    for (let i = used; i < ships.length; i++) ships[i].visible = false
+  }
+  return {
+    terminals,
+    pick,
+    outline,
+    step,
+    open(name, [x, z]) {
+      const ferry = name.startsWith('Veer · ')
+      if (!ferry && !name.endsWith(' · bushalte')) return
+      const id = (ferry ? quays : data.sites).findIndex(([u, v]) => x === u && z === v)
+      if (id >= 0) board(id, ferry)
+    },
+    clear() {
+      state.ride = null
+      route = null
+      panel.hidden = true
+      canvas.hidden = true
+    },
+  }
+}

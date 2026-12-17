@@ -1,150 +1,83 @@
+import { elevationAt } from './relief.js'
 import * as T from 'three'
 
-// Small, shaded overhead models. Paint once at high resolution, then reuse one
-// instanced quad per vehicle. The texture's long axis points along the actual route.
-function miniature(mode) {
-  const c = document.createElement('canvas'),
-    air = mode === 'flight'
-  c.width = 384
-  c.height = air ? 384 : 144
-  const g = c.getContext('2d')
-  g.scale(3, 3)
-  g.lineJoin = g.lineCap = 'round'
-  function paint(fill, line, width) {
-    g.fillStyle = fill
-    g.fill()
-    if (line) {
-      g.lineWidth = width
-      g.strokeStyle = line
-      g.stroke()
-    }
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+// Low-poly, vertex-coloured geometry. +X is the nose. Keep the same depth buffer as the map.
+export function miniature(mode) {
+  const parts = []
+  function paint(g, col, x, y, z, angle = 0) {
+    if (g.index) g = g.toNonIndexed()
+    g.rotateY(-angle).translate(x, y, z)
+    g.deleteAttribute('uv')
+    const color = new T.Color(col),
+      rgb = []
+    for (let i = 0; i < g.attributes.position.count; i++) rgb.push(...color.toArray())
+    g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+    parts.push(g)
   }
-  function box(x, y, w, h, r, ...args) {
-    g.beginPath()
-    g.roundRect(x, y, w, h, r)
-    paint(...args)
-  }
-  function poly(points, ...args) {
-    g.beginPath()
-    for (const [x, y] of points) g.lineTo(x, y)
-    g.closePath()
-    paint(...args)
-  }
-  function grad(y, h, colors) {
-    const fill = g.createLinearGradient(0, y, 0, y + h)
-    colors.forEach((v, i) => fill.addColorStop(i / (colors.length - 1), v))
-    return fill
-  }
-  const dark = '#142d42',
-    glass = '#235069'
-  g.shadowColor = '#17233199'
-  g.shadowBlur = 9
-  g.shadowOffsetY = 7
-  if (air) {
-    const outline = [
-      [8, 34],
-      [15, 34],
-      [31, 55],
-      [49, 55],
-      [76, 5],
-      [84, 5],
-      [71, 55],
-      [105, 55],
-      [117, 59],
-      [123, 64],
-      [117, 69],
-      [105, 73],
-      [71, 73],
-      [84, 123],
-      [76, 123],
-      [49, 73],
-      [31, 73],
-      [15, 94],
-      [8, 94],
-      [15, 64],
-    ]
-    poly(outline, grad(5, 118, ['#98bac7', '#fff', '#dde5ed', '#81a5c1']), dark, 3.8)
-    g.shadowColor = 'transparent'
-    for (const dir of [-1, 1]) {
-      g.save()
-      g.translate(0, 64)
-      g.scale(1, dir)
-      box(61, 26, 19, 9, 4, grad(26, 9, ['#147cc7', '#46bdea', '#134b83']), dark, 2)
-      poly(
-        [
-          [8, 30],
-          [15, 30],
-          [31, 8],
-          [16, 8],
-        ],
-        '#0376c7',
-      )
-      poly(
-        [
-          [76, 58],
-          [84, 58],
-          [82, 51],
-          [72, 51],
-        ],
-        '#088bce',
-      )
-      g.restore()
-    }
-    box(15, 55, 106, 18, 9, grad(55, 18, ['#b1d1dc', 'white', '#e8f4f4', '#7b9db9']))
-    poly(
-      [
-        [8, 64],
-        [26, 58],
-        [47, 64],
-        [26, 70],
-      ],
-      '#0878b5',
-    )
-    poly(
-      [
-        [104, 57],
-        [113, 59],
-        [116, 64],
-        [113, 69],
-        [104, 71],
-        [108, 64],
-      ],
-      dark,
-    )
-  } else {
-    const train = mode === 'train',
-      bus = mode === 'bus'
-    const [top, side, band] = {
-      train: ['#ffda39', '#ee9e09', '#1b5098'],
-      bus: ['#59f3cd', '#039786', '#007466'],
-      metro: ['#8ad6ff', '#368ed6', '#214792'],
-      tram: ['#ff8b67', '#dc463d', '#ab363d'],
-    }[mode]
-    const n = bus ? 1 : train ? 2 : 3,
-      width = 118 / n
-    box(4, 6, 120, 36, 13, dark, '#fffae5', 2.4)
-    g.shadowColor = 'transparent'
-    for (let i = 0; i < n; i++) {
-      const left = 5 + width * i
-      box(left, 7, width - 1.6, 33, 10, grad(7, 33, [top, side, band, side]))
-      box(left + 1, 10, width - 3.6, 24, 7, grad(10, 24, [glass, dark, glass, dark]))
-      for (let x = left + 12; x < left + width - 7; x += 11) box(x, 10, 2.1, 24, 1, band)
-      box(left + 7, 12, width - 16, 15, 4, grad(12, 15, ['#fff9cf', top, top, side]))
-      if (!train) {
-        box(left + width * 0.29, 14, width * 0.27, 10, 2, '#b3c9cc', '#56798c', 1.4)
-        for (let q = 0; q < 3; q++) box(left + width * 0.31 + q * width * 0.078, 15, 2, 7, 0.75, glass)
+  const box = (col, x, y, z, l, h, w, a) => paint(new T.BoxGeometry(l, h, w), col, x, y, z, a)
+  const glass = 0x143553,
+    ice = 0xf6fafb,
+    blue = 0x1585d3
+  if (mode === 'boat') {
+    box(0x143553, 0, 0.066, 0, 0.95, 0.149, 0.27)
+    box(0xc25435, 0.03, 0.149, 0, 0.92, 0.076, 0.24)
+    box(ice, -0.3, 0.24, 0, 0.216, 0.135, 0.245)
+    box(glass, -0.3, 0.285, 0, 0.219, 0.05, 0.255)
+    box(0x2d88ac, 0.126, 0.214, 0, 0.53, 0.065, 0.187)
+  } else if (mode === 'flight') {
+    paint(new T.CylinderGeometry(0.055, 0.078, 0.75, 9).rotateZ(-Math.PI / 2), ice, 0, 0.08, 0)
+    paint(new T.SphereGeometry(0.073, 8, 6).scale(1.86, 0.94, 0.94), ice, 0.367, 0.08, 0)
+    box(glass, 0.422, 0.125, 0, 0.056, 0.033, 0.116)
+    for (const s of [-1, 1]) {
+      // Taper from the root to swept-back wingtips.
+      for (const tail of [false, true]) {
+        const root = tail ? -0.29 : 0.12,
+          tip = tail ? -0.497 : -0.19,
+          span = tail ? 0.21 : 0.5
+        const shape = new T.Shape()
+        shape.moveTo(root, 0)
+        shape.lineTo(tip, span)
+        shape.lineTo(tip - 0.053, span)
+        shape.lineTo(root - (tail ? 0.106 : 0.207), 0)
+        shape.closePath()
+        const g = new T.ExtrudeGeometry(shape, { depth: 0.045, bevelEnabled: false }).rotateX(
+          (s * Math.PI) / 2,
+        )
+        paint(g, tail ? blue : 0xd6e8f4, 0, 0.063 + s * 0.022, 0)
+        box(blue, tip - 0.026, 0.086, s * span, 0.073, 0.08, 0.023)
       }
-      box(left + 4, 35, width - 10, 2.5, 1, top)
+      paint(new T.CylinderGeometry(0.04, 0.04, 0.16, 7).rotateZ(-Math.PI / 2), blue, -0.004, 0.04, s * 0.19)
+      box(glass, 0.077, 0.04, s * 0.19, 0.01, 0.065, 0.065)
     }
-    box(111, 11, 8, 21, 4, glass, dark, 2)
-    box(114, 12, 3, 11, 1, '#8dc6df')
-    for (const y of [10, 30]) box(116, y, 4.6, 4.5, 2, '#fffada')
-    if (bus) box(15, 13, 16, 13, 3, '#ecfff7')
+    paint(new T.BoxGeometry(0.115, 0.23, 0.036).rotateZ(0.49), blue, -0.395, 0.185, 0)
+  } else {
+    const bus = mode === 'bus',
+      count = bus ? 1 : mode === 'tram' ? 2 : 3
+    const body = { bus: 0x18baa7, tram: 0xef5237, metro: 0x4484e6, train: 0xffbb0d }[mode]
+    const len = 1 / count,
+      w = bus ? 0.464 : mode === 'train' ? 0.218 : 0.277,
+      h = w * 0.84
+    for (let i = 0; i < count; i++) {
+      const x = -0.5 + (i + 0.5) * len
+      box(glass, x, h * 0.22, 0, len * 0.95, h * 0.33, w * 0.87)
+      box(body, x, h * 0.44, 0, len * 0.976, h * 0.42, w)
+      box(glass, x, h * 0.766, 0, len * 0.951, h * 0.377, w * 1.012)
+      box(body, x, h * 0.983, 0, len * 0.97, h * 0.16, w)
+      box(mode === 'train' ? 0x566785 : ice, x, h * 1.065, 0, len * 0.69, h * 0.09, w * 0.71)
+      for (const s of [-1, 1]) {
+        box(body, x + len * 0.408 * s, h * 0.72, 0, len * 0.074, h * 0.46, w * 1.03)
+        if (bus) box(0x162631, x + len * 0.29 * s, h * 0.14, 0, 0.125, h * 0.29, w * 0.99)
+      }
+    }
+    box(ice, 0.496, h * 0.36, 0, 0.02, h * 0.137, w * 0.8)
   }
-  const texture = new T.CanvasTexture(c)
-  texture.colorSpace = T.SRGBColorSpace
-  texture.anisotropy = 4
-  return texture
+  return mergeGeometries(parts)
+}
+export function magnified(view, state, mode) {
+  if (!state.enlarge) return false
+  const threshold = mode === 'train' ? 4300 : mode === 'flight' ? 3300 : 2800
+  return view.d >= threshold
 }
 export function symbols(scene, state) {
   const pools = new Map(),
@@ -152,18 +85,8 @@ export function symbols(scene, state) {
     size = new T.Vector3()
   function pool(mode) {
     if (!pools.has(mode)) {
-      const mat = new T.MeshBasicMaterial({
-        map: miniature(mode),
-        fog: false,
-        transparent: true,
-        depthWrite: false,
-        depthTest: false,
-      })
-      const mesh = new T.InstancedMesh(
-        new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-        mat,
-        mode === 'bus' ? 6500 : 1200,
-      )
+      const mat = new T.MeshLambertMaterial({ vertexColors: true, fog: false, emissive: 0x121319 })
+      const mesh = new T.InstancedMesh(miniature(mode), mat, mode === 'bus' || mode === 'boat' ? 8500 : 1200)
       mesh.frustumCulled = false
       mesh.renderOrder = mode === 'flight' ? 53 : mode === 'train' ? 52 : 51
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -175,27 +98,31 @@ export function symbols(scene, state) {
   }
   return (view, targets) => {
     for (const m of pools.values()) m.count = 0
-    if (!state.enlarge || view.d <= 1000) return
+    if (!state.enlarge || view.d < 2800) return
     const unit = view.d / Math.max(520, innerHeight)
     const density = Math.max(0.38, Math.min(1, (18000 / view.d) ** 0.45))
     const occupied = new Set()
     for (const p of targets.values()) {
       if (
-        !['train', 'bus', 'flight'].includes(p.kind) ||
+        !['train', 'bus', 'flight', 'boat'].includes(p.kind) ||
+        (p.kind === 'boat' && !p.live && !p.ferry) ||
         Math.hypot(view.x - p.x, view.z - p.z) > view.d * 2.7
       )
         continue
       const air = p.kind === 'flight',
         train = p.kind === 'train'
       const mode = p.kind === 'bus' ? p.mode || 'bus' : p.kind
-      const length =
+      if (!magnified(view, state, mode)) continue
+      const length = Math.max(
+        air ? 36 : train ? 76 : mode === 'bus' ? 12 : 28,
         unit *
-        state.factor *
-        Math.max(0.61, density) *
-        (air ? 13.5 : train ? 14 : mode === 'bus' ? 8.55 : 11.2)
-      if ((!air && length < (train ? 76 : 17)) || (air && length < 33)) continue
+          state.factor *
+          Math.max(0.61, density) *
+          (air ? 14 : train ? 16 : mode === 'boat' ? 6.7 : mode === 'bus' ? 6.2 : 10),
+        p.shipLength || 0,
+      )
       const angle = Number.isFinite(p.angle) ? p.angle : 0
-      if (view.d > 4700) {
+      if (view.d > 3900) {
         const cell = unit * density * (air ? 28 : train ? 24 : 23) * Math.max(1, (view.d / 32000) ** 0.55)
         const id = mode + ':' + Math.floor(p.x / cell) + ',' + Math.floor(p.z / cell)
         if (occupied.has(id)) continue
@@ -205,8 +132,8 @@ export function symbols(scene, state) {
       if (m.count >= m.instanceMatrix.count) continue
       transform
         .makeRotationY(-angle)
-        .scale(size.set(length, 1, air ? length : length * (mode === 'bus' ? 0.51 : 0.38)))
-        .setPosition(p.x, air ? p.y || 0 : 5, p.z)
+        .scale(size.setScalar(length))
+        .setPosition(p.x, air ? p.y || 0 : Math.max(1, p.y || 0) + elevationAt(p.x, p.z), p.z)
       m.setMatrixAt(m.count++, transform)
     }
     for (const m of pools.values()) if (m.count) m.instanceMatrix.needsUpdate = true
@@ -226,7 +153,7 @@ export function routeLabels(state, focus) {
           !(p.kind === 'train' ? state.trainLabels : p.kind === 'bus' && state.busLabels)
         )
           continue
-        v.set(p.x, (p.y || 0) + 5, p.z).project(camera)
+        v.set(p.x, (p.y || 0) + 5 + elevationAt(p.x, p.z), p.z).project(camera)
         if (Math.abs(v.x) > 0.95 || Math.abs(v.y) > 0.9 || Math.abs(v.z) > 1) continue
         const x = Math.round(((1 + v.x) * innerWidth) / 2),
           y = Math.round(((1 - v.y) * innerHeight) / 2) - 11

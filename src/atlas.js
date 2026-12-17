@@ -1,6 +1,7 @@
+import { overviewWater } from './water.js'
 import { OVERVIEW_DISTANCE, BACKDROP_DISTANCE } from './mapScale.js'
 import * as T from 'three'
-import { inside } from './grounds.js'
+import { landscapeMaterial } from './seasons.js'
 import { networkLines } from './networkLines.js'
 import { skyline } from './horizon.js'
 import { Path, clamp } from './geometry.js'
@@ -44,6 +45,14 @@ export function settlementAt(places, x, z) {
   return city || nearest(places.settlements, x, z)
 }
 export const cameraFor = ([kind, name, x, z]) => {
+  if (name === 'Giethoorn') return [48110, -63302, 186, 1.09, 0.49, 4]
+  if (name === 'Thorn') return [31101, 110568, 177, -0.78, 0.44, 6]
+  if (name === 'Marken') return [-19182, -33811, 196, -0.6, 0.41, 4]
+  if (name === 'Volendam') return [-21280, -37833, 268, 1.2, 0.39, 8]
+  if (name === 'Naarden') return [-15350, -15770, 1880, -0.17, 1.13]
+  if (name === 'Bourtange') return [123515, -94882, 986, -0.29, 1.13]
+  if (name === 'Heusden' && x < 0) return [-17039, 46747, 1850, -0.3, 1.19]
+  if (name === 'Amsterdam') return [-33910, -24350, 405, 1.24, 0.59, 13]
   const site = attractions.find((p) => p.city === name && (kind === 'city' || kind === 'town'))
   if (site) return site.camera
   return [
@@ -99,6 +108,9 @@ function overview(data, x0, z0, span, localLines) {
   ]
   for (const [k, pts] of data.summary) if (k < 20 && k !== 1 && visible(pts)) fill([pts], woods[k])
   for (const [k, pts] of data.summary) if (k === 1 && visible(pts)) fill([pts], woods[1])
+  for (const [[a, b, u, v], rings] of overviewWater)
+    if (large || (a < x0 + span / 2 && u > x0 - span / 2 && b < z0 + span / 2 && v > z0 - span / 2))
+      fill(rings, woods[1])
   if (span < 130000) {
     ctx.beginPath()
     for (const [k, pts] of data.summary) if (k > 20 && visible(pts)) line(pts)
@@ -226,7 +238,34 @@ export function national(scene, data, places, state, onLocation) {
   geo.setAttribute('position', new T.Float32BufferAttribute(sidings, 3))
   const stationRails = new T.LineSegments(geo, new T.LineBasicMaterial({ color: 0x36485b }))
   scene.add(stationRails)
-  const base = new T.Mesh(new T.PlaneGeometry(450000, 450000), new T.MeshLambertMaterial({ color: 0x9eca66 }))
+  const land = data.coast.map(([ring]) => new T.Shape(ring.map(([x, z]) => new T.Vector2(x, -z))))
+  const landSegments = new Map()
+  for (const [ring] of data.coast) {
+    for (let i = 1; i < ring.length; i++) {
+      const [a, b] = ring[i - 1],
+        [u, v] = ring[i]
+      for (let j = Math.floor(Math.min(b, v) / 500); j <= Math.floor(Math.max(b, v) / 500); j++) {
+        const y = j * 500 + 250
+        if (b > y === v > y) continue
+        if (!landSegments.has(j)) landSegments.set(j, [])
+        landSegments.get(j).push(a + ((u - a) * (y - b)) / (v - b))
+      }
+    }
+  }
+  if (data.lake?.[0]?.length)
+    land[0].holes.push(new T.Path(data.lake[0].map(([x, z]) => new T.Vector2(x, -z))))
+  const base = new T.Mesh(
+    new T.ShapeGeometry(land),
+    landscapeMaterial(new T.MeshLambertMaterial({ color: 0x9eca66, side: T.DoubleSide })),
+  )
+  const sea = new T.Mesh(
+    new T.PlaneGeometry(480000, 480000),
+    landscapeMaterial(new T.MeshLambertMaterial({ color: 0x3797ad, side: T.DoubleSide, depthWrite: false })),
+  )
+  sea.position.y = -0.28
+  sea.rotation.x = -Math.PI * 0.5
+  sea.renderOrder = -84
+  scene.add(sea)
   base.rotation.x = -Math.PI * 0.5
   base.position.y = -0.12
   base.receiveShadow = true
@@ -328,7 +367,7 @@ export function national(scene, data, places, state, onLocation) {
 
     ocean.visible = far
     ocean.material.color.setHex(0x77b8c2).multiply(atlas?.material.color || daylight)
-    base.visible = d <= BACKDROP_DISTANCE
+    base.visible = sea.visible = d <= BACKDROP_DISTANCE
     const used = []
     for (const item of labels) {
       const [, name, px, pz] = item.place
@@ -439,6 +478,9 @@ export function national(scene, data, places, state, onLocation) {
       targets.set(id, {
         ...p,
         kind: 'train',
+        path,
+        d,
+        angle: p.angle + (sign < 0 ? Math.PI : 0),
         title,
         short: title,
         source: prior ? (mark != null ? stop.label : 'NS · spoor geschat') : 'Simulatie',
@@ -484,7 +526,7 @@ export function national(scene, data, places, state, onLocation) {
     if (!cells.has(key))
       cells.set(
         key,
-        data.coast.some(([ring]) => inside(col * 500 + 250, row * 500 + 250, ring)),
+        (landSegments.get(row) || []).reduce((ok, x) => (x > col * 500 + 250 ? !ok : ok), false),
       )
     return cells.get(key)
   }

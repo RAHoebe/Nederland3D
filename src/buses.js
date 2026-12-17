@@ -17,6 +17,7 @@ export function along(path, d, offset = 0, half = 3, sign = 1) {
 
 export function busNetwork(data) {
   const routes = data.lines.routes.map(([base, dir, label, to, parts, type], index) => ({
+    index,
     calls: data.calls?.[index],
     mode: type === 0 ? 'tram' : type === 1 ? 'metro' : 'bus',
     base,

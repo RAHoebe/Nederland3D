@@ -38,6 +38,7 @@ export function skyDome(scene) {
       void main(){
         vec3 dir=normalize(ray);
         vec3 horizon=mix(vec3(.578,.730,.846),vec3(.0065,.0203,.0395),dusk);
+        horizon=mix(horizon,vec3(.99,.48,.26),1.-abs(2.*dusk-1.));
         vec3 zenith=mix(vec3(.23,.58,.96),vec3(.001,.005,.014),dusk);
         vec3 shade=mix(horizon,zenith,smoothstep(-.046,.28,dir.y));
         vec2 uv=dir.xz/max(.06,dir.y+.08)*1.8;

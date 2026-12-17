@@ -1,9 +1,33 @@
+import { elevationAt } from './relief.js'
 import * as T from 'three'
 import { clamp, generator } from './geometry.js'
 import { elevation } from './world.js'
 const bucket = (x, z) => Math.floor(x / 1000) * 1000 + Math.floor(z / 1000)
 const endpoint = (p) => p[0] + ',' + p[1]
 const direction = (p, bearing) => Math.cos(p.angle - ((bearing - 90) * Math.PI) / 180)
+// A slow measurement alone is a point. Only link consecutive sensors on
+// the same carriageway with matching heading and plausible distance.
+export function slowSections(rows) {
+  const sorted = rows
+    .filter((r) => r.side && Number.isFinite(r.km) && Number.isFinite(r.bearing))
+    .sort((a, b) => a.road - b.road || a.side - b.side || a.km - b.km)
+  const result = []
+  for (let i = 1; i < sorted.length; i++) {
+    const a = sorted[i - 1],
+      b = sorted[i]
+    if (a.road !== b.road || a.side !== b.side || !a.flow || !b.flow || a.speed >= 70 || b.speed >= 70)
+      continue
+    const dx = b.x - a.x,
+      dz = b.z - a.z,
+      l = Math.hypot(dx, dz)
+    if (l > 1100 || l < 60 || b.km - a.km > 12 || Math.cos(((a.bearing - b.bearing) * Math.PI) / 180) < 0.85)
+      continue
+    const angle = Math.atan2(dz, dx)
+    if (Math.abs(direction({ angle }, a.bearing)) < 0.8) continue
+    result.push({ a, b, l, angle })
+  }
+  return result
+}
 export function motorwayGraph(items) {
   const roads = items.filter((t) => t.kind === 20 || t.kind === 21)
   const starts = new Map(),
@@ -100,6 +124,15 @@ export function motorways(scene, items, state) {
     new T.MeshBasicMaterial({ fog: false, depthWrite: false }),
     20000,
   )
+  const ribbons = new T.InstancedMesh(
+    new T.BoxGeometry(),
+    new T.MeshBasicMaterial({ fog: false, depthWrite: false }),
+    20000,
+  )
+  ribbons.frustumCulled = false
+  ribbons.count = 0
+  scene.add(ribbons)
+  let jam = []
   markers.frustumCulled = false
   markers.count = 0
   scene.add(markers)
@@ -144,15 +177,28 @@ export function motorways(scene, items, state) {
     if (changed) {
       last = state.ndw
       find = observations(last)
+      jam = slowSections(last || [])
     }
-    markers.visible = !!(state.car && last && d > 1700)
+    ribbons.visible = markers.visible = !!(state.traffic && state.car && last && d > 920)
     if (markers.visible && (changed || band !== level || !markers.count)) {
       level = band
       markers.count = 0
       const w = clamp(d * 0.0023, 15, 820)
+      ribbons.count = 0
+      for (const { a, b, l, angle } of jam) {
+        const x = (a.x + b.x) * 0.5,
+          z = (a.z + b.z) * 0.5
+        m.makeRotationY(-angle)
+          .scale(new T.Vector3(l, 0.6, w * 0.84))
+          .setPosition(x, d > 12200 ? 1 : elevationAt(x, z) + 3, z)
+        ribbons.setMatrixAt(ribbons.count, m)
+        ribbons.setColorAt(ribbons.count++, ink.setHex(Math.max(a.speed, b.speed) < 35 ? 0xdb3c2b : 0xef9127))
+      }
+      ribbons.instanceMatrix.needsUpdate = true
+      if (ribbons.instanceColor) ribbons.instanceColor.needsUpdate = true
       for (const row of last) {
         if (!row.flow || row.speed >= 70) continue
-        m.makeScale(w, 1, w).setPosition(row.x, w * 0.36, row.z)
+        m.makeScale(w, 1, w).setPosition(row.x, w * 0.36 + (d > 12200 ? 0 : elevationAt(row.x, row.z)), row.z)
         markers.setMatrixAt(markers.count, m)
         markers.setColorAt(markers.count++, ink.setHex(row.speed < 35 ? 0xe13527 : 0xff9928))
       }

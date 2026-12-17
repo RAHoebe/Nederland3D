@@ -112,6 +112,23 @@ export function sources(state, view) {
       .sort((a, b) => (a.x - x) ** 2 + (a.z - z) ** 2 - (b.x - x) ** 2 - (b.z - z) ** 2)
     const roads = new Set(nearby.map((p) => p.road))
     report.replaceChildren(roads.size + ' snelwegen met metingen')
+    const slow = nearby.filter((p) => p.speed < 70).slice(0, 3)
+    if (state.traffic && slow.length)
+      for (const p of slow) {
+        const item = document.createElement('p')
+        const direction = ['N', 'NO', 'O', 'ZO', 'Z', 'ZW', 'W', 'NW'][Math.round((p.bearing || 0) / 45) % 8]
+        item.textContent =
+          (p.speed < 35 ? 'Stapvoets' : 'Vertraagd') +
+          ' · A' +
+          p.road +
+          ' ' +
+          direction +
+          (p.km != null ? ' · km ' + (p.km / 10).toFixed(1) : '') +
+          ' · ' +
+          p.speed +
+          ' km/u'
+        report.append(item)
+      }
     const seen = new Set()
     for (const row of nearby) {
       if (seen.has(row.road)) continue

@@ -1,3 +1,5 @@
+import { historicWindows } from './oldTowns.js'
+import { landscapeMaterial } from './seasons.js'
 import { portals } from './crossings.js'
 import * as T from 'three'
 import { Batch, Path, generator, shade, clamp, windowGlass, painted } from './geometry.js'
@@ -18,7 +20,9 @@ const leaves = [
   0x409a45, 0x4da549, 0x91bd3f, 0xffadb3,
 ]
 const colors = [0x358e9d, 0x62a146, 0xb6d95a, 0xd9d569, 0x97cf57, 0x92ca52, 0xa8c67d, 0xd6b698]
-const terrain = grain(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
+const terrain = landscapeMaterial(
+  grain(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })),
+)
 
 function landscape(scene, data) {
   const pos = [],
@@ -50,6 +54,7 @@ function landscape(scene, data) {
     geo,
     grain(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, depthWrite: false })),
   )
+  landscapeMaterial(mesh.material)
   mesh.renderOrder = -56
   mesh.receiveShadow = true
   scene.add(mesh)
@@ -264,7 +269,7 @@ export function town(
 }
 export function detail(tile) {
   const b = new Batch()
-  for (const { x, z, w, d, a, h, house, style, ridge } of tile.buildings) {
+  for (const { x, z, w, d, a, h, house, style, ridge, traditional, village } of tile.buildings) {
     const c = Math.cos(a),
       s = Math.sin(a)
     const local = (color, u, y, v, sx, sy, sz) =>
@@ -280,6 +285,10 @@ export function detail(tile) {
         color === glass && Math.sin(x + z + y) > 0.35 ? windowGlass : undefined,
       )
     const glass = choose([0x365568, 0x497188, 0x344964, 0x437188, 0x567985])
+    if (traditional) {
+      historicWindows(b, { w, d, h, village }, local)
+      continue
+    }
     if (house) {
       for (const sign of [-1, 1]) {
         local(0xbda288, -w * 0.23, 0.051, sign * (d * 0.5 + 1.04), Math.min(w * 0.62, 2.5), 0.081, 2.81)

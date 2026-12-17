@@ -48,7 +48,7 @@ export function streetLife(data, state, draw, camera, targets) {
     angle: angle + Math.PI / 2,
     i,
   }))
-  const nearestDock = (p) => Math.min(...docks.map((d) => distance(p, d)))
+  const nearestDock = (p) => (!onMap(p) ? Infinity : Math.min(...docks.map((d) => distance(p, d))))
   let lastFleet,
     anchored = []
   const launches = []
@@ -190,7 +190,12 @@ export function streetLife(data, state, draw, camera, targets) {
         (a, b) => nearestDock(a) - nearestDock(b) || a.id.localeCompare(b.id),
       )
     }
-    const live = [...anchored, ...(state.flights || [])]
+    const eye = camera(),
+      range = Math.max(1300, eye.d * 1.72)
+    const live = [
+      ...anchored.filter((p) => Math.abs(p.x - eye.x) < range && Math.abs(p.z - eye.z) < range),
+      ...(state.flights || []),
+    ]
     const ids = new Set(live.map((row) => row.id))
     for (const id of tracking.keys()) if (!ids.has(id)) tracking.delete(id)
     const occupied = []
@@ -198,8 +203,7 @@ export function streetLife(data, state, draw, camera, targets) {
     for (const row of live) {
       if ((row.air ? !state.air : !state.water) || now - row.time > (row.air ? 65000 : 900000)) continue
       const p = { ...livePoint(row, dt, now) }
-      if (!row.air && !onMap(p)) continue
-      if (!row.air) {
+      if (!row.air && onMap(p)) {
         let near
         for (const w of waterways) {
           const m = w.path.project(p.x, p.z)
@@ -233,6 +237,11 @@ export function streetLife(data, state, draw, camera, targets) {
       }
       p.y = row.air ? Math.min(425, 127 + row.altitude * 0.026) : 0.113
       p.scale = row.air ? 1 : row.length > 11 ? clamp((p.length || row.length) / 24, 0.59, 1.34) : 1
+      if (!row.air && !onMap(p) && row.length > 11) {
+        p.scale = 1
+        p.shipLength = clamp(row.length, 12, 370)
+        p.shipBeam = clamp(row.beam || row.length * 0.135, 3, 56)
+      }
       draw.place(row.air ? 'vliegtuig' : row.length > 11 ? 'schip' : 'sloep0', p, p.angle)
       targets.set(row.id, {
         ...p,

@@ -1,3 +1,7 @@
+import { localHistory, historicHouse, specialBlock } from './oldTowns.js'
+import { lift, elevationAt, onShore, terrainGeometry, coastalTerrain, groundRelief } from './relief.js'
+import { landscapeMaterial } from './seasons.js'
+import { waterWidth, localBanks } from './water.js'
 import { roadLanes } from './busLane.js'
 import { OVERVIEW_DISTANCE } from './mapScale.js'
 import * as T from 'three'
@@ -15,9 +19,11 @@ export const inCore = (x, z) => x > -2180 && x < 5320 && z > -3840 && z < 1670
 export const inRegion = (x, z) => x > -145000 && x < 129000 && z > -161000 && z < 162000
 const terrain = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
 const landMaterial = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, depthWrite: false })
+landscapeMaterial(terrain)
+landscapeMaterial(landMaterial)
 const shades = [
   0, 0x378ca0, 0x5d9c50, 0xa18b92, 0xeccd8f, 0x71a879, 0x99c25a, 0x94bd54, 0xc0c866, 0x74af54, 0xa9c97c,
-  0xb7b5a8, 0x61aa58, 0x8c9497, 0x7fbb5e,
+  0xb7b5a8, 0x61aa58, 0x8c9497, 0x7fbb5e, 0xeed89c, 0xb5c56b, 0x7d994d, 0x9c8688,
 ]
 const roadWidths = [10.8, 5.5, 9, 5.5, 8, 5.5, 7.8, 5, 6.6, 4.7, 5.8, 4, 5.5, 6, 6, 2.4, 1.8, 1.6, 4.2]
 const inner = (v) => Uint8Array.from(atob(v), (c) => c.charCodeAt(0))
@@ -54,6 +60,32 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false) {
     positions.push(x, y, z)
     colors.push(tone.r, tone.g, tone.b)
   }
+  const relief = groundRelief(tx, tz, distant)
+  if (relief) {
+    const land = new T.Mesh(relief, landMaterial)
+    land.userData.land = true
+    land.renderOrder = -74
+    land.receiveShadow = true
+    group.add(land)
+  }
+  const polygons = localBanks(tx + ',' + tz)
+  for (const [outer, ...islands] of polygons) {
+    const points = (ring) => ring.slice(0, -1).map(([x, z]) => new T.Vector2(x, z))
+    const contour = points(outer),
+      holes = islands.map(points).filter((p) => p.length > 2)
+    if (contour.length < 3) continue
+    const tris = T.ShapeUtils.triangulateShape(contour, holes),
+      start = positions.length / 3
+    tone.setHex(shades[1])
+    for (const ring of [contour, ...holes]) for (const point of ring) vertex(point.x, 0.085, point.y)
+    if (!fills.has(15)) fills.set(15, [])
+    const water = fills.get(15)
+    for (const tri of tris) for (const id of tri) water.push(start + id)
+  }
+  const banks = features
+    .filter(([k]) => k === 1)
+    .map(([, p]) => p)
+    .concat(polygons.map((p) => p[0]))
   function strip(pts, w, h, col, offset = 0) {
     tone.setHex(col)
     for (let i = 0; i < pts.length; i++) {
@@ -63,8 +95,9 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false) {
       const angle = Math.atan2(b[1] - a[1], b[0] - a[0])
       const index = positions.length / 3
       if (i) indices.push(index - 2, index - 1, index, index, index - 1, index + 1)
+      const width = w < 0 ? waterWidth(-w, x, z, banks) : w
       for (const side of [-0.5, 0.5]) {
-        const d = offset + side * w
+        const d = offset + side * width
         vertex(x - Math.sin(angle) * d, h, z + Math.cos(angle) * d)
       }
     }
@@ -72,7 +105,7 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false) {
   const moving = [],
     corridors = []
   // A tile owns its own streets and houses. Only visible tiles reach the GPU.
-  for (const [k, pts] of features) {
+  for (const [k, pts, holes] of features) {
     if (distant && k > 30 && k < 40) continue
     if (!distant && (k === 20 || k === 40)) {
       const px = pts.map((p) => p[0]),
@@ -88,25 +121,35 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false) {
     }
     if (k < 20) {
       if (pts.length < 4) continue
-      const priority = k === 10 || k === 11 ? k - 11 : k === 1 ? 15 : k === 13 ? 16 : k
+      const priority = k >= 15 ? 1.8 : k === 10 || k === 11 ? k - 11 : k === 1 ? 15 : k === 13 ? 16 : k
       if (!fills.has(priority)) fills.set(priority, [])
       const fill = fills.get(priority)
       const ring = pts.slice(0, -1).map(([x, z]) => new T.Vector2(x, z))
       const h = k === 13 ? 0.096 : k === 1 ? 0.085 : k === 10 || k === 11 ? 0.005 : 0.012 + 0.004 * k
       const first = positions.length / 3
       tone.setHex(shades[k])
+      if (k === 5 && (tx < -36 || tz < -104)) {
+        const sample = ring.reduce((a, p) => a.add(p), new T.Vector2()).divideScalar(ring.length)
+        if (!onShore(sample.x, sample.y)) tone.setHex(0x56b6be)
+      }
+      if (k >= 15) tone.multiplyScalar(0.94 + seed() * 0.11)
       if (k === 8 || k === 7) tone.multiplyScalar(0.84 + 0.25 * seed())
-      for (const { x, y } of ring) vertex(x, h, y)
-      for (const tri of T.ShapeUtils.triangulateShape(ring, [])) {
+      const gaps = Array.isArray(holes)
+        ? holes.map((p) => p.slice(0, -1).map(([x, z]) => new T.Vector2(x, z)))
+        : []
+      const triangles = T.ShapeUtils.triangulateShape(ring, gaps)
+      const points = gaps.length ? [ring, ...gaps].flat() : ring
+      for (const { x, y } of points) vertex(x, h, y)
+      for (const tri of triangles) {
         for (const v of tri) fill.push(first + v)
-        if (distant || (k !== 2 && k !== 9)) continue
-        const [a, b, c] = tri.map((i) => ring[i])
+        if (distant || (k !== 2 && k !== 9 && k !== 17 && k !== 16)) continue
+        const [a, b, c] = tri.map((i) => points[i])
         const forest = Math.abs(tx - 19) <= 1 && Math.abs(tz - 9) <= 1
         const n = Math.min(
           forest ? 150 : 73,
           Math.floor(
             Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) /
-              (k === 2 ? (forest ? 130 : 260) : 810) +
+              (k === 2 ? (forest ? 130 : 260) : k === 17 ? 392 : 810) +
               seed(),
           ),
         )
@@ -116,10 +159,11 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false) {
           trees.push([
             a.x * (1 - u) + b.x * u * (1 - v) + c.x * u * v,
             a.y * (1 - u) + b.y * u * (1 - v) + c.y * u * v,
+            k,
           ])
         }
       }
-    } else if (k >= 41) strip(pts, k === 41 ? 65 : k === 42 ? 14 : 3, 0.09, 0x358e9d)
+    } else if (k >= 41) strip(pts, -k, 0.09, 0x358e9d)
     else if (k === 40) {
       strip(pts, 4, 0.205, 0x847970)
       for (const sign of [-1, 1]) strip(pts, 0.24, 0.28, 0x363f50, 0.86 * sign)
@@ -148,15 +192,23 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false) {
       }
     }
   }
-  const position = new T.Float32BufferAttribute(positions, 3)
-  const color = new T.Float32BufferAttribute(colors, 3)
+  const flat = Array.from({ length: 9 }, (_, i) =>
+    elevationAt((tx + (i % 3) * 0.5) * 1000, (tz + Math.floor(i / 3) * 0.5) * 1000),
+  ).every((y) => y === 0)
+  const position = new T.Float32BufferAttribute(positions, 3),
+    color = new T.Float32BufferAttribute(colors, 3)
   function layer(index, material, order) {
-    const geo = new T.BufferGeometry()
-    geo.setAttribute('position', position)
-    geo.setAttribute('color', color)
-    geo.setIndex(index)
-    geo.computeVertexNormals()
+    const geo = flat
+      ? new T.BufferGeometry()
+      : terrainGeometry(positions, colors, index, distant, coastalTerrain(tx + ',' + tz).length > 0)
+    if (flat) {
+      geo.setAttribute('position', position)
+      geo.setAttribute('color', color)
+      geo.setIndex(index)
+      geo.computeVertexNormals()
+    }
     const m = new T.Mesh(geo, material)
+    m.userData.land = true
     m.renderOrder = order
     m.receiveShadow = true
     group.add(m)
@@ -190,7 +242,7 @@ function release(tile) {
     }
   })
 }
-export function localMap(scene, encoded) {
+export function localMap(scene, encoded, woods = {}) {
   const updatePlatforms = platforms(scene)
   const cache = new Map()
   const localSites = new Map()
@@ -199,7 +251,7 @@ export function localMap(scene, encoded) {
     if (!localSites.has(key)) localSites.set(key, [])
     localSites.get(key).push(p)
   }
-  const sights = buildPlaces(scene, { places: attractions })
+  const sights = buildPlaces(scene, { global: true, places: attractions })
   const index = JSON.parse(encoded)
   const requested = new Set()
   const loaded = new Map()
@@ -233,6 +285,8 @@ export function localMap(scene, encoded) {
   const visible = []
   function load(tx, tz, key, distant = false) {
     const { blocks, features, outlines } = unpackCell(lookup(tx, tz, key))
+    if (woods[key]) features.push(...JSON.parse(strFromU8(gunzipSync(inner(woods[key])))))
+    features.push(...coastalTerrain(key))
     const seed = generator(7531 + tx * 1777 + tz * 523)
     const group = new T.Group(),
       trees = []
@@ -268,15 +322,19 @@ export function localMap(scene, encoded) {
     const landmarks = buildPlaces(group, {
       places: (localSites.get(key) || []).filter((p) => !sights.occupied(p.x, p.z)),
     })
-    const skip = new Set()
+    const skip = new Set(),
+      describe = localHistory(key),
+      traits = []
     for (const [id, b] of blocks.entries()) {
       const x = (b[0] += tx * 1000),
         z = (b[1] += tz * 1000)
+      traits[id] = describe(id, b)
       const platform =
         Math.abs((x + 18970) * 0.866 - (z - 7188) * 0.5) < 121 &&
         Math.abs((x + 18970) * 0.5 + (z - 7188) * 0.866) < 215
       if (
-        (holiday && inPark(x, z)) ||
+        traits[id].hidden ||
+        (holiday && (inPark(x, z) || (Math.hypot(x - 19322, z - 9671) < 34 && b[2] * b[3] > 230))) ||
         (platform && b[2] * b[3] < 375) ||
         sights.occupied(x, z) ||
         landmarks.occupied(x, z) ||
@@ -289,12 +347,33 @@ export function localMap(scene, encoded) {
       blocks,
       features.filter(([k]) => k >= 20 || k === 1 || k === 13).map(([k, p]) => [roadWidths[k - 20] || 4, p]),
     )
-    const footprints = outlines.filter(([id]) => !skip.has(id)).map(([id, ring]) => [id, ring, '', null])
+    const footprints = outlines
+      .filter(([id]) => !skip.has(id) && !traits[id].home && ![8, 13, 15].includes(traits[id].kind))
+      .map(([id, ring]) => {
+        const f = traits[id]
+        return [
+          id,
+          ring,
+          f.historic
+            ? 'Historisch'
+            : { 1: 'Fabriek', 7: 'Sportloods', 4: 'Woningen', 6: 'School', 5: 'Ziekenhuis' }[f.kind] || '',
+          f.kind === 3 && !f.historic ? 'glass' : 'brick',
+        ]
+      })
     const shaped = cityBlocks(group, { blocks, footprints }, part)
     for (const [id, b] of blocks.entries()) {
       if (skip.has(id) || shaped.has(id)) continue
       const [x, z] = b
       const t = part(x, z)
+      const f = traits[id]
+      if (f.home) {
+        historicHouse(t, b, f)
+        continue
+      }
+      if ((!b[6] && (b[2] * b[3] >= 360 || f.historic || f.kind > 0)) || [8, 13, 15].includes(f.kind)) {
+        specialBlock(t, b, f)
+        continue
+      }
       town(t, b, null, [0, 0, 0], seed)
       if (b[6]) {
         const left = garden(id, -1),
@@ -304,7 +383,7 @@ export function localMap(scene, encoded) {
           t.gardens.push([b, id, left <= right ? -1 : 1, Math.min(left, right)])
       }
     }
-    for (const [x, z] of trees) {
+    for (const [x, z, kind] of trees) {
       if (
         inCore(x, z) ||
         (holiday && inPark(x, z)) ||
@@ -313,6 +392,21 @@ export function localMap(scene, encoded) {
         obstructs(x, z, 1.5)
       )
         continue
+      if (kind === 16 || kind === 17) {
+        const b = part(x, z).basic
+        for (let n = 0; n < 3; n++)
+          b.add(
+            kind === 16 ? 'pine' : 'ball',
+            kind === 16 ? 0xd4c577 : [0x637b39, 0x899648, 0xb0a65e][n],
+            x + seed() * 2,
+            kind === 16 ? 0.39 : 0.49,
+            z + seed() * 2,
+            kind === 16 ? 0.33 : 1.25 + seed() * 1.75,
+            kind === 16 ? 0.81 : 1.51,
+            kind === 16 ? 0.31 : 1.56 + seed(),
+          )
+        continue
+      }
       const t = part(x, z),
         h = 5 + seed() * 7,
         w = h * 0.61,
@@ -342,6 +436,7 @@ export function localMap(scene, encoded) {
         .filter(([k]) => k >= 20 && (k <= 32 || k === 34 || k === 38))
         .map(([k, p]) => [roadWidths[k - 20], p]),
     )
+    lift(group)
     return { tx, tz, group, mesh, moving, parts, lane }
   }
   let frame = 0
@@ -380,7 +475,10 @@ export function localMap(scene, encoded) {
       for (const s of t.parts.values()) {
         const dist = Math.hypot(x - s.x, z - s.z)
         const close = dist < 360 && d < 740
-        if (close && !s.detail) detail(s)
+        if (close && !s.detail) {
+          detail(s)
+          lift(s.detail)
+        }
         s.medium.visible = !close
         if (s.detail) s.detail.visible = close
         s.group.visible = dist < radius + 170

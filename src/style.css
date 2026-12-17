@@ -800,3 +800,99 @@ body:has(#info:not([hidden])) #location {
     grid-template-columns: 1fr;
   }
 }
+
+#routePath {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+}
+#journey {
+  display: grid;
+  gap: 6px;
+  top: 104px;
+  left: var(--pad);
+  width: min(310px, 86vw);
+  max-height: calc(100dvh - 222px);
+  overflow: auto;
+  padding: 17px;
+}
+#journey .cross {
+  position: absolute;
+  right: 5px;
+  top: 7px;
+  font-size: 23px;
+}
+#journey button:not(.cross) {
+  text-align: left;
+  justify-content: flex-start;
+  padding: 9px 10px;
+  height: auto;
+  min-height: 36px;
+  font-size: 14px;
+}
+#journey button:not(.primary):not(.cross) {
+  background: #08766e12;
+}
+#journey button:not(.cross):hover {
+  background: #08766e;
+  color: white;
+}
+.journeyTitle {
+  font-size: 18px;
+  font-weight: 900;
+  padding-right: 25px;
+}
+.journeySub {
+  font-size: 13px;
+  opacity: 0.81;
+  margin-bottom: 5px;
+}
+#favorites {
+  margin: 14px 0;
+}
+#favorites summary {
+  cursor: pointer;
+  color: var(--sea);
+  font-weight: 900;
+}
+#savedPlaces > div,
+#savePlace,
+.moods {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 9px 0;
+}
+#savedPlaces button:first-child {
+  flex: 1;
+  justify-content: start;
+  overflow: hidden;
+  text-align: left;
+  height: auto;
+  min-height: 39px;
+}
+#spotName,
+.moods select {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--paper);
+  font: inherit;
+  color: inherit;
+  padding: 9px;
+}
+.moods select:nth-child(2) {
+  flex: 1.55;
+}
+@media (max-width: 670px) {
+  #journey {
+    top: auto;
+    bottom: 78px;
+    max-height: 36vh;
+    left: 10px;
+    width: calc(100vw - 20px);
+  }
+}

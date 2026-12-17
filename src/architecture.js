@@ -1,3 +1,4 @@
+import { elevationAt } from './relief.js'
 import * as T from 'three'
 import { Batch, painted, windowGlass, light, clamp } from './geometry.js'
 import { board } from './landmarks.js'
@@ -18,7 +19,7 @@ export function buildPlaces(scene, inventory) {
     for (const i of place.replace || []) replaced.add(i)
     const { x, z, angle, length: L, width: W, type } = place
     const group = new T.Group()
-    group.position.set(x, 0, z)
+    group.position.set(x, inventory.global ? elevationAt(x, z) : 0, z)
     group.rotation.y = -angle
     group.name = place.name
     scene.add(group)
@@ -55,7 +56,110 @@ export function buildPlaces(scene, inventory) {
       block(slate, x, h + 0.13, z, l + 0.4, 0.36, w + 0.4)
       block(sandstone, x, h - 0.18, z, l + 0.52, 0.23, w + 0.52)
     }
-    if (type === 'mill') {
+    if (type === 'dam') {
+      const wall = 0xcab493,
+        trim = 0xefe2c8,
+        copper = 0x62887b
+      block(wall, 0, 12, 0, 80, 24, 65)
+      block(0xcabba6, -2, 0.052, -68, 97, 0.092, 73)
+      block(0xdbcdbb, -4, 0.066, -119, 56, 0.103, 37)
+      batch.add('pillar', trim, -5, 0.35, -135, 15, 0.53, 15)
+      batch.add('pillar', 0xeee7d3, -5, 9.3, -135, 2.52, 18.3, 2.52)
+      batch.add('pillar', 0xe8dbc4, -5, 1.3, -135, 6, 1.56, 6)
+
+      for (const s of [-1, 1]) {
+        const front = s * 32.5
+        for (let i = -9; i <= 9; i++) {
+          const u = i * 4.06
+          for (const y of [2.4, 8.5, 13.2, 18.3, 22.2]) {
+            const tall = y === 8.5 || y === 18.3
+            block(trim, u, y, front, 2.24, tall ? 4.6 : 2.68, 0.74)
+            block(glass, u, y, front + s * 0.3, 1.81, tall ? 4.13 : 2.16, 0.52)
+            block(trim, u, y, front + s * 0.6, 0.13, tall ? 4.15 : 2.18, 0.14)
+          }
+          for (const y of [9.6, 19.5]) block(trim, u + 1.93, y, front, 0.54, 9.5, 1.1)
+        }
+        for (const y of [5, 14.4, 24]) block(trim, 0, y, front, 81, 0.57, 1.56)
+        for (let i = -3; i <= 3; i++) block(0x282e39, i * 4.06, 2.2, s * 33.1, 2.15, 4.24, 0.81)
+        block(trim, 0, 24.76, front, 31, 0.64, 2.5)
+        batch.add('roof', trim, 0, 25.08, front, 31, 5.2, 3.56)
+        batch.add('roof', wall, 0, 25.33, front + s * 0.36, 26, 4.2, 3.66)
+        batch.add('roof', slate, 0, 24.2, s * 21.7, 22, 6.1, 80, quarter)
+        for (const j of [-1, 1]) {
+          const u = s * 33,
+            v = j * 25
+          batch.add('cap', slate, u, 28, v, 14, 7.9, 15)
+          batch.add('pillar', sandstone, u, 32.85, v, 0.91, 2.45, 0.91)
+          batch.add('ball', 0xe8be58, u, 34.27, v, 1.52, 1.52, 1.52)
+        }
+        hall(s * 32, 0, 15, 24.1, 38, wall)
+        batch.add('roof', slate, s * 32, 24.29, 0, 15, 6, 40)
+        for (let i = -6; i <= 6; i++)
+          for (const y of [3, 9, 16, 21]) block(glass, s * 40, y, i * 4.6, 0.59, 3.16, 1.98)
+      }
+      batch.add('roof', slate, 0, 24.3, 0, 28, 8, 56)
+      batch.add('pillar', trim, 0, 33, 0, 13, 6, 13)
+      batch.add('pillar', glass, 0, 37.5, 0, 9, 6.6, 9)
+      for (let i = 0; i < 10; i++)
+        batch.add(
+          'pillar',
+          trim,
+          5.32 * Math.cos(i * 0.628),
+          37.7,
+          5.32 * Math.sin(i * 0.628),
+          0.95,
+          6.56,
+          0.95,
+        )
+      batch.add('pillar', copper, 0, 41, 0, 13, 1.29, 13)
+      batch.add('ball', copper, 0, 42, 0, 12.4, 11.36, 12.4)
+      batch.add('pillar', sandstone, 0, 48, 0, 2.1, 3.62, 2.1)
+      batch.add('ball', 0xfac755, 0, 50.2, 0, 1.9, 1.9, 1.9)
+      block(0xfac755, 0, 52.1, 0, 0.26, 4, 0.26)
+      block(0xfac755, 0.65, 53, 0, 2.6, 0.78, 0.28)
+    } else if (type === 'beurs') {
+      const red = 0xad5032
+      block(red, 0, 7.2, 0, L - 1, 14.4, W - 3)
+      for (let i = -1; i <= 1; i++) {
+        const u = i * 47
+        block(red, u, 15, 0, 44, 2.2, 50)
+        batch.add('roof', 0x78969b, u, 16, 0, 31, 5.6, 42, quarter)
+        for (let k = -5; k <= 5; k++) batch.add('roof', slate, u + k * 3.79, 16, 0, 31.4, 5.79, 0.32, quarter)
+      }
+      for (const s of [-1, 1]) {
+        const v = (W / 2 - 1.42) * s
+        for (let i = -13; i <= 13; i++) {
+          for (const y of [3.4, 9.8]) block(glass, i * 5.12, y, v, 2.31, y > 5 ? 5.4 : 3.3, 0.51)
+          block(sandstone, i * 5.12, 12.76, v, 2.73, 0.45, 0.72)
+          block(red, i * 5.12 + 2.49, 7.9, v, 0.94, 15.8, 1.1)
+        }
+        block(red, 73, 9, s * 10, 3.2, 18, 24)
+        for (let i = -2; i <= 2; i++) block(glass, 74.77, 10.6, s * 11 + i * 3.57, 0.54, 6, 2.18)
+      }
+      block(red, 66, 17.2, 19, 12, 34.4, 12)
+      for (const y of [23, 32.7, 34.5]) block(sandstone, 66, y, 19, 12.7, 0.45, 12.7)
+      for (let i = -1; i <= 1; i++) block(glass, 72.12, 20, 19 + i * 2.7, 0.41, 4.3, 1.26)
+      for (const side of [-1, 1]) {
+        block(0xf6e0a9, 66 + side * 6.14, 28, 19, 0.25, 6.32, 6.32)
+        block(0x273b4a, 66 + side * 6.31, 29.3, 19, 0.18, 2.84, 0.49)
+        block(0x273b4a, 66 + side * 6.31, 28, 20, 0.18, 0.49, 2.42)
+      }
+      block(slate, 66, 35, 19, 11, 1.4, 11)
+    } else if (type === 'newChurch') {
+      nave(0, 0, L, 31, 26)
+      nave(-3, 0, W, 30, 21, quarter)
+      for (const s of [-1, 1]) nave(0, s * 18, 78, 19, 13)
+      spire(-3, 0, 6.4, 17, 28)
+    } else if (type === 'fortGate') {
+      const h = L > 20 ? 7 : 4.7
+      for (const s of [-1, 1]) {
+        block(brick, s * (L + 4) * 0.25, h * 0.5, 0, (L - 4) / 2, h, W)
+        block(0x759942, s * (L + 4) * 0.25, h + 0.11, 0, (L - 4) / 2, 0.4, W)
+        block(sandstone, s * 2.5, h * 0.4, 0, 0.8, h * 0.8, W + 0.45)
+      }
+      block(sandstone, 0, h * 0.87, 0, 5, h * 0.27, W + 0.94)
+      batch.add('roof', slate, 0, h, 0, 7, 2, W + 0.43)
+    } else if (type === 'mill') {
       const d = clamp(Math.min(L, W), 5, 12)
       batch.add('pillar', sandstone, 0, 3.8, 0, d, 7.6, d)
       batch.add('pillar', 0x52473a, 0, 10.2, 0, d * 0.83, 6, d * 0.83)

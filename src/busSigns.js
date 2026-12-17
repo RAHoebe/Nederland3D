@@ -1,3 +1,4 @@
+import { elevationAt } from './relief.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { lanePoint } from './busLane.js'
@@ -40,14 +41,15 @@ export function stopSigns(scene, sites, lookup) {
   mesh.frustumCulled = false
   scene.add(mesh)
   const grid = new Map()
-  for (const [x, z, angle] of sites) {
+  for (const [id, [x, z, angle]] of sites.entries()) {
     const key = Math.floor(x / 500) * 10000 + Math.floor(z / 500)
     if (!grid.has(key)) grid.set(key, [])
-    grid.get(key).push({ x, z, angle })
+    grid.get(key).push({ x, z, angle, id })
   }
   const m = new T.Matrix4()
   const used = new Set()
-  return ({ x, z, d }, show) => {
+  const update = ({ x, z, d }, show) => {
+    update.visible.length = 0
     mesh.visible = show && d < 1350
     if (!mesh.visible) return
     mesh.count = 0
@@ -60,11 +62,15 @@ export function stopSigns(scene, sites, lookup) {
           const placed = streetLevel(lanePoint(p, lookup(p), true) || { ...p, y: 0.15 })
           const id = Math.round(placed.x / 2) * 1000000 + Math.round(placed.z / 2)
           if (used.has(id)) continue
+          placed.y += elevationAt(placed.x, placed.z)
           used.add(id)
+          update.visible.push({ ...placed, id: p.id })
           m.makeRotationY(-placed.angle).setPosition(placed.x, placed.y, placed.z)
           mesh.setMatrixAt(mesh.count++, m)
         }
       }
     mesh.instanceMatrix.needsUpdate = true
   }
+  update.visible = []
+  return update
 }

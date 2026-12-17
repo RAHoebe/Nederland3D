@@ -12,6 +12,7 @@
 <body>
 <canvas id="view" aria-label="3D-kaart van Nederland. Sleep om te verplaatsen, sleep met de rechtermuisknop om te draaien en kantelen. Scroll om te zoomen."></canvas>
 <div id="loading">Nederland3D wordt opgebouwd…</div>
+<canvas id="routePath" hidden></canvas><aside id="journey" class="float" hidden aria-live="polite"></aside>
 <div id="labels"></div>
 <div class="float" id="legend" hidden><span>Snelweg</span><span>Spoor</span><span id="legendTrains" hidden>NS live</span></div>
 <div class="float" id="location"><button id="area" title="Kies een plaats">Nederland</button><span id="scale"></span></div>
@@ -54,6 +55,10 @@
 <dialog id="places" aria-labelledby="placesTitle">
   <div class="row"><h2 id="placesTitle">Verken Nederland</h2><button id="exitPlaces" data-icon="close" aria-label="Sluiten"></button></div>
   <input id="filter" type="search" placeholder="Zoek plaats, halte, straat, adres of coördinaten…" aria-label="Zoek in heel Nederland">
+  <details id="favorites"><summary>Mijn favorieten</summary>
+  <form id="savePlace"><input id="spotName" maxlength="46" placeholder="Naam voor dit uitzicht" aria-label="Naam voor dit uitzicht"><button class="primary">Bewaren</button></form>
+  <div id="savedPlaces"></div><small id="saveHint">Kies ★ voor je startbeeld. Je favorieten staan alleen in deze browser.</small>
+  </details>
   <button type="button" id="lookup" hidden>Zoek adres of postcode online bij PDOK</button>
   <div id="onlineResults" aria-live="polite"></div>
   <div id="options"></div>
@@ -76,6 +81,13 @@
       <p id="ovStatus" role="status">OV · simulatie</p>
     </section>
     <section>
+      <h3>Licht en landschap</h3>
+      <div class="moods"><select id="lightMode" aria-label="Licht"><option value="day">Dag</option><option value="twilight">Schemering</option><option value="night">Nacht</option></select>
+      <select id="season" aria-label="Seizoen"><option value="spring">Lente</option><option value="summer" selected>Zomer</option><option value="autumn">Herfst</option><option value="winter">Winter met sneeuw</option></select></div>
+      <label class="remember"><input type="checkbox" checked id="wind">Windturbines</label>
+      <label class="remember"><input type="checkbox" checked id="waves">Bewegend water</label>
+      <label class="remember"><input type="checkbox" checked id="ferries">Veerdiensten · dienstregeling</label>
+      <label class="remember"><input type="checkbox" checked id="traffic">Vertraging op de snelweg</label>
       <h3>Voertuiglabels</h3>
       <label class="remember"><input type="checkbox" id="trainLabels">Treinen</label>
       <label class="remember"><input type="checkbox" id="busLabels">Bussen, trams en metro’s</label>
@@ -86,9 +98,9 @@
       <label class="remember"><input id="ndwLive" type="checkbox" checked>Verkeersdrukte · NDW</label>
       <p id="ndwStatus" role="status">Snelwegen · simulatie</p>
       <div id="roadReport" hidden></div>
-      <label class="remember"><input type="checkbox" id="boatsLive">Schepen rond Amersfoort · Open Waters</label>
+      <label class="remember"><input type="checkbox" id="boatsLive" checked>Schepen in Nederland · Open Waters</label>
       <p id="boatsStatus">Open Waters · simulatie</p>
-      <small id="attribution"></small>
+      <button id="findBoat" hidden>Bekijk schip in de buurt</button><small id="attribution"></small>
       <label class="remember"><input type="checkbox" id="flightsLive">Vliegtuigen · OpenSky</label>
       <p id="flightsStatus">OpenSky · simulatie</p>
     </section>
@@ -104,10 +116,20 @@
   <section>
     <details><summary>Bediening en kaartbronnen</summary>
     <p>Sleep om de kaart te verplaatsen. Draai en kantel met de rechtermuisknop of met twee vingers. Zoom met het muiswiel of knijp met twee vingers. Klik op een voertuig om het te volgen.</p>
-    <p>Gestileerde kaart van Nederland met gebouwen en landschap, kust en meren van Natural Earth en wegen en spoor op basis van OpenStreetMap via Geofabrik. Amersfoortse hoogtes op basis van de <a href="https://www.pdok.nl/-/mijlpaal-3d-basisvoorziening-publiceert-gebouwen-en-terreinen-met-hoogtesituatie-2025" target="_blank" rel="noopener">3D Basisvoorziening 2025 van het Kadaster</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Gebouwen en voertuigmodellen zijn vereenvoudigd.</p><p><a target="_blank" rel="noopener" href="https://openwaters.io/ais/">Open Waters</a> · <a target="_blank" rel="noopener" href="https://opensky-network.org/">OpenSky</a> · <a target="_blank" rel="noopener" href="https://gtfs.ovapi.nl/nl/">OVapi, ODbL</a> · NDW · NS · BAG en BRK via PDOK</p></details>
+    <p>Maaiveld via AHN4 DTM, beschermde gezichten via Rijksdienst voor het Cultureel Erfgoed. Gestileerde kaart van Nederland met gebouwen en landschap, kust van OpenStreetMap, grens en meren van Natural Earth en wegen en spoor op basis van OpenStreetMap via Geofabrik. Amersfoortse hoogtes op basis van de <a href="https://www.pdok.nl/-/mijlpaal-3d-basisvoorziening-publiceert-gebouwen-en-terreinen-met-hoogtesituatie-2025" target="_blank" rel="noopener">3D Basisvoorziening 2025 van het Kadaster</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Gebouwen en voertuigmodellen zijn vereenvoudigd.</p><p><a target="_blank" rel="noopener" href="https://openwaters.io/ais/">Open Waters</a> · <a target="_blank" rel="noopener" href="https://opensky-network.org/">OpenSky</a> · <a target="_blank" rel="noopener" href="https://gtfs.ovapi.nl/nl/">OVapi, ODbL</a> · NDW · NS · BAG en BRK via PDOK</p></details>
   </section>
   </div></div>
 </dialog>
+<script id="tijden" type="application/octet-stream">TIJD_DATA</script>
+<script id="veren" type="application/octet-stream">VEER_DATA</script>
+<script id="bos" type="application/octet-stream">BOS_DATA</script>
+<script id="duinen" type="application/octet-stream">DUIN_DATA</script>
+<script id="kust" type="application/octet-stream">KUST_DATA</script>
+<script id="oevers" type="application/octet-stream">OEVER_DATA</script>
+<script id="waterHints" type="application/octet-stream">WATER_DATA</script>
+<script id="historie" type="application/octet-stream">HISTORIE_DATA</script>
+<script id="panden" type="application/octet-stream">PANDEN_DATA</script>
+<script id="relief" type="application/octet-stream">RELIEF_DATA</script>
 <script id="busRegion" type="application/octet-stream">REGIONAL_BUS</script>
 <script id="meters" type="application/octet-stream">SENSOR_DATA</script>
 <script id="horizon" type="application/octet-stream">HORIZON_DATA</script>
