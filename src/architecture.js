@@ -1,0 +1,276 @@
+import * as T from 'three'
+import { Batch, painted, windowGlass, light, clamp } from './geometry.js'
+import { board } from './landmarks.js'
+import { officeMaterial } from './facades.js'
+
+const coal = 0x20323d,
+  brick = 0xab5a3c,
+  sandstone = 0xeecf9e,
+  slate = 0x465269,
+  glass = 0x365568
+const quarter = Math.PI / 2
+
+// Parts use site-local metres. Only the place inventory knows the city and coordinates.
+export function buildPlaces(scene, inventory) {
+  const sites = []
+  const replaced = new Set()
+  for (const place of inventory.places) {
+    for (const i of place.replace || []) replaced.add(i)
+    const { x, z, angle, length: L, width: W, type } = place
+    const group = new T.Group()
+    group.position.set(x, 0, z)
+    group.rotation.y = -angle
+    group.name = place.name
+    scene.add(group)
+    const batch = new Batch()
+    const block = (...args) => batch.box(...args)
+    const part = (name, x, z, l, h, w, a = 0, y = 0, tint = 0xffffff) =>
+      batch.add(name, tint, x, y, z, l, h, w, a, painted)
+    function nave(x, z, l, h, w, a = 0) {
+      const bays = Math.max(1, Math.round(l / 25))
+      for (let j = 0; j < bays; j++) {
+        const u = ((j + 0.5 - bays * 0.5) * l) / bays
+        part('kerkschip', x + u * Math.cos(a), z + u * Math.sin(a), l / bays, h, w, a)
+      }
+    }
+    function spire(x, z, w, h, y = 0) {
+      part('klokkentoren', x, z, w, h, w, 0, y)
+    }
+    function wing(x, z, l, h, w, a = 0) {
+      const n = Math.max(1, Math.round(l / 26))
+      for (let i = 0; i < n; i++) {
+        const u = ((i + 0.5 - n * 0.5) * l) / n
+        part('kloostervleugel', x + u * Math.cos(a), z + u * Math.sin(a), l / n, h, w, a)
+      }
+    }
+    function tree(u, v, h = 7) {
+      part('boom1', u, v, h * 0.72, h, h * 0.72, u)
+    }
+    function cross(x, y, z, h = 4) {
+      block(sandstone, x, y, z, 0.27, h, 0.27)
+      block(sandstone, x, y + h * 0.17, z, h * 0.67, 0.26, 0.26)
+    }
+    function hall(x, z, l, h, w, wall = brick) {
+      block(wall, x, h * 0.5, z, l, h, w, 0, officeMaterial)
+      block(slate, x, h + 0.13, z, l + 0.4, 0.36, w + 0.4)
+      block(sandstone, x, h - 0.18, z, l + 0.52, 0.23, w + 0.52)
+    }
+    if (type === 'joris') {
+      // Three parallel ridges, longer choir, tower embedded in the southern nave.
+      nave(-8, -11.32, 57, 24.3, 11.55)
+      nave(-2, 0, 69, 26.8, 11.62)
+      nave(-8, 11.32, 57, 24.3, 11.55)
+      for (const [x, z, ridge] of [
+        [20.5, -11.3, 24],
+        [32.5, 0, 26.5],
+        [20.5, 11.3, 24],
+      ]) {
+        batch.add('pillar', brick, x, 8.35, z, 11.51, 16.7, 11.51)
+        batch.add('pine', slate, x, 16.24 + (ridge - 16.24) / 2, z, 12, ridge - 16.24, 12)
+        for (let i = -2; i <= 2; i++) {
+          const a = i * 0.68
+          block(glass, x + 5.6 * Math.cos(a), 8.6, z + 5.6 * Math.sin(a), 0.31, 9.21, 1.82, a, windowGlass)
+          block(sandstone, x + 5.82 * Math.cos(a), 8.6, z + 5.82 * Math.sin(a), 0.28, 9.54, 0.12, a)
+        }
+      }
+      spire(-21, 14.4, 8.05, 46)
+      wing(-23, 19.65, 22, 8, 4.81)
+      block(0xc9a888, -3, 0.03, 39, 86, 0.119, 42)
+      for (let j = 0; j < 4; j++) {
+        const x = -32 + j * 12
+        batch.add('pillar', coal, x, 2.8, 28, 0.21, 5.52, 0.21)
+        batch.add('ball', 0xffedb5, x, 5.79, 28, 0.92, 1.21, 0.92, 0, light)
+      }
+      for (let j = 0; j < 7; j++) {
+        for (const z of [34, 42]) {
+          const x = j * 6 - 31
+          batch.add('pillar', 0x523e36, x, 1.65, z, 0.13, 3.2, 0.13)
+          batch.add('cap', j % 3 === 0 ? 0xc55735 : 0xffffdf, x, 3.57, z, 4.72, 1.05, 4.72)
+          batch.add('pillar', 0x855536, x, 0.53, z, 1.29, 1, 1.29)
+          for (const k of [-1, 1]) block(0x443d38, x + k, 0.35, z, 0.51, 0.73, 0.61)
+        }
+      }
+      for (const i of [-32, -12, 8, 28]) tree(i, 51, 7.5)
+      batch.add('pillar', sandstone, 19, 0.49, 34, 6.2, 0.95, 6.2)
+      batch.add('pillar', 0x43899a, 19, 0.99, 34, 5.75, 0.12, 5.75)
+      batch.add('pillar', 0x597878, 19, 2.1, 34, 1, 3.66, 1)
+      batch.add('ball', 0x6da396, 19, 4.03, 34, 1.7, 1.65, 1.7)
+    } else if (type === 'theatre') {
+      // The theatre is built around Greiner's 6.4 m grid of pyramidal slate roofs.
+      block(0xd0b7a3, 0, 0.026, 12, 84, 0.104, 119)
+      const grid = [
+        '.##.....##..',
+        '.##.....##..',
+        '.##.....##..',
+        '.##.....##..',
+        '..#######...',
+        '..###.###...',
+        '####..####..',
+        '####..####..',
+        '####..#..#..',
+        '####..#.....',
+        '####..#..##.',
+        '####..#####.',
+        '####..######',
+        '####..######',
+        '####..######',
+        '......######',
+      ]
+      for (const [row, line] of grid.entries()) {
+        for (let col = 0; col < line.length; col++) {
+          if (line[col] !== '#') continue
+          const x = (col - 5.5) * 6.4,
+            z = (row - 7.5) * 6.4,
+            h = row < 6 ? 11.2 : row > 11 ? 6.6 : 8.1
+          block(0xa65237, x, h / 2, z, 6.4, h, 6.4)
+          block(0x553941, x, h, z, 6.52, 0.38, 6.52)
+          batch.add('cap', (row + col) % 2 ? 0x4c5260 : 0x434958, x, h + 1.67, z, 6.47, 3.2, 6.47)
+          if ((col + row) % 4 === 0) block(0xa1b7b7, x, h + 3.1, z, 0.88, 0.44, 0.88)
+          if (!row || row === 15 || line[col + 1] !== '#' || line[col - 1] !== '#') {
+            block(glass, x, 3.52, z, 6.55, 3.48, 4.56, 0, windowGlass)
+            block(glass, x, 3.52, z, 4.56, 3.48, 6.54, 0, windowGlass)
+          }
+        }
+      }
+      hall(-4, -29, 32, 14.1, 45, 0x844732)
+      block(0x624b4a, -4, 12.85, -42, 31, 25.7, 19)
+      for (let j = -14; j <= 14; j += 2) block(0x8c7265, -4 + j, 14, -42, 0.25, 23.5, 19.36)
+      block(0x393e47, -4, 25.71, -42, 31.5, 0.51, 19.46)
+      for (const u of [-12, -4, 4]) block(0x9ca8a1, u, 26.31, -42, 5, 0.96, 8)
+      batch.add('ball', 0xd8ae47, -4, 15.2, -23, 14.95, 6.2, 14.95)
+      hall(-2, 20, 12, 7, 56, 0x516071)
+      block(glass, 3, 3.58, 49, 26, 7.16, 4.12, 0, windowGlass)
+      for (let u = -9; u < 16; u += 2.6) block(0x263645, u, 3.61, 51.25, 0.25, 7.32, 0.32)
+      block(0xbd4933, 3, 7.36, 51.41, 28, 2.1, 2.61)
+      board(group, 'FLINT', 3, 7.35, 52.75, 12.1, 2.05, '#b53822')
+      block(0x3e474b, 29.8, 4.9, -11, 3.8, 9.8, 18)
+      block(glass, 31.75, 4.1, -11, 0.21, 7.72, 17.4, 0, windowGlass)
+      for (let j = -4; j <= 4; j++) block(0x273440, 31.92, 4.22, -11 + j * 1.98, 0.18, 7.9, 0.13)
+      block(0xba452c, 32.31, 8.75, -11, 1.66, 2.37, 18)
+      board(group, 'FLINT', 33.16, 8.78, -11, 12.82, 2.28, '#b53822').rotation.y = quarter
+      part('entree', 32, -11, 1.35, 1.03, 1.18, -quarter)
+      for (const z of [-18, -11, -4]) {
+        batch.add('pillar', coal, 37, 5.24, z, 0.135, 10.48, 0.135)
+        block(0xe75736, 37, 8.23, z + 0.79, 0.089, 4, 1.56)
+      }
+      part('entree', 2, 51.23, 1.6, 1.2, 1.3)
+      for (const u of [-33, -22, 19, 31]) tree(u, 56, 8)
+      for (const z of [-32, -12, 8, 28]) tree(43, z, 8)
+    } else if (type === 'gate' || type === 'watergate') {
+      const water = type === 'watergate'
+      part(
+        water ? 'waterpoort' : 'stadspoort',
+        0,
+        0,
+        water ? 1.19 : 0.93,
+        water ? 0.86 : 0.91,
+        water ? 1.06 : 0.92,
+      )
+      if (water) {
+        block(0x358e9d, 0, 0.074, 0, 10.03, 0.076, 29)
+        for (const side of [-1, 1]) {
+          block(brick, side * 16.1, 1.65, 0, 9, 3.31, 1.45)
+          block(sandstone, side * 16.1, 3.38, 0, 9, 0.21, 1.76)
+          for (let j = 0; j < 4; j++) tree(side * (16 + 3 * j), -3 - j, 5.6 + j)
+        }
+      } else {
+        block(0xcba788, 0, 0.086, 0, 4.51, 0.157, 21)
+        block(0xc7b194, 0, 0.041, 5, 14.4, 0.079, 12)
+        for (const s of [-1, 1]) {
+          block(coal, s * 2.47, 0.53, 5, 0.11, 1.1, 0.11)
+          batch.add('ball', 0xffecac, s * 2.47, 1.21, 5, 0.29, 0.26, 0.29, 0, light)
+        }
+      }
+    } else if (type === 'cloister' || type === 'convent') {
+      const h = type === 'convent' ? 15 : 11.9
+      const w = Math.min(W * 0.25, 8.2)
+      block(0xc7b394, 0, 0.033, 0, L, 0.094, W)
+      block(0x7da64f, 0, 0.083, 0, L - 2 * w - 3, 0.048, W - 2 * w - 3)
+      for (const s of [-1, 1]) {
+        wing(0, s * (W - w) * 0.5, L, h, w)
+        wing(s * (L - w) * 0.5, 0, W - 2 * w, h, w, quarter)
+        for (let j = -1; j < 2; j++) {
+          const u = j * (L - 2 * w) * 0.3
+          batch.add('pillar', sandstone, u, h * 0.156, s * (W / 2 - w - 1.6), 0.42, h * 0.32, 0.42)
+        }
+        block(slate, 0, h * 0.32, s * (W / 2 - w - 1), L - 2 * w, 0.39, 2.53)
+        tree(s * (L / 2 - w - 3.1), s * (W / 2 - w - 4.9), 6.1)
+      }
+      batch.add('pillar', sandstone, 0, 0.55, 0, 3.8, 1.11, 3.8)
+      batch.add('pillar', 0x518a9c, 0, 1.13, 0, 3.2, 0.13, 3.2)
+      // Gravel cross-paths and enclosed cloister gardens.
+      block(0xe2cca0, 0, 0.123, 0, L - 2 * w, 0.09, 1.56)
+      block(0xe2cca0, 0, 0.121, 0, 1.72, 0.1, W - 2 * w)
+      if (type === 'convent') {
+        for (const side of [-1, 1]) {
+          for (const z of [-21, -7, 7, 21]) {
+            block(0x427447, side * 8, 0.51, z, 11, 0.94, 9)
+            block(0x8cad56, side * 8, 1.02, z, 9.8, 0.14, 7.83)
+            tree(side * 8, z, 5.4)
+          }
+          for (let j = 0; j < 5; j++) tree(side * (L * 0.5 + 4), -W * 0.4 + j * W * 0.2, 8.3)
+        }
+        hall(-L * 0.49, 9, 10, 14, 34, 0xc3b69e)
+        part('entree', -L * 0.49 - 5, 10, 1.41, 1.24, 1.24, quarter)
+        nave(4, W * 0.33, 31, 19.4, 11.3)
+        spire(16, W * 0.33, 3, 15.8, 13)
+      } else {
+        part('entree', 0, W * 0.5, 0.92, 0.99, 0.85)
+        spire(-L * 0.32, W * 0.5 - w / 2, 1.83, 8.8, h - 1.9)
+      }
+    } else if (type === 'modern' || type === 'berg') {
+      const h = clamp(W * 0.39, 6.41, 12.7)
+      hall(-L * 0.1, -W * 0.09, L * 0.79, h, W * 0.78, 0xb36845)
+      hall(L * 0.35, -W * 0.035, L * 0.26, h * 0.72, W * 0.69, 0xbda387)
+      const bell = type === 'berg' ? 23 : h + 4.4
+      block(brick, -L * 0.32, bell / 2, 0.27 * W, 3.8, bell, 3.71)
+      for (let j = 0; j < 4; j++) block(coal, -L * 0.32, bell - 0.6 - j * 0.72, W * 0.27, 3.96, 0.28, 3.83)
+      cross(-L * 0.32, bell + 1.5, W * 0.27, 3.4)
+      part('entree', 0, W * 0.3, 1, 0.97, 1)
+      if (type === 'berg') batch.add('roof', slate, -L * 0.1, h, -W * 0.09, W * 0.81, 5.1, L * 0.81, quarter)
+    } else {
+      const h = clamp(W * 1.14, 8, 21)
+      const big = ['basilica', 'steeple', 'classical', 'neo'].includes(type)
+      const span = big ? W * 0.61 : Math.min(W, 15.2)
+      nave(0, 0, L, h, span)
+      if (big) {
+        for (const s of [-1, 1]) nave(0, W * 0.366 * s, L * 0.82, h * 0.62, W * 0.24)
+        if (type === 'classical') {
+          block(0xf0dcad, -L * 0.5, 8, 0, 1.9, 16, 24)
+          for (let k = -2; k <= 2; k++) batch.add('pillar', sandstone, -L * 0.5 - 1, 7, 5 * k, 1.29, 14, 1.29)
+          batch.add('roof', sandstone, -L * 0.5, 15.8, 0, 25, 5.2, 3, quarter)
+          cross(-L * 0.5, 22, 0)
+        } else {
+          const base = clamp(W * 0.246, 3.8, 7.3)
+          spire(-L * 0.39, type === 'steeple' ? -W * 0.26 : 0, base, h * 1.63)
+        }
+      } else if (type === 'lantern') {
+        batch.add('pillar', 0xf3ddbf, L * 0.34, h + 0.9, 0, 4.2, 5.6, 4.2)
+        batch.add('ball', slate, L * 0.34, h + 4.3, 0, 5.42, 3.8, 5.42)
+        cross(L * 0.34, h + 7, 0)
+      } else {
+        spire(-L * 0.29, 0, 1.31, h * 0.56, h * 0.82)
+      }
+      part('entree', 0, span / 2, 0.79, 0.96, 0.64)
+    }
+    batch.finish(group)
+    sites.push({ group, x, z, angle, l: L * 0.5, w: W * 0.5 })
+  }
+  return {
+    replaced,
+    occupied(x, z) {
+      return sites.some((s) => {
+        if (Math.abs(x - s.x) > 93 || Math.abs(z - s.z) > 93) return false
+        const dx = x - s.x,
+          dz = z - s.z,
+          c = Math.cos(s.angle),
+          si = Math.sin(s.angle)
+        return Math.abs(dx * c + dz * si) < s.l + 2.2 && Math.abs(dz * c - dx * si) < s.w + 2.2
+      })
+    },
+    update(x, z, d) {
+      for (const site of sites)
+        site.group.visible = Math.hypot(x - site.x, z - site.z) < Math.max(875, 1.98 * d)
+    },
+  }
+}

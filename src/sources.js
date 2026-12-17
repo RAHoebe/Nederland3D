@@ -137,6 +137,33 @@ export function sources(state) {
   const status = (feed, value) => {
     byId(feed + 'Status').textContent = labels[feed] + ' · ' + value
   }
+  function roadReport() {
+    const box = byId('roadReport')
+    box.hidden = !state.ndw?.length
+    box.replaceChildren()
+    if (box.hidden) return
+    for (const side of [1, -1]) {
+      const group = state.ndw.filter((row) => row.side === side && row.flow > 0)
+      if (!group.length) continue
+      const slow = group.reduce((a, b) => (a.speed < b.speed ? a : b))
+      const line = document.createElement('p')
+      const title = document.createElement('b')
+      title.textContent = side === 1 ? 'Richting Hoevelaken' : 'Richting Utrecht'
+      line.append(
+        title,
+        ' · km ' +
+          (slow.km / 10).toFixed(1).replace('.', ',') +
+          ' · ' +
+          slow.speed +
+          ' km/u · ' +
+          slow.flow.toLocaleString('nl-NL') +
+          ' voertuigen/u',
+      )
+      box.append(line)
+    }
+    if (box.childElementCount) box.prepend('Laagste gemeten snelheid per richting')
+    else box.hidden = true
+  }
   const updated = { ov: 0, ndw: 0 }
   const validity = { ov: 2 * minute, ndw: 6 * minute }
   function unavailable(feed) {
@@ -145,6 +172,7 @@ export function sources(state) {
       return
     }
     state[feed] = null
+    if (feed === 'ndw') roadReport()
     status(feed, 'bron tijdelijk onbeschikbaar, simulatie actief')
   }
   function parse(file, feed) {
@@ -167,6 +195,7 @@ export function sources(state) {
         }
         updated[feed] = time
         state[feed] = feed === 'ov' ? result.rows : result.filter((row) => row.time >= time - 4 * minute)
+        if (feed === 'ndw') roadReport()
         const n = state[feed].length
         status(
           feed,
@@ -200,12 +229,32 @@ export function sources(state) {
       state[feed] = null
       status(feed, 'simulatie')
     }
+    roadReport()
     byId('resetFeeds').hidden = true
     byId('extension').textContent = 'Automatisch bijwerken'
+    if (document.documentElement.dataset.verkeer)
+      byId('helper').textContent = 'Extensie gevonden. Automatisch bijwerken staat uit.'
   }
-  byId('extension').onclick = () => {
+  const remember = byId('remember')
+  const pref = 'Nederland3D.liveVerkeer'
+  const savePreference = () => {
+    try {
+      localStorage.setItem(pref, remember.checked ? 'yes' : 'no')
+    } catch {
+      remember.checked = false
+      byId('helper').textContent = 'De browser kan deze voorkeur niet bewaren.'
+    }
+  }
+  function stopTraffic() {
+    reset()
+    if (remember.checked) {
+      remember.checked = false
+      savePreference()
+    }
+  }
+  function connectTraffic() {
     if (auto) {
-      reset()
+      stopTraffic()
       return
     }
     if (!document.documentElement.dataset.verkeer) {
@@ -214,6 +263,8 @@ export function sources(state) {
       return
     }
     reset()
+    byId('helper').textContent =
+      'Extensie verbonden. OVapi wordt elke 30 seconden opgehaald en NDW elke minuut. Beide werken zonder sleutel.'
     auto = state.auto = true
     byId('extension').textContent = 'Automatisch bijwerken stoppen'
     for (const feed of ['ov', 'ndw']) {
@@ -243,10 +294,28 @@ export function sources(state) {
       input.value = ''
       input.onchange = () => {
         if (!input.files.length) return
-        if (auto) reset()
+        if (auto) stopTraffic()
         parse(input.files[0], feed)
       }
       input.click()
     }
-  byId('resetFeeds').onclick = reset
+  byId('extension').onclick = connectTraffic
+  byId('resetFeeds').onclick = stopTraffic
+  remember.onchange = () => {
+    savePreference()
+    if (remember.checked && !auto) connectTraffic()
+  }
+  // The extension injects at document_end, after the inline application has started.
+  function detectExtension() {
+    if (document.documentElement.dataset.verkeer) {
+      byId('helper').textContent = 'Extensie gevonden. Voor OVapi en NDW heb je geen sleutel nodig.'
+    }
+    try {
+      remember.checked = localStorage.getItem(pref) === 'yes'
+    } catch {
+      remember.disabled = true
+    }
+    if (remember.checked && !auto) connectTraffic()
+  }
+  window.addEventListener('load', detectExtension, { once: true })
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import inventory from '../data/amersfoort-gebouwen.json'
 import { gunzipSync, strFromU8 } from 'fflate'
 import { skyDome, grain } from './environment.js'
 import { matte } from './geometry.js'
@@ -9,6 +10,7 @@ import { clamp, TAU, windowGlass, loadModels, dusk } from './geometry.js'
 
 const el = (id) => document.getElementById(id)
 const icons = {
+  pin: 'M20 10C20 16 12 22 12 22S4 16 4 10A8 8 0 1 1 20 10ZM15 10A3 3 0 1 1 9 10A3 3 0 1 1 15 10',
   photo: 'M3 7H7L9 4H15L17 7H21V20H3Z M16 13A4 4 0 1 1 8 13A4 4 0 1 1 16 13Z',
   train:
     'M5 15V6Q5 3 8 3H16Q19 3 19 6V15Q19 18 16 18H8Q5 18 5 15Z M5 11H19M12 4V11M8 14H9M15 14H16M8 18L5 21M16 18L19 21',
@@ -84,8 +86,8 @@ let paused = false,
   night = false
 const camera = new T.PerspectiveCamera(42, 1, 0.65, 16000)
 const scene = new T.Scene()
-const sun = new T.DirectionalLight(0xffedc4, 2.66)
-const sky = new T.HemisphereLight(0xc0e1ff, 0xffc7a6, 1.29)
+const sun = new T.DirectionalLight(0xfff4e3, 2.66)
+const sky = new T.HemisphereLight(0xc0e1ff, 0xf7e4d5, 1.29)
 sun.castShadow = true
 sun.shadow.mapSize.set(2048, 2048)
 sun.shadow.normalBias = 0.045
@@ -94,14 +96,15 @@ sun.shadow.radius = 1.65
 sun.shadow.camera.near = 10
 sun.shadow.camera.far = 2400
 scene.add(sky, sun, sun.target)
-scene.fog = new T.FogExp2(0xfee8c9, 0.0011)
-scene.background = new T.Color(0xfee8c9)
+scene.fog = new T.FogExp2(0xc8deed, 0.0011)
+scene.background = new T.Color(0xc8deed)
 
 function focus(id) {
   selected = id
   el('info').hidden = !id
 }
 function jump(id, index = 0) {
+  el('locate').querySelector('span').textContent = 'Gebouwen'
   activeView = id
   detailIndex = index
   const options = viewpoints[id]
@@ -114,7 +117,78 @@ function jump(id, index = 0) {
   view.yaw = goal.yaw + Math.atan2(Math.sin(view.yaw - goal.yaw), Math.cos(view.yaw - goal.yaw))
   for (const button of el('views').children) button.setAttribute('aria-pressed', String(button.id === id))
 }
+function placePicker() {
+  const dialog = el('places'),
+    search = el('filter')
+  const compare = (s) =>
+    s
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]/g, '')
+  const cloister = (p) => p.type === 'cloister' || p.type === 'convent'
+  const locations = (filter) =>
+    inventory.places
+      .filter(filter)
+      .map((p) => [
+        p.name,
+        p.camera || [p.x, p.z, Math.max(58, p.length * 2.15, p.width * 2.5), -0.58 - p.angle, 0.48],
+      ])
+  const lists = [
+    [
+      inventory.city,
+      [
+        ...locations((p) => p.featured),
+        ['Onze Lieve Vrouwetoren', presets.city],
+        ...viewpoints.city,
+        ['Stationsplein', viewpoints.station[0][1]],
+      ],
+    ],
+    ['Kloosters', locations((p) => !p.featured && cloister(p))],
+    ['Wonen en werken', inventory.examples],
+    [
+      'Kerken en kapellen',
+      locations((p) => !p.featured && !cloister(p)).sort(([a], [b]) => a.localeCompare(b, 'nl')),
+    ],
+  ]
+  function display() {
+    const filter = compare(search.value)
+    const result = el('options')
+    result.replaceChildren()
+    for (const [category, list] of lists) {
+      const section = document.createElement('section')
+      const title = document.createElement('h3')
+      title.textContent = category
+      section.append(title)
+      for (const [name, cam] of list) {
+        if (!compare(category + ' ' + name).includes(filter)) continue
+        const btn = document.createElement('button')
+        btn.textContent = name
+        btn.onclick = () => {
+          dialog.close()
+          jump('city')
+          goal = cameraState(cam)
+          if (innerWidth < 680) goal.d *= 1.34
+          view.yaw = goal.yaw + Math.atan2(Math.sin(view.yaw - goal.yaw), Math.cos(view.yaw - goal.yaw))
+          el('locate').querySelector('span').textContent = name
+        }
+        section.append(btn)
+      }
+      if (section.children.length > 1) result.append(section)
+    }
+    if (!result.childElementCount) result.textContent = 'Geen gebouw gevonden.'
+  }
+  search.oninput = display
+  el('locate').onclick = () => {
+    search.value = ''
+    display()
+    dialog.showModal()
+    dialog.scrollTop = 0
+  }
+  el('exitPlaces').onclick = () => dialog.close()
+}
 function controls() {
+  placePicker()
   for (const button of el('views').children) button.onclick = () => jump(button.id)
   el('photo').onclick = () => jump(activeView, (detailIndex + 1) % (viewpoints[activeView].length + 1))
   el('dismiss').onclick = () => focus(null)
@@ -128,17 +202,18 @@ function controls() {
     document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
   el('day').onclick = () => {
     night = !night
+    document.documentElement.classList.toggle('night', night)
     dusk.value = night ? 1 : 0
-    windowGlass.emissiveIntensity = night ? 1.26 : 0
-    sky.color.setHex(night ? 0x8796f8 : 0xc0e1ff)
-    sky.groundColor.setHex(night ? 0x8e78b0 : 0xffc7a6)
-    sky.intensity = night ? 1.15 : 1.29
-    sun.intensity = night ? 1.1 : 2.66
-    sun.color.setHex(night ? 0xffab77 : 0xffedc4)
-    scene.background.setHex(night ? 0xcd83a0 : 0xfee8c9)
+    windowGlass.emissiveIntensity = night ? 0.78 : 0
+    sky.color.setHex(night ? 0x81b9de : 0xc0e1ff)
+    sky.groundColor.setHex(night ? 0x567990 : 0xf7e4d5)
+    sky.intensity = night ? 0.83 : 1.29
+    sun.intensity = night ? 0.93 : 2.66
+    sun.color.setHex(night ? 0x96c6ef : 0xfff4e3)
+    scene.background.setHex(night ? 0x132738 : 0xc8deed)
     scene.fog.color.copy(scene.background)
     icon(el('day'), night ? 'moon' : 'sun')
-    el('day').title = night ? 'Dagweergave' : 'Avondweergave'
+    el('day').title = night ? 'Dagweergave' : 'Nachtweergave'
     el('day').setAttribute('aria-label', el('day').title)
   }
   for (const button of el('layers').children)
@@ -164,7 +239,7 @@ function controls() {
   el('plus').onclick = () => zoom(0.68)
   el('minus').onclick = () => zoom(1.47)
   window.addEventListener('keydown', (event) => {
-    if (el('panel').open || event.target.tagName === 'BUTTON') return
+    if (el('panel').open || el('places').open || event.target.tagName === 'BUTTON') return
     if (event.key === 'Escape') focus(null)
     if (event.code === 'Space') {
       event.preventDefault()
@@ -306,7 +381,7 @@ function start() {
   )
   skyDome(scene)
   grain(matte)
-  const tiles = buildWorld(scene, data)
+  const tiles = buildWorld(scene, data, inventory)
   const moving = motion(scene, data, state, () => view)
   sources(state)
   controls()
@@ -326,7 +401,9 @@ function start() {
     const status = paused
       ? 'Gepauzeerd'
       : live
-        ? 'Live en simulatie'
+        ? state.auto && state.ov && state.ndw && !state.trains
+          ? 'Bus + A28 live'
+          : 'Live en simulatie'
         : state.ov || state.ndw
           ? 'Momentopname'
           : 'Simulatie'
@@ -374,7 +451,7 @@ function start() {
     const marker = el('valley')
     marker.hidden = true
     for (const [id, p] of moving.targets) {
-      if (!p.valley || selected) continue
+      if (!p.valley || selected || Math.hypot(p.x - x, p.z - z) > Math.max(310, d * 1.6)) continue
       const at = new T.Vector3(p.x, 7, p.z).project(camera)
       if (Math.abs(at.x) > 0.93 || Math.abs(at.y) > 0.82 || Math.abs(at.z) > 1) continue
       marker.style.transform =

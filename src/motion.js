@@ -280,13 +280,15 @@ export function motion(scene, data, state, cameraState) {
         const nearest = sites.reduce((a, b) => (Math.abs(a.d - item.d) < Math.abs(b.d - item.d) ? a : b))
         const reading = nearest.data
         const slowdown = side > 0 ? clamp(1 - Math.abs(p.z + 1470) / 500, 0, 1) : 0
-        const kmh = reading ? reading.speed : 101 - slowdown * 77
+        const kmh = reading && reading.flow > 0 ? reading.speed : 101 - slowdown * 77
         const leader = cars[i + 1]?.lane === item.lane ? cars[i + 1] : cars.find((c) => c.lane === item.lane)
         const gap = wrap(leader.d - item.d, path.length)
         const safe = Math.max(0, (gap - (item.color === 8 || leader.color === 8 ? 12 : 7)) * 1.3)
         item.speed = Math.min(safe, (kmh / 3.6) * (1.09 - item.lane * 0.09))
         item.d = wrap(item.d + item.speed * dt, path.length)
-        if (reading && i % 10 >= clamp(Math.round(reading.flow / 450), 2, 10)) continue
+        // Density (vehicles/km) = flow per hour / speed. Render a stable subset of the simulated pool.
+        const density = reading ? reading.flow / Math.max(5, reading.speed) : 0
+        if (reading && ((i * 613) % 997) / 997 >= Math.min(1, density / 75)) continue
         p.y = elevation(p.z) + 0.28
         draw.place('car' + item.color, p, p.angle)
         targets.set('car' + side + '-' + i, {

@@ -35,6 +35,6 @@ def export(obj):
 
 models={obj.name:export(obj) for obj in sorted(bpy.context.scene.objects,key=lambda obj:obj.name)
         if obj.type=='MESH' and 'web_scale' in obj}
-if len(models)<24:
+if len(models)<33:
     raise RuntimeError('Open models/Nederland3D.blend before exporting.')
 Path(__file__).with_name('modellen.json').write_text(json.dumps(models,separators=(',',':')),encoding='utf8')

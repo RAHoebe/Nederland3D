@@ -21,17 +21,23 @@ async function traffic(file) {
       if (!site || +site[2] < 186 || +site[2] > 286) continue
       const time = Date.parse(entry.match(/<roa:timeValue>(.*?)</)?.[1])
       if (!Number.isFinite(time)) continue
-      let speeds = [],
-        flow = 0
+      // MONIBAS 0281hr pairs trafficFlow and trafficSpeed per lane in the NDW site table.
+      const lanes = new Map()
       for (const item of entry.split('<roa:physicalQuantity index=')) {
-        if (item.includes('fault="true"')) continue
+        const index = Number(item.match(/^"(\d+)"/)?.[1])
+        if (!index || item.includes('fault="true"')) continue
+        const pair = Math.floor((index - 1) / 2)
+        if (!lanes.has(pair)) lanes.set(pair, {})
+        const lane = lanes.get(pair)
         const speed = Number(item.match(/<com:speed>([\d.]+)</)?.[1])
         const count = Number(item.match(/<com:vehicleFlowRate>([\d.]+)</)?.[1])
-        if (speed >= 0 && speed <= 200) speeds.push(speed)
-        if (count >= 0 && count <= 4000) flow += count
+        if (speed >= 0 && speed <= 200) lane.speed = speed
+        if (count >= 0 && count <= 4000) lane.count = count
       }
-      if (!speeds.length) continue
-      const speed = Math.round(speeds.reduce((sum, v) => sum + v, 0) / speeds.length)
+      const measured = [...lanes.values()].filter((l) => l.speed !== undefined && l.count !== undefined)
+      if (!measured.length) continue
+      const flow = measured.reduce((sum, l) => sum + l.count, 0)
+      const speed = flow > 0 ? Math.round(measured.reduce((sum, l) => sum + l.speed * l.count, 0) / flow) : 0
       rows.push({ side: site[1] === 'r' ? 1 : -1, km: +site[2], speed, flow, time })
     }
   }

@@ -425,3 +425,116 @@ form input {
     top: 9px;
   }
 }
+#locate {
+  background: #e4f2ee;
+  color: #086860;
+  padding-inline: 13px;
+}
+#locate span {
+  max-width: min(19vw, 182px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#places {
+  width: min(93vw, 560px);
+}
+#places section {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+#places h3 {
+  grid-column: 1/-1;
+  margin-bottom: 3px;
+}
+#places section button {
+  min-height: 42px;
+  height: auto;
+  text-align: left;
+  justify-content: start;
+  padding: 10px 13px;
+}
+#places section button:hover {
+  background: #08766e;
+  color: white;
+}
+#filter {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  width: 100%;
+  margin: 16px 0 7px;
+  padding: 12px;
+  background: var(--paper);
+}
+#roadReport {
+  background: #e8f4ef;
+  padding: 10px 12px;
+  font-size: 12px;
+  margin: 10px 0;
+  border-radius: 12px;
+}
+#roadReport p {
+  margin: 3px 0;
+}
+.remember {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  gap: 6px;
+  margin: 10px 0;
+}
+.remember input {
+  accent-color: #08766e;
+}
+.night {
+  --ink: #e7f2ef;
+  --sea: #14817d;
+  --paper: #142938;
+  --line: #355461;
+  color-scheme: dark;
+}
+.night h1 span,
+.night a {
+  color: #58d2b9;
+}
+.night #status,
+.night p,
+.night #subtitle {
+  color: #b4cfda;
+}
+.night #play {
+  color: #1f3037;
+}
+.night #credit {
+  color: #e1edef;
+  background: #102634dd;
+}
+.night #roadReport,
+.night button:hover,
+.night dialog button:not(.primary),
+.night #locate,
+.night form input {
+  background: #284352;
+  color: #e5f7f6;
+}
+.night #layers button svg {
+  color: #61cdbf;
+}
+@media (max-width: 760px) {
+  #locate span {
+    display: none;
+  }
+  #locate {
+    padding: 0 6px;
+  }
+}
+@media (max-width: 348px) {
+  #actions button {
+    min-width: 28px;
+    padding: 0 4px;
+  }
+  header > svg {
+    display: none;
+  }
+}

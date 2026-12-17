@@ -24,7 +24,8 @@
   <button id="overview" data-icon="map">Overzicht</button>
 </nav>
 <div class="float" id="actions">
-  <button id="day" data-icon="sun" aria-label="Avondweergave" title="Avondweergave"></button>
+  <button id="locate" data-icon="pin" title="Kies een gebouw" aria-label="Kies een gebouw"><span>Gebouwen</span></button>
+  <button id="day" data-icon="sun" aria-label="Nachtweergave" title="Nachtweergave"></button>
   <button id="settings" data-icon="sliders" title="Databronnen en instellingen" aria-label="Databronnen en instellingen"></button>
   <button id="full" data-icon="full" aria-label="Volledig scherm" title="Volledig scherm"></button>
 </div>
@@ -46,9 +47,14 @@
 <button id="valley" hidden aria-label="Volg Valleilijn RS34">RS34</button>
 <div id="info" class="float" hidden><div><strong id="title"></strong><small id="subtitle"></small></div><button id="dismiss" data-icon="close" aria-label="Sluiten"></button></div>
 <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-bijdragers</a>
+<dialog id="places" aria-labelledby="placesTitle">
+  <div class="row"><h2 id="placesTitle">Gebouwen in beeld</h2><button id="exitPlaces" data-icon="close" aria-label="Sluiten"></button></div>
+  <input id="filter" type="search" placeholder="Zoek een gebouw…" aria-label="Zoek een gebouw">
+  <div id="options"></div>
+</dialog>
 <dialog id="panel" aria-labelledby="heading">
   <div class="row"><h2 id="heading">Databronnen</h2><button id="close" data-icon="close" aria-label="Sluiten"></button></div>
-  <p>De kaart start met een lokale simulatie. Kies welke gegevens je wilt gebruiken.</p>
+  <p>Kies voor elke bron of je actuele gegevens wilt gebruiken.</p>
   <section>
     <h3>Treinen · NS en Valleilijn</h3>
     <p id="railStatus" role="status">Simulatie met Intercity, Sprinter en RS34.</p>
@@ -64,7 +70,9 @@
     <h3>Bussen en A28</h3>
     <p id="ovStatus" role="status">Bussen · simulatie</p>
     <p id="ndwStatus" role="status">Auto’s · simulatie</p>
+    <div id="roadReport" hidden></div>
     <button id="extension" class="primary">Automatisch bijwerken</button>
+    <label class="remember"><input id="remember" type="checkbox">Bij openen automatisch verbinden met OVapi en NDW</label>
     <p id="helper">Met de meegeleverde browserextensie kun je actuele OV- en NDW-gegevens laden. Geef de extensie toegang tot bestands-URL’s.</p>
     <div class="row"><button id="pickBus">Open OV-bestand</button><button id="pickRoad">Open NDW-bestand</button></div>
     <input id="file" type="file" hidden>

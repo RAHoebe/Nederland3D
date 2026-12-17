@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { Batch, light, generator, painted, windowGlass } from './geometry.js'
 
-function board(group, text, x, y, z, w, h, color = '#124482') {
+export function board(group, text, x, y, z, w, h, color = '#124482') {
   const canvas = document.createElement('canvas')
   canvas.width = 1024
   canvas.height = Math.round((1024 * h) / w)
@@ -18,6 +18,7 @@ function board(group, text, x, y, z, w, h, color = '#124482') {
   const mesh = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map }))
   mesh.position.set(x, y, z)
   group.add(mesh)
+  return mesh
 }
 
 export function landmarks(scene) {

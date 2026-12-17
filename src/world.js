@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { Batch, Path, generator, shade, clamp, windowGlass, painted } from './geometry.js'
+import { officeMaterial } from './facades.js'
+import { buildPlaces } from './architecture.js'
 import { grain } from './environment.js'
 import { landmarks } from './landmarks.js'
 
@@ -204,19 +206,35 @@ function ribbons(scene, data) {
   scene.add(mesh)
 }
 
-function town(tile, values) {
+function town(tile, values, material, [cx, cz, radius]) {
   const [x, z, w, d, a, levels, roofType] = values
   if (x > -970 && x < -720 && z > -84 && z < 2 && w > 40) return
   const house = roofType == null ? w < 15 && d < 32 && levels <= 10 : roofType > 0
   const ridge = levels || (house ? 8.4 + random() * 2.9 : Math.min(24, 5.5 + w * 0.32 + random() * 5))
   const h = house ? ridge * 0.67 : ridge
-  const style = roofType === 2 && random() < 0.48 ? 2 : choose([0, 0, 1, 3])
-  const wall = choose(house ? walls : [0xe6b387, 0xedd3ab, 0xffe3b6, 0xc27a56, 0xc6d8d1])
+  const historic = roofType === 2 || Math.hypot(x - cx, z - cz) < radius
+  const style =
+    !historic && w < 10 && d < 21
+      ? choose(['rijwoning0', 'rijwoning1', 'rijwoning2', 'huis0', 'rijwoning0'])
+      : historic && random() < 0.45
+        ? 'huis2'
+        : choose(['huis0', 'huis1', 'huis3'])
+  const facade =
+    material === 'glass' || material === 'metal'
+      ? 0x628293
+      : material === 'brick' || material === 'masonry' || historic
+        ? choose([0xbf7151, 0x964932, 0xb96849, 0x99533f])
+        : choose([0xaf6247, 0xd1936e, 0xe1d0ac, 0xe2d6c6, 0x668d9a, 0x628293])
+  const residential = house ? choose(walls) : null
+  const wall = material ? facade : (residential ?? facade)
   const roof = choose(house ? roofs : [0x65768a, 0x84949b, 0xa8533e, 0x47566b])
+  if (historic) tile.basic.box(0xcab29c, x, 0.018, z, w + 2.46, 0.094, d + 5.52, a)
   const g = house ? tile.simple : tile.basic
-  g.box(wall, x, h * 0.5, z, w, h, d, a)
-  if (house) g.add('roof', roof, x, h, z, w + 0.5, ridge - h, d + 0.55, a)
-  else g.box(roof, x, h + 0.34, z, w + 0.42, 0.72, d + 0.42, a)
+  g.box(wall, x, h * 0.5, z, w, h, d, a, house ? undefined : officeMaterial)
+  if (house) {
+    if (style.startsWith('rij')) g.add('roof', roof, x, h, z, d + 0.5, ridge - h, w + 0.18, a + Math.PI / 2)
+    else g.add('roof', roof, x, h, z, w + 0.5, ridge - h, d + 0.55, a)
+  } else g.box(roof, x, h + 0.34, z, w + 0.42, 0.72, d + 0.42, a)
   tile.far.box(roof, x, h * 0.49, z, w, h, d, a)
   tile.buildings.push({ x, z, w, d, a, h, house, style, ridge })
 }
@@ -239,16 +257,51 @@ function detail(tile) {
       )
     const glass = choose([0x365568, 0x497188, 0x344964, 0x437188, 0x567985])
     if (house) {
-      b.add('huis' + style, 0xffffff, x, 0, z, w, ridge, d, a, painted)
-    } else {
-      for (let y = 2.6; y < h - 1; y += 3.4) {
-        local(glass, 0, y, 0, w + 0.12, 1.57, d * 0.89)
-        local(glass, 0, y, 0, w * 0.88, 1.57, d + 0.12)
+      for (const sign of [-1, 1]) {
+        local(0xbda288, -w * 0.23, 0.051, sign * (d * 0.5 + 1.04), Math.min(w * 0.62, 2.5), 0.081, 2.81)
+        if (style.startsWith('rij')) {
+          local(0x679342, w * 0.16, 0.41, sign * (d * 0.5 + 1.92), w * 0.61, 0.78, 0.55)
+          local(0x567d40, w * 0.46, 0.47, sign * (d * 0.5 + 1.13), 0.44, 0.89, 2.11)
+        }
       }
-      // Window piers, cornices and roof installations.
-      local(0xf7dfbf, 0, h - 0.3, 0, w + 0.33, 0.44, d + 0.33)
-      for (let u = -w * 0.45; u <= w * 0.45; u += 3.8) local(0xd8af8b, u, h * 0.5, 0, 0.32, h, d + 0.22)
-      for (let v = -d * 0.45; v <= d * 0.45; v += 3.8) local(0xd8af8b, 0, h * 0.5, v, w + 0.23, h, 0.32)
+      b.add(style, 0xffffff, x, 0, z, w, ridge, d, a, painted)
+    } else {
+      const floors = Math.max(1, Math.round(h / 3.42))
+      const size = Math.min(1.25, w / 5.6)
+      const floorHeight = h / floors
+      for (const sign of [-1, 1]) {
+        b.add(
+          'entree',
+          0xffffff,
+          x - sign * s * d * 0.5,
+          0.1,
+          z + sign * c * d * 0.5,
+          size,
+          Math.min(1.15, floorHeight / 3.47),
+          size,
+          a + (sign < 0 ? Math.PI : 0),
+          painted,
+        )
+      }
+      local(0xbfb8a4, 0, h - 0.23, 0, w + 0.33, 0.34, d + 0.33)
+      for (let j = 1; j < floors; j++) local(0xb1a791, 0, j * floorHeight, 0, w + 0.34, 0.15, d + 0.34)
+      if (w > 12 && d > 18) {
+        b.add(
+          'entree',
+          0xffffff,
+          x + c * w * 0.5,
+          0.1,
+          z + s * w * 0.5,
+          1.22,
+          Math.min(1.19, floorHeight / 3.45),
+          1.2,
+          a - Math.PI / 2,
+          painted,
+        )
+        for (let i = 0; i < 5; i++) {
+          local(0x687880, w * 0.15, h + 1.86, (i - 2) * d * 0.04, w * 0.21, 0.19, d * 0.025)
+        }
+      }
       if (w > 10 && d > 14) {
         for (let i = 0; i < 4; i++)
           local(0x294965, -w * 0.22, h + 0.77, d * (i - 1.6) * 0.16, w * 0.29, 0.14, d * 0.142)
@@ -263,7 +316,8 @@ function detail(tile) {
   tile.group.add(tile.detail)
 }
 
-export function buildWorld(scene, data) {
+export function buildWorld(scene, data, inventory) {
+  const sites = buildPlaces(scene, inventory)
   landscape(scene, data)
   ribbons(scene, data)
   landmarks(scene)
@@ -287,8 +341,12 @@ export function buildWorld(scene, data) {
       })
     return tiles.get(key)
   }
-  for (const block of data.blocks) town(getTile(block[0], block[1]), block)
+  data.blocks.forEach((block, i) => {
+    if (!sites.replaced.has(i))
+      town(getTile(block[0], block[1]), block, inventory.surfaces[i], inventory.historicCentre)
+  })
   for (const [x, z] of data.trees) {
+    if (sites.occupied(x, z)) continue
     if (Math.abs(x + 121) < 25 && Math.abs(z + 553) < 26) continue
     const { basic: ground, simple: basic, far, groves } = getTile(x, z)
     const h = (4.8 + random() * 8.5) * (x > 2260 && x < 2820 && random() < 0.48 ? 0.48 : 1)
@@ -313,6 +371,7 @@ export function buildWorld(scene, data) {
     scene.add(tile.group, tile.low)
   }
   return (x, z, dist) => {
+    sites.update(x, z, dist)
     for (const tile of tiles.values()) {
       const r = Math.hypot(x - tile.x, z - tile.z)
       const near = r < Math.max(620, dist * 0.64) && dist < 1900

@@ -35,13 +35,16 @@ export function skyDome(scene) {
       ${noise}
       void main(){
         vec3 dir=normalize(ray);
-        vec3 horizon=mix(vec3(.99,.823,.655),vec3(.61,.227,.35),dusk);
-        vec3 zenith=mix(vec3(.19,.57,.99),vec3(.048,.06,.24),dusk);
+        vec3 horizon=mix(vec3(.578,.730,.846),vec3(.0065,.0203,.0395),dusk);
+        vec3 zenith=mix(vec3(.23,.58,.96),vec3(.001,.005,.014),dusk);
         vec3 shade=mix(horizon,zenith,smoothstep(-.046,.28,dir.y));
         vec2 uv=dir.xz/max(.06,dir.y+.08)*1.8;
         float mist=valueNoise(uv)*.6+valueNoise(uv*2.35)*.27+valueNoise(uv*5.2)*.13;
         float clouds=smoothstep(.52,.76,mist)*smoothstep(.008,.1,dir.y);
-        gl_FragColor=vec4(mix(shade,mix(vec3(1.,.94,.83),vec3(.87,.41,.42),dusk),clouds*.88),1.);
+        gl_FragColor=vec4(mix(shade,mix(vec3(1.,.992,.988),vec3(.018,.035,.054),dusk),clouds*.88),1.);
+        vec2 stars=dir.xz/max(.01,dir.y+.21)*123.;
+        float glint=smoothstep(.991,1.,hash(floor(stars)))*(1.-smoothstep(.0,.13,length(fract(stars)-.5)));
+        gl_FragColor.rgb+=dusk*glint*smoothstep(.065,.21,dir.y)*(1.-clouds);
         #include <colorspace_fragment>
       }
     `,

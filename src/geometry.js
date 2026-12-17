@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { dusk, finishArchitecture } from './facades.js'
 
 export const TAU = Math.PI * 2
 export const clamp = T.MathUtils.clamp
@@ -85,7 +86,7 @@ export const geometries = {
 }
 // Blender stores positions, split normals and sRGB colours per vertex.
 export const painted = new T.MeshLambertMaterial({ vertexColors: true })
-export const dusk = { value: 0 }
+export { dusk }
 painted.onBeforeCompile = (shader) => {
   shader.uniforms.dusk = dusk
   shader.vertexShader =
@@ -97,7 +98,12 @@ painted.onBeforeCompile = (shader) => {
       '#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.,.55,.18) * intensity * dusk;',
     )
+  finishArchitecture(shader)
 }
+const bricks = new Set([
+  0xbd6343, 0xe5a464, 0xa24532, 0xbd6144, 0x815044, 0xcf9061, 0xa85739, 0xa45337, 0x9d4e34, 0xa25b40,
+  0x996045, 0xad603c, 0xa15035,
+])
 export function loadModels(data) {
   const color = new T.Color(),
     n = new T.Vector3()
@@ -106,18 +112,49 @@ export function loadModels(data) {
     const pos = [],
       normals = [],
       colors = [],
+      finishType = [],
       glow = []
     for (let k = 0; k < buffer.length; k += 7) {
       pos.push(buffer[k], buffer[k + 1], buffer[k + 2])
       n.fromArray(buffer, k + 3).normalize()
       normals.push(n.x, n.y, n.z)
       const hex = buffer[k + 6]
+      finishType.push(
+        bricks.has(hex)
+          ? ['kerkschip', 'klokkentoren', 'waterpoort', 'stadspoort', 'toren'].includes(type)
+            ? 3
+            : 1
+          : hex === 0xf0d7aa
+            ? 2
+            : 0,
+      )
       color.setHex(hex)
       colors.push(color.r, color.g, color.b)
-      glow.push(hex === 0xfff8bd ? 2 : hex === 0x24455c ? 0.62 : hex === 0xffc64c ? 1 : 0)
+      glow.push(
+        hex === 0x294760
+          ? 0.46
+          : hex === 0xffbe36 || hex === 0xffc046
+            ? 0.83
+            : hex === 0xfff8bd
+              ? 2
+              : hex === 0x24455c
+                ? 0.62
+                : hex === 0xffc64c
+                  ? 1
+                  : 0,
+      )
     }
-    for (const [name, data] of Object.entries({ position: pos, normal: normals, color: colors, glow }))
-      geo.setAttribute(name, new T.Float32BufferAttribute(data, name === 'glow' ? 1 : 3))
+    for (const [name, data] of Object.entries({
+      position: pos,
+      normal: normals,
+      color: colors,
+      glow,
+      finishType,
+    }))
+      geo.setAttribute(
+        name,
+        new T.Float32BufferAttribute(data, name === 'glow' || name === 'finishType' ? 1 : 3),
+      )
     geo.setIndex(index)
     geo.computeBoundingSphere()
     geometries[type] = geo
@@ -154,7 +191,7 @@ export class Batch {
       const mesh = new T.InstancedMesh(geometries[type], material, matrices.length / 16)
       mesh.instanceMatrix.array.set(matrices)
       mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(colors), 3)
-      mesh.receiveShadow = material === matte || material === painted
+      mesh.receiveShadow = material.isMeshLambertMaterial === true
       mesh.castShadow = cast && type !== 'disc' && mesh.receiveShadow
       parent.add(mesh)
     }
