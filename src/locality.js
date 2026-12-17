@@ -1,3 +1,4 @@
+import { appartementen } from './appartementen.js'
 import * as T from 'three'
 import { generator, painted, windowGlass, Path } from './geometry.js'
 import { officeMaterial } from './facades.js'
@@ -261,62 +262,15 @@ function avenue(data, part) {
     data.blocks[id][5] = id === 49 ? 20.5 : 15.8
     if (p) data.footprints.push([id, p, id === 49 ? 'Bank' : 'Winkelgalerij', id === 49 ? 'glass' : 'brick'])
   }
-  const b = part(108, 375).basic
-  const balcony = boxAt(b, 114.2, 377.6, -0.583)
-  for (let i = 0; i < 5; i++) {
-    const y = 0.42 + i * 2.965
-    for (let j = -2; j <= 2; j++) {
-      const dx = j * 6.28
-      balcony(0xead8b8, dx, y, 1, 5.91, 0.23, 1.96)
-      balcony(0x78999f, dx, y + 0.62, 1.92, 5.87, 1.01, 0.115)
-      balcony(0xf2f1e4, dx, y + 1.14, 1.92, 5.91, 0.084, 0.14)
-      for (const s of [-1, 1]) balcony(0xefe6d4, dx + 2.9 * s, y + 1.41, 0.97, 0.15, 2.86, 2)
-      if ((j + i) % 2 === 0) balcony(0x38734b, dx - 1.42, y + 1.26, 2, 1.86, 0.34, 0.27)
-    }
-  }
-  const solar = boxAt(b, 109, 371.6, -0.581)
-  for (let i = -5; i < 6; i++)
-    for (let j = -2; j < 2; j++) {
-      solar(0xc0cacf, i * 2.4, 15.71, j * 2.1, 2.31, 0.21, 1.93)
-      solar(0x3c596d, i * 2.4, 15.84, j * 2.1, 2.22, 0.06, 1.81)
-      solar(0x668396, i * 2.4, 15.89, j * 2.1, 0.05, 0.05, 1.79)
-    }
-  solar(0x93959b, -11, 16.3, -1, 2.3, 1.6, 3)
+  // The full L-shaped building is drawn here, including its recessed bays.
+  ids.add(1351)
+  data.footprints = data.footprints.filter(([id]) => id !== 1351)
+  appartementen(part(108, 375).basic)
   for (const p of plots.amf) {
     const [x, z, w, d] = shape(p)
     if (Math.hypot(x - 108, z - 375) > 100 || w > 35 || d > 52) continue
     fence(part(x, z).basic, p, 0.68, 0.25, 0x59784b)
   }
-  const forecourt = boxAt(b, 117, 382, -0.58)
-  forecourt(0xa6a7a4, 0, 0.148, 1, 39, 0.047, 12)
-  for (let i = -6; i <= 6; i++) {
-    forecourt(0xffefd7, i * 2.7, 0.2, 0, 0.105, 0.05, 5)
-    if (i % 2 !== 0)
-      b.add(
-        'car' + ((i + 8) % 8),
-        0xffffff,
-        117 + Math.cos(-0.58) * (i * 2.7 + 1.35),
-        0.24,
-        382 + Math.sin(-0.58) * (i * 2.7 + 1.35),
-        0.94,
-        0.94,
-        0.94,
-        0.99,
-        painted,
-      )
-  }
-  for (const [x, z] of [
-    [138, 376],
-    [133, 381],
-    [127, 389],
-    [110, 398],
-    [118, 393],
-    [148, 370],
-  ]) {
-    b.add('disc', 0x80b453, x, 0.204, z, 7, 1, 5)
-    tree(b, x, z, 7 + (x % 4), 0)
-  }
-  for (let i = 0; i < 6; i++) forecourt(0x498247, 18, 0.59, i - 2, 1.31, 1.13, 1.41)
   const storefront = part(-102, 233).basic
   const plus = boxAt(storefront, -104, 234, -1.167)
   plus(0xb65f42, 0, 5.8, 0, 24.76, 11.38, 21.28, officeMaterial)

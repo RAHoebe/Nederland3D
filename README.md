@@ -14,7 +14,7 @@ Sleep om te verplaatsen, draai en kantel met de rechtermuisknop en zoom met het 
 
 Met de knop met twee pijlen linksonder vergroot je het OV en de vliegtuigen bij uitzoomen. Met de schuif ernaast kies je de vergroting van 1× tot 4×. Onder **Databronnen → Voertuiglabels** schakel je de aanduidingen voor treinen en voor bus, tram en metro onafhankelijk in. Beide staan bij het openen uit. Overlappende labels worden beperkt.
 
-**Verkennen → Parken en buurten** bevat onder meer Bospark Ede, een chalet aan de vijver, de appartementen aan de Bekensteinselaan, PLUS, de Stadsring, Park Randenbroek en Elisabeth Groen. Zoek ook op bijvoorbeeld Mauritskazerne, Kasteel De Haar, Martinitoren of Euromast. Typ een stationsnaam om het stationsgebied te kiezen.
+**Verkennen → Parken en buurten** bevat onder meer Bospark Ede, een chalet aan de vijver, de appartementen aan de Bekensteinselaan, PLUS, de Stadsring, Park Randenbroek en Elisabeth Groen. Zoek ook op bijvoorbeeld Mauritskazerne, Kasteel De Haar, Martinitoren of Euromast. Typ een stationsnaam om het stationsgebied te kiezen. Zoek op **Bisschopsweg** voor het straatbeeld met de oude bakstenen gevel, stalen balkons en de terugliggende dakverdieping. Via **Bekensteinselaan** zie je hetzelfde pand schuin van boven.
 
 ## Extensie en databronnen
 

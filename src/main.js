@@ -76,7 +76,7 @@ const viewpoints = {
 }
 let activeView = 'station',
   detailIndex = 0
-const cameraState = ([x, z, d, yaw, tilt, height = 3]) => ({ x, z, d, yaw, tilt, height })
+const cameraState = ([x, z, d, yaw, tilt, height = 3, fov = 42]) => ({ x, z, d, yaw, tilt, height, fov })
 let view = cameraState(presets.station),
   goal = { ...view },
   selected = null
@@ -117,6 +117,10 @@ scene.fog = new T.FogExp2(0xc8deed, 0.0011)
 scene.background = new T.Color(0xc8deed)
 
 function focus(id) {
+  if (id && goal.tilt < 0) {
+    goal.tilt = 0.28
+    goal.fov = 42
+  }
   selected = id
   el('info').hidden = !id
 }
@@ -165,7 +169,7 @@ function chooseLocation(name, cam) {
   activeOptions = null
   detailIndex = 0
   goal = cameraState(cam)
-  if (innerWidth < 680 && goal.d < 6000) goal.d *= 1.34
+  if (innerWidth < 680 && goal.d < 6000 && goal.tilt >= 0) goal.d *= 1.34
   el('locate').querySelector('span').textContent = name
   el('photo').title = 'Ander standpunt'
   el('photo').setAttribute('aria-label', 'Ander standpunt')
@@ -243,7 +247,8 @@ function placePicker() {
       [
         ['Bospark Ede', [19312, 9530, 635, -0.42, 0.73]],
         ['Bospark Ede · chalet aan de vijver', [19188, 9409, 35, -0.18, 0.52, 1.7]],
-        ['Bekensteinselaan · appartementen', [106, 375, 78, -0.34, 0.44, 6]],
+        ['Bekensteinselaan · appartementen', [108, 378, 62, 0.14, 0.33, 6.7]],
+        ['Bisschopsweg · straatbeeld', [106.9, 383.1, 29, 0.12, -0.134, 6.55, 61]],
         ['PLUS · Arnhemseweg', [-95, 238, 45, 1.48, 0.71, 5.5]],
         ['Bankgebouw · Stadsring', [11, 201, 125, 2.77, 0.57, 9]],
         ['Park Randenbroek', [711, 535, 189, 0.32, 0.49]],
@@ -412,7 +417,9 @@ function controls() {
   })
 }
 function zoom(factor) {
-  if (factor < 1) goal.height = Math.min(goal.height, goal.d * 0.15)
+  if (goal.tilt < 0 && factor > 1) goal.tilt = 0.18
+  if (goal.d * factor > 75) goal.fov = 42
+  if (factor < 1 && goal.tilt >= 0) goal.height = Math.min(goal.height, goal.d * 0.15)
   goal.d = clamp(goal.d * factor, 21, Math.max(510000, (380000 / innerWidth) * innerHeight))
   if (goal.d > 3500) goal.tilt = Math.max(goal.tilt, Math.min(1.02, 0.64 + goal.d / 41000))
 }
@@ -449,15 +456,15 @@ function mapControls(moving) {
         zoom(r / s)
         goal.yaw += b - a
       }
-      goal.tilt = clamp(goal.tilt + dy * 0.004, 0.12, 1.47)
+      goal.tilt = clamp(goal.tilt + dy * 0.004, goal.fov > 55 ? -0.16 : 0.12, 1.47)
     } else if (e.buttons === 2 || e.shiftKey) {
       goal.yaw -= dx * 0.006
-      goal.tilt = clamp(goal.tilt + dy * 0.006, 0.12, 1.47)
+      goal.tilt = clamp(goal.tilt + dy * 0.006, goal.fov > 55 ? -0.16 : 0.12, 1.47)
     } else {
       focus(null)
-      goal.height = 3
+      if (goal.tilt >= 0) goal.height = 3
       const u = (dx * goal.d * 0.8) / innerHeight,
-        v = (dy * goal.d * 0.8) / innerHeight / Math.sin(goal.tilt)
+        v = (dy * goal.d * 0.8) / innerHeight / Math.max(0.18, Math.sin(goal.tilt))
       goal.x = clamp(goal.x - u * Math.cos(goal.yaw) - v * Math.sin(goal.yaw), -145000, 125000)
       goal.z = clamp(goal.z + u * Math.sin(goal.yaw) - v * Math.cos(goal.yaw), -163000, 164000)
     }
@@ -622,13 +629,14 @@ function start() {
     const { x, z, d, yaw, tilt, height } = view
     const near = Math.max(0.65, d * 0.12)
     camera.far = Math.max(16000, d * 4)
-    if (Math.abs(camera.near - near) > 0.03) {
+    if (Math.abs(camera.near - near) > 0.03 || Math.abs(camera.fov - view.fov) > 0.005) {
+      camera.fov = view.fov
       camera.near = near
       camera.updateProjectionMatrix()
     }
     camera.position.set(
       x + Math.sin(yaw) * d * Math.cos(tilt),
-      d * Math.sin(tilt) + height + flightHeight,
+      Math.max(1.7, d * Math.sin(tilt) + height + flightHeight),
       z + Math.cos(yaw) * d * Math.cos(tilt),
     )
     camera.lookAt(x, height + flightHeight, z)
