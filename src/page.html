@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="application-name" content="Nederland3D">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src https://gateway.apiportal.ns.nl">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src https://gateway.apiportal.ns.nl">
 <title>Nederland3D · Spoor en stad</title>
 <style>/*STYLE*/</style>
 </head>
@@ -34,12 +34,13 @@
 </div>
 <aside class="float" id="layers" aria-label="Voertuigen">
   <button data-layer="train" data-icon="train" aria-pressed="true">Treinen</button>
-  <button data-layer="bus" data-icon="bus" aria-pressed="true">Bussen</button>
+  <button data-layer="bus" data-icon="bus" aria-pressed="true">Bus, tram, metro</button>
   <button data-layer="car" data-icon="car" aria-pressed="true">Auto’s</button>
 </aside>
-<div class="float" id="timebar">
-  <button id="play" data-icon="pause" aria-label="Pauzeren" title="Pauzeren"></button>
-  <button id="speed" title="Simulatiesnelheid" aria-label="Simulatiesnelheid">1×</button>
+<div class="float" id="magnify">
+  <button id="enlarge" data-icon="size" aria-pressed="true" aria-label="OV en vliegtuigen vergroten" title="OV en vliegtuigen bij uitzoomen vergroten"></button>
+  <input id="factor" type="range" min="1" max="4" step="0.25" value="2" title="Schaal bij uitzoomen" aria-label="Schaal bij uitzoomen">
+  <output id="factorValue" for="factor">2×</output>
 </div>
 <div class="float" id="camera">
   <button id="photo" data-icon="photo" aria-label="Ander standpunt" title="Ander standpunt"></button>
@@ -47,7 +48,7 @@
   <button id="plus" data-icon="plus" aria-label="Inzoomen" title="Inzoomen"></button>
   <button id="minus" data-icon="minus" aria-label="Uitzoomen" title="Uitzoomen"></button>
 </div>
-<button id="valley" hidden aria-label="Volg Valleilijn RS34">RS34</button>
+<div id="routeLabels"></div>
 <div id="info" class="float" hidden><div><strong id="title"></strong><small id="subtitle"></small></div><button id="dismiss" data-icon="close" aria-label="Sluiten"></button></div>
 <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-bijdragers</a>
 <dialog id="places" aria-labelledby="placesTitle">
@@ -57,64 +58,56 @@
 </dialog>
 <dialog id="panel" aria-labelledby="heading">
   <div class="row"><h2 id="heading">Databronnen</h2><button id="close" data-icon="close" aria-label="Sluiten"></button></div>
-  <p>Kies voor elke bron of je actuele gegevens wilt gebruiken.</p>
+  <div class="mode"><button class="primary" id="extension" aria-pressed="false">Volg aangevinkte bronnen</button>
+    <p id="helper">Laad de Nederland3D-extensie en sta toegang tot bestands-URL’s toe voor live gegevens.</p></div>
   <div class="columns"><div>
-  <section>
-    <h3>Treinen · NS en Valleilijn</h3>
-    <p id="railStatus" role="status">Simulatie met Intercity, Sprinter en RS34.</p>
-    <div id="tripBox" hidden><p id="trip"></p><button id="findTrip" hidden>Volg RS34</button></div>
-    <p id="nsHelp">Een eenmalige sleutel blijft in dit tabblad. Voor automatisch verbinden gebruik je de browserextensie.</p>
-    <button hidden id="manageNS">NS-sleutel beheren in extensie ↗</button>
-    <button hidden id="resumeNS">Opnieuw verbinden</button>
-    <form id="connect" autocomplete="off">
-      <input id="key" type="password" placeholder="Eigen NS API-sleutel" aria-label="Eigen NS API-sleutel" required autocomplete="off" maxlength="160">
-      <button class="primary">Verbinden</button>
-    </form>
-    <button id="readNS">NS-sleutel uit lokaal bestand</button>
-    <input id="nsFile" hidden type="file" accept=".txt">
-    <button id="disconnect" hidden>Verbinding stoppen</button>
-    <p>Alleen bij Amersfoort Centraal en Hoevelaken gebruiken we perrongegevens. Voor de RS34 schatten we de positie tussen Amersfoort en Hoevelaken uit stationstijden. <a target="_blank" rel="noopener" href="https://apiportal.ns.nl/">NS API-portaal ↗</a></p>
-  </section>
-  <section>
-    <h3>Op straat, op het water en in de lucht</h3>
-    <div class="extraLayers">
-      <label class="remember"><input type="checkbox" checked id="people">Fietsers en wandelaars</label>
-      <label class="remember"><input type="checkbox" checked id="launches">Extra sloepen</label>
-      <label class="remember"><input type="checkbox" checked id="water">Scheepvaart</label>
-      <label class="remember"><input type="checkbox" checked id="air">Vliegtuigen</label>
-    </div>
-    <p>Schakel hier de extra bronnen van de extensie in. We verkleinen de vlieghoogte om de vliegtuigjes in beeld te houden.</p>
-    <label class="remember"><input type="checkbox" id="boatsLive">Actuele schepen via Open Waters</label>
-    <p id="boatsStatus">Open Waters · simulatie</p>
-    <small id="attribution"></small>
-    <label class="remember"><input type="checkbox" id="flightsLive">Actuele vluchten via OpenSky</label>
-    <p id="flightsStatus">OpenSky · simulatie</p>
-    <div class="row tripActions"><button id="findBus">Volg bus</button><button id="findBoat">Volg boot</button><button id="findFlight">Volg vlucht</button></div>
-    <p id="locateHint"></p>
-    <p><a target="_blank" rel="noopener" href="https://openwaters.io/ais/">Open Waters AIS</a> · <a target="_blank" rel="noopener" href="https://opensky-network.org/">The OpenSky Network</a> · <a target="_blank" rel="noopener" href="https://gtfs.ovapi.nl/nl/">Buslijnen © OVapi, ODbL</a></p>
-  </section>
+    <section>
+      <h3>Openbaar vervoer</h3>
+      <label class="remember"><input id="trainsLive" type="checkbox" checked>Treinen en stations · NS</label>
+      <p id="railStatus" role="status">Treinen · simulatie</p>
+      <p id="boardStatus"></p>
+      <div id="tripBox" hidden><p id="trip"></p></div>
+      <p id="nsHelp">Bewaar je eigen NS-sleutel via de extensie.</p>
+      <button hidden id="manageNS">NS-sleutel beheren in extensie ↗</button>
+      <label class="remember"><input id="ovLive" type="checkbox" checked>Bus, tram en metro · OVapi</label>
+      <p id="ovStatus" role="status">OV · simulatie</p>
+    </section>
+    <section>
+      <h3>Voertuiglabels</h3>
+      <label class="remember"><input type="checkbox" id="trainLabels">Treinen</label>
+      <label class="remember"><input type="checkbox" id="busLabels">Bussen, trams en metro’s</label>
+    </section>
   </div><div>
-  <section>
-    <h3>Regiobussen en A28 bij Amersfoort</h3>
-    <p id="ovStatus" role="status">Bussen · simulatie</p>
-    <p id="ndwStatus" role="status">Auto’s · simulatie</p>
-    <div id="roadReport" hidden></div>
-    <button id="extension" class="primary">Automatisch bijwerken</button>
-    <label class="remember"><input id="remember" type="checkbox">Bij openen automatisch verbinden met OVapi en NDW</label>
-    <p id="helper">Met de meegeleverde browserextensie kun je actuele OV- en NDW-gegevens laden. Geef de extensie toegang tot bestands-URL’s.</p>
-    <details><summary>Bestanden handmatig openen</summary><div class="row"><button id="pickBus">Open OV-bestand</button><button id="pickRoad">Open NDW-bestand</button></div>
-    <input id="file" type="file" hidden>
-    <p>Voor een momentopname download je <a href="https://gtfs.ovapi.nl/nl/vehiclePositions.pb" target="_blank" rel="noopener">OVapi (.pb)</a> of <a href="https://opendata.ndw.nu/snelheden_en_intensiteiten_meetgegevens.xml.gz" target="_blank" rel="noopener">NDW (.xml.gz)</a> en open je het bestand hierboven. De autootjes verbeelden snelheid en drukte per rijrichting.</p></details>
-    <button id="resetFeeds" hidden>Bussen en A28 weer simuleren</button>
-  </section>
+    <section>
+      <h3>Snelwegen, water en lucht</h3>
+      <label class="remember"><input id="ndwLive" type="checkbox" checked>Verkeersdrukte · NDW</label>
+      <p id="ndwStatus" role="status">Snelwegen · simulatie</p>
+      <div id="roadReport" hidden></div>
+      <label class="remember"><input type="checkbox" id="boatsLive">Schepen rond Amersfoort · Open Waters</label>
+      <p id="boatsStatus">Open Waters · simulatie</p>
+      <small id="attribution"></small>
+      <label class="remember"><input type="checkbox" id="flightsLive">Vliegtuigen · OpenSky</label>
+      <p id="flightsStatus">OpenSky · simulatie</p>
+    </section>
+    <section>
+      <h3>In beeld</h3>
+      <div class="extraLayers">
+        <label class="remember"><input type="checkbox" checked id="people">Fietsers en wandelaars</label>
+        <label class="remember"><input type="checkbox" checked id="launches">Extra sloepen</label>
+        <label class="remember"><input type="checkbox" checked id="water">Scheepvaart</label>
+        <label class="remember"><input type="checkbox" checked id="air">Vliegtuigen</label>
+      </div>
+    </section>
   <section>
     <details><summary>Bediening en kaartbronnen</summary>
     <p>Sleep om de kaart te verplaatsen. Draai en kantel met de rechtermuisknop of met twee vingers. Zoom met het muiswiel of knijp met twee vingers. Klik op een voertuig om het te volgen.</p>
-    <p>Gestileerde kaart van Nederland met regionale bebouwing binnen 50 km van Amersfoort, kust en meren van Natural Earth en wegen en spoor op basis van OpenStreetMap via Geofabrik. Amersfoortse hoogtes op basis van de <a href="https://www.pdok.nl/-/mijlpaal-3d-basisvoorziening-publiceert-gebouwen-en-terreinen-met-hoogtesituatie-2025" target="_blank" rel="noopener">3D Basisvoorziening 2025 van het Kadaster</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Gebouwen en voertuigmodellen zijn vereenvoudigd.</p></details>
+    <p>Gestileerde kaart van Nederland met gebouwen en landschap, kust en meren van Natural Earth en wegen en spoor op basis van OpenStreetMap via Geofabrik. Amersfoortse hoogtes op basis van de <a href="https://www.pdok.nl/-/mijlpaal-3d-basisvoorziening-publiceert-gebouwen-en-terreinen-met-hoogtesituatie-2025" target="_blank" rel="noopener">3D Basisvoorziening 2025 van het Kadaster</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Gebouwen en voertuigmodellen zijn vereenvoudigd.</p><p><a target="_blank" rel="noopener" href="https://openwaters.io/ais/">Open Waters</a> · <a target="_blank" rel="noopener" href="https://opensky-network.org/">OpenSky</a> · <a target="_blank" rel="noopener" href="https://gtfs.ovapi.nl/nl/">OVapi, ODbL</a> · NDW · NS · BAG en BRK via PDOK</p></details>
   </section>
   </div></div>
 </dialog>
 <script id="busRegion" type="application/octet-stream">REGIONAL_BUS</script>
+<script id="meters" type="application/octet-stream">SENSOR_DATA</script>
+<script id="horizon" type="application/octet-stream">HORIZON_DATA</script>
 <script id="network" type="application/octet-stream">NETWORK_DATA</script>
 <script id="cells" type="application/json">REGIONAL_CELLS</script>
 <script id="models" type="application/octet-stream">MODEL_DATA</script>

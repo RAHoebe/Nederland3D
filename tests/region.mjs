@@ -7,14 +7,15 @@ import { attractions } from '../src/attractions.js'
 import { inRegion, unpackCell } from '../src/region.js'
 import network from '../data/netwerk.json' with { type: 'json' }
 import platforms from '../data/perrons.json' with { type: 'json' }
-import buses from '../data/buslijnen-regio.json' with { type: 'json' }
+const buses = JSON.parse(gunzipSync(readFileSync(new URL('../data/ov.json.gz', import.meta.url))))
 
 test('The Dutch overview spans the national network and switches to local landmarks', () => {
   const places = catalog(network)
-  assert(places.regional.length >= 80)
+  assert(places.regional.length >= 300)
+  assert.equal(places.stations.length, 397)
   for (const name of ['Groningen', 'Maastricht', 'Rotterdam']) {
     const city = places.towns.find((p) => p[1] === name)
-    assert(cameraFor(city)[2] > 6000, name)
+    assert(cameraFor(city)[2] < 6000, name)
     assert(
       places.stations.some((p) => p[1].startsWith(name)),
       name,
@@ -95,8 +96,8 @@ test('Trains cross a reversed OSM way without moving to the parallel track or ro
   assert.equal(matchRail(grid, { ...position, lat: 52 }), null)
 })
 
-test('Regional GTFS trips resolve to route geometry including Utrecht bus 28', () => {
-  assert(buses.routes.length >= 3000)
+test('National GTFS trips resolve to route geometry including Utrecht bus 28', () => {
+  assert(buses.routes.length >= 10000)
   assert(
     buses.routes.some(
       ([, , label, to, parts]) =>
@@ -104,39 +105,39 @@ test('Regional GTFS trips resolve to route geometry including Utrecht bus 28', (
     ),
   )
   const codes = Object.values(buses.trips)
-  assert(codes.length > 100000 && codes.every((i) => buses.routes[i]))
+  assert(codes.length > 400000 && codes.every((i) => buses.routes[i]))
 })
 
-test('All regional cells decode and complex building contours refer to local buildings', () => {
-  const data = readFileSync(new URL('../data/regio.bin', import.meta.url))
+test('All Dutch cells decode and complex building contours refer to local buildings', () => {
+  const index = JSON.parse(readFileSync(new URL('../data/kaartindex.json', import.meta.url)))
   const keys = new Set()
   let buildings = 0,
     shapes = 0,
     checkedUtrecht = false
-  for (let offset = 0; offset < data.length; ) {
-    const x = data.readInt16LE(offset),
-      z = data.readInt16LE(offset + 2),
-      size = data.readUInt32LE(offset + 4)
-    const key = x + ',' + z
-    assert(!keys.has(key), key)
-    keys.add(key)
-    assert(size > 0 && offset + 8 + size <= data.length)
-    const gzip = data.subarray(offset + 8, offset + 8 + size)
-    const raw = gunzipSync(gzip)
-    const length = raw.readUInt32LE()
-    assert.equal(length % 8, 0)
-    const [features, outlines] = JSON.parse(raw.toString('utf8', 4 + length))
-    assert(Array.isArray(features))
-    for (const [id, ring] of outlines) assert(id >= 0 && id < length / 8 && ring.length >= 3, key)
-    if (key === '-19,7') {
-      const cell = unpackCell(gzip.toString('base64'))
-      assert(cell.blocks.length > 100 && cell.blocks.length === length / 8)
-      assert.deepEqual(cell.outlines, outlines)
-      checkedUtrecht = true
+  for (const [name, count] of Object.entries(index)) {
+    const js = readFileSync(new URL('../kaart/' + name + '.js', import.meta.url), 'utf8')
+    assert(js.startsWith('window.nlKaart(' + JSON.stringify(name) + ','), name)
+    const cells = JSON.parse(js.slice(js.indexOf('{'), -1))
+    assert.equal(Object.keys(cells).length, count)
+    for (const [key, base64] of Object.entries(cells)) {
+      assert(!keys.has(key), key)
+      keys.add(key)
+      const gzip = Buffer.from(base64, 'base64')
+      const raw = gunzipSync(gzip)
+      const length = raw.readUInt32LE()
+      assert.equal(length % 8, 0)
+      const [features, outlines] = JSON.parse(raw.toString('utf8', 4 + length))
+      assert(Array.isArray(features))
+      for (const [id, ring] of outlines) assert(id >= 0 && id < length / 8 && ring.length >= 3, key)
+      if (key === '-19,7') {
+        const cell = unpackCell(gzip.toString('base64'))
+        assert(cell.blocks.length > 100 && cell.blocks.length === length / 8)
+        assert.deepEqual(cell.outlines, outlines)
+        checkedUtrecht = true
+      }
+      buildings += length / 8
+      shapes += outlines.length
     }
-    buildings += length / 8
-    shapes += outlines.length
-    offset += 8 + size
   }
-  assert(checkedUtrecht && keys.size > 7500 && buildings > 2000000 && shapes > 50000)
+  assert(checkedUtrecht && keys.size > 39000 && buildings > 7700000 && shapes > 250000)
 })

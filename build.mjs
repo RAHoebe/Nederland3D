@@ -15,16 +15,9 @@ const bundle = await build({
 const font = await readFile('node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2')
 const models = gzipSync(await readFile('models/modellen.json'), { level: 9 })
 const atlas = gzipSync(await readFile('data/netwerk.json'), { level: 9 })
-const grid = await readFile('data/regio.bin')
-const tiles = {}
-for (let pos = 0; pos < grid.length; ) {
-  const x = grid.readInt16LE(pos),
-    z = grid.readInt16LE(pos + 2),
-    size = grid.readUInt32LE(pos + 4)
-  tiles[x + ',' + z] = grid.toString('base64', pos + 8, pos + size + 8)
-  pos += size + 8
-}
-const regionRoutes = gzipSync(await readFile('data/buslijnen-regio.json'), { level: 9 })
+const tiles = JSON.parse(await readFile('data/kaartindex.json', 'utf8'))
+const meters = gzipSync(await readFile('data/meters.json'), { level: 9 })
+const regionRoutes = await readFile('data/ov.json.gz')
 const routes = gzipSync(await readFile('data/buslijnen.json'), { level: 9 })
 const map = gzipSync(await readFile('data/amersfoort.json'), { level: 9 })
 const licenses = await Promise.all(
@@ -38,6 +31,8 @@ const html = (await readFile('src/page.html', 'utf8'))
   .replace('/*STYLE*/', () => css.replace('FONT_DATA', font.toString('base64')))
   .replace('WORKER_CODE', () => feeds)
   .replace('MODEL_DATA', models.toString('base64'))
+  .replace('HORIZON_DATA', (await readFile('data/horizon.gz')).toString('base64'))
+  .replace('SENSOR_DATA', meters.toString('base64'))
   .replace('NETWORK_DATA', atlas.toString('base64'))
   .replace('REGIONAL_CELLS', () => JSON.stringify(tiles))
   .replace('REGIONAL_BUS', regionRoutes.toString('base64'))
@@ -47,3 +42,20 @@ const html = (await readFile('src/page.html', 'utf8'))
   .replace('LICENSES', () => licenses.join('\n\n'))
 await writeFile('Nederland3D.html', html)
 console.log('Nederland3D.html', Math.round(Buffer.byteLength(html) / 1024), 'KiB')
+if (process.argv[2] === '--inline') {
+  const dest = process.argv[3] || 'Nederland3D-offline.html'
+  const { open } = await import('node:fs/promises')
+  const out = await open(dest, 'w')
+  const marker = '<script id="cells" type="application/json">'
+  const split = html.indexOf(marker)
+  await out.writeFile(html.slice(0, split) + marker + '{')
+  let first = true
+  for (const name of Object.keys(tiles)) {
+    const js = await readFile('kaart/' + name + '.js', 'ascii')
+    const data = js.slice(js.indexOf('{'), -1)
+    await out.writeFile((first ? '' : ',') + JSON.stringify(name) + ':' + data)
+    first = false
+  }
+  await out.writeFile('}' + html.slice(html.indexOf('</script>', split)))
+  await out.close()
+}

@@ -3,6 +3,8 @@ import * as T from 'three'
 import { Batch, Path, generator, shade, clamp, windowGlass, painted } from './geometry.js'
 import { officeMaterial } from './facades.js'
 import { buildPlaces } from './architecture.js'
+import { gardenSpace, parkedCars } from './grounds.js'
+import { locality } from './locality.js'
 import { grain } from './environment.js'
 import { cityBlocks, gardens, pitches, shopfronts } from './district.js'
 import { landmarks } from './landmarks.js'
@@ -322,6 +324,7 @@ export function detail(tile) {
     }
   }
   gardens(tile, b)
+  parkedCars(tile, b)
   for (const [x, z, w, h, style, rotation] of tile.groves)
     b.add('boom' + style, 0xffffff, x, 0, z, w, h, w, rotation, painted)
   tile.detail = new T.Group()
@@ -358,11 +361,16 @@ export function buildWorld(scene, data, inventory) {
   ribbons(scene, data, getTile)
   pitches(scene, data)
   shopfronts(data, getTile)
+  const custom = locality(data, getTile)
   const shapes = cityBlocks(scene, data, getTile)
+  const garden = gardenSpace(data.blocks, [...data.roads, ...data.rail.map((p) => [4, p])])
+  for (const id of custom) shapes.add(id)
   for (const id of data.moorings) shapes.add(id)
   for (const [id, sign] of data.gardens) {
     const row = data.blocks[id]
-    getTile(row[0], row[1]).gardens.push([row, id, sign])
+    if (custom.has(id)) continue
+    const length = garden(id, sign)
+    if (length >= 2.6) getTile(row[0], row[1]).gardens.push([row, id, sign, length])
   }
   data.blocks.forEach((block, i) => {
     if (!sites.replaced.has(i) && !shapes.has(i))

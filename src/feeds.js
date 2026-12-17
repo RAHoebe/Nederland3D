@@ -1,5 +1,5 @@
 // Process the national DATEX II file incrementally to keep the 3D view responsive.
-async function traffic(file) {
+async function traffic(file, sites) {
   const header = new Uint8Array(await file.slice(0, 2).arrayBuffer())
   let stream = file.stream()
   if (header[0] === 31 && header[1] === 139) stream = stream.pipeThrough(new DecompressionStream('gzip'))
@@ -17,31 +17,29 @@ async function traffic(file) {
     const entries = pending.split(stop)
     pending = entries.pop()
     for (const entry of entries) {
-      const site = entry.match(/id="RWS01_MONIBAS_0281hr([lr])(\d{4})ra"/)
-      if (!site || +site[2] < 186 || +site[2] > 286) continue
+      const site = entry.match(/\bid="([^"]+)"/)?.[1]
+      const config = sites?.[site]
+      if (!Array.isArray(config)) continue
+      const [road, x, z, bearing, side, km, pairs] = config
       const time = Date.parse(entry.match(/<roa:timeValue>(.*?)</)?.[1])
       if (!Number.isFinite(time)) continue
-      // MONIBAS 0281hr pairs trafficFlow and trafficSpeed per lane in the NDW site table.
-      const lanes = new Map()
-      for (const item of entry.split('<roa:physicalQuantity index=')) {
+      const values = []
+      for (const item of entry.split('<roa:physicalQuantity index=').slice(1)) {
         const index = Number(item.match(/^"(\d+)"/)?.[1])
-        if (!index || item.includes('fault="true"')) continue
-        const pair = Math.floor((index - 1) / 2)
-        if (!lanes.has(pair)) lanes.set(pair, {})
-        const lane = lanes.get(pair)
-        const speed = Number(item.match(/<com:speed>([\d.]+)</)?.[1])
-        const count = Number(item.match(/<com:vehicleFlowRate>([\d.]+)</)?.[1])
-        if (speed >= 0 && speed <= 200) lane.speed = speed
-        if (count >= 0 && count <= 4000) lane.count = count
+        if (!index || index > 10000 || item.includes('fault="true"')) continue
+        const value = Number(item.match(/<com:(?:speed|vehicleFlowRate)>([\d.]+)</)?.[1])
+        if (Number.isFinite(value)) values[index] = value
       }
-      const measured = [...lanes.values()].filter((l) => l.speed !== undefined && l.count !== undefined)
+      const measured = pairs
+        .map(([f, s]) => ({ count: values[f], speed: values[s] }))
+        .filter((v) => v.count >= 0 && v.count <= 4000 && v.speed >= 0 && v.speed <= 200)
       if (!measured.length) continue
       const flow = measured.reduce((sum, l) => sum + l.count, 0)
       const speed = flow > 0 ? Math.round(measured.reduce((sum, l) => sum + l.speed * l.count, 0) / flow) : 0
-      rows.push({ side: site[1] === 'r' ? 1 : -1, km: +site[2], speed, flow, time })
+      rows.push({ road, x, z, bearing, side, km, speed, flow, time })
     }
   }
-  if (!rows.length) throw new Error('Geen A28-metingen gevonden')
+  if (!rows.length) throw new Error('Geen geldige snelwegmetingen gevonden')
   return rows
 }
 
@@ -98,10 +96,20 @@ async function buses(file, region = false) {
     const pos = Object.fromEntries(fields(vehicle[2]))
     const x = (pos[2] - 5.387) * 68430,
       z = (52.154 - pos[1]) * 111270
-    if (region ? x * x + z * z > 50000 ** 2 : !(x > -2180 && x < 5320 && z > -3840 && z < 1670)) continue
+    if (
+      region
+        ? !(x > -145000 && x < 129000 && z > -161000 && z < 162000)
+        : !(x > -2180 && x < 5320 && z > -3840 && z < 1670)
+    )
+      continue
     const id = utf.decode(entity[1])
     if (/:KEOLIS:231[34]:/.test(id)) continue
-    if (!/:(KEOLIS|CXX|QBUZZ|EBS|SYN|ARR|UTR|CONNEXXION):/i.test(id)) continue
+    if (
+      !/:(KEOLIS|CXX|QBUZZ|EBS|SYN|ARR|UTR|CONNEXXION|HTM|GVB|RET|BRAVO|ALLGO|TRANSDEV|RRReis|BUZZ|HERMES|UOV|VTN|BREN):/i.test(
+        id,
+      )
+    )
+      continue
     const time = (vehicle[5] || header?.[3]) * 1000
     if (!Number.isFinite(time) || time < header[3] * 1000 - 180000) continue
     const trip = vehicle[1] ? Object.fromEntries(fields(vehicle[1])) : {}
@@ -119,10 +127,12 @@ async function buses(file, region = false) {
   if (!header?.[3]) throw new Error('GTFS-RT-kop ontbreekt')
   return { rows: result, time: header[3] * 1000 }
 }
-onmessage = async ({ data: { file, feed, request } }) => {
+let meters
+onmessage = async ({ data: { file, feed, request, sites } }) => {
+  if (sites) meters = sites
   try {
     if (file.size > 100000000) throw new Error('Bestand te groot')
-    const result = await (feed === 'ndw' ? traffic(file) : buses(file, true))
+    const result = await (feed === 'ndw' ? traffic(file, meters) : buses(file, true))
     postMessage({ result, feed, request })
   } catch {
     postMessage({ error: true, feed, request })

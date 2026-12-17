@@ -6,3 +6,5 @@ node_modules/
 *.log
 __pycache__/
 *.blend[0-9]*
+
+Nederland3D-offline.html

@@ -1,11 +1,10 @@
-// The page can only ask for these five feeds, never the secret, arbitrary URLs or headers.
-const nsPaths = new Map([
-  ['trains', 'virtual-train-api/api/vehicle'],
-  ['depAMF', 'reisinformatie-api/api/v2/departures?station=AMF'],
-  ['arrAMF', 'reisinformatie-api/api/v2/arrivals?station=AMF'],
-  ['depHVL', 'reisinformatie-api/api/v2/departures?station=HVL'],
-  ['arrHVL', 'reisinformatie-api/api/v2/arrivals?station=HVL'],
-])
+// Exact NS endpoints only. No caller-supplied URLs, credentials or query strings.
+const nsPaths = new Map([['trains', 'virtual-train-api/api/vehicle']])
+for (const code of stationCodes) {
+  nsPaths.set('arr' + code, 'reisinformatie-api/api/v2/arrivals?station=' + code)
+  nsPaths.set('dep' + code, 'reisinformatie-api/api/v2/departures?station=' + code)
+}
+const requestsNS = []
 const nsCache = new Map()
 const ready = chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -24,6 +23,9 @@ async function railData(feed) {
   const now = Date.now()
   const prior = nsCache.get(feed)
   if (prior?.until > now) return prior.result
+  while (requestsNS.length && now - requestsNS[0] > 60000) requestsNS.shift()
+  if (requestsNS.length >= 24 && feed !== 'trains') return { error: 'limit' }
+  requestsNS.push(now)
   const path = nsPaths.get(feed)
   const since = encodeURIComponent(new Date(now - 900000).toISOString())
   const url =

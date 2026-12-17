@@ -11,20 +11,22 @@ if (document.querySelector('meta[name="application-name"][content="Nederland3D"]
   window.addEventListener('message', async (e) => {
     if (e.source !== window || e.data?.type !== 'nederland3d-rail') return
     const { rail, id } = e.data
-    if (!['trains', 'depAMF', 'arrAMF', 'depHVL', 'arrHVL'].includes(rail) || !Number.isInteger(id)) return
+    if (typeof rail !== 'string' || !/^(?:trains|(?:dep|arr)[A-Z]{1,5})$/.test(rail) || !Number.isInteger(id))
+      return
     const result = await chrome.runtime.sendMessage({ rail }).catch(() => null)
     window.postMessage({ type: 'nederland3d-rail-result', result, id }, '*')
   })
   chrome.runtime.onMessage.addListener((data) => {
     if (data?.type === 'ns-changed') inform()
   })
+  document.documentElement.dataset.stations = 'nl'
   inform()
   const last = { ndw: 0, ov: 0, boats: 0, flights: 0 }
   window.addEventListener('message', async (event) => {
     if (event.source !== window || event.data?.type !== 'nederland3d-request') return
     const feed = event.data.feed
     if (!Object.hasOwn(last, feed)) return
-    if (Date.now() - last[feed] < (feed === 'ov' || feed === 'flights' ? 25000 : 55000)) return
+    if (Date.now() - last[feed] < 1000) return
     last[feed] = Date.now()
     const result = await chrome.runtime.sendMessage({ feed }).catch(() => null)
     window.postMessage({ type: 'nederland3d-data', feed, result }, '*')

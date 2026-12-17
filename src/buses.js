@@ -16,12 +16,16 @@ export function along(path, d, offset = 0, half = 3, sign = 1) {
 }
 
 export function busNetwork(data) {
-  const routes = data.lines.routes.map(([base, dir, label, to, parts]) => ({
+  const routes = data.lines.routes.map(([base, dir, label, to, parts, type]) => ({
+    mode: type === 0 ? 'tram' : type === 1 ? 'metro' : 'bus',
     base,
     dir,
     label,
     to,
-    paths: parts.map((p) => new Path(p)),
+    parts,
+    get paths() {
+      return (this.cached ??= this.parts.map((p) => new Path(p)))
+    },
   }))
   const byBase = new Map()
   for (const route of routes) {
@@ -45,7 +49,12 @@ export function busNetwork(data) {
       const score = m.error + cost + (old && old.path !== path ? 8 : 0)
       if (!best || score < best.score) best = { ...m, score, path, route }
     }
+    if (exact) {
+      for (const path of exact.paths) consider(path, exact, 0)
+      if (best?.error < 4) return best
+    }
     for (const route of byBase.get(base) || []) {
+      if (route === exact) continue
       const cost = route === exact ? 0 : String(row.direction) === route.dir ? 4 : 11
       for (const path of route.paths) consider(path, route, cost)
     }
@@ -103,6 +112,8 @@ export function busNetwork(data) {
       next.set(row.id, {
         ...m,
         sign,
+        sourceX: row.x,
+        sourceZ: row.z,
         measurement: m.distance,
         clock,
         time: row.time,
@@ -116,14 +127,16 @@ export function busNetwork(data) {
     }
     fleet = next
   }
-  function step(now, dt, visit) {
+  function step(now, dt, visit, view) {
+    const range = view ? Math.max(1700, view.d * 2.7) + 1500 : Infinity
     for (const [id, b] of fleet) {
       const remaining = Math.max(0, (b.goal - b.draw) * b.sign)
       const distanceDeadline = Math.max(1, b.duration - (now - b.clock))
       const target = Math.min(24, b.cruise * 1.25, remaining / distanceDeadline, Math.sqrt(4.4 * remaining))
       b.velocity += clamp(target - b.velocity, -3.6 * dt, 2.4 * dt)
       b.draw += b.sign * Math.min(remaining, b.velocity * dt)
-      const p = along(b.path, b.draw, b.route?.label ? 1.18 : 0.82, 3.8, b.sign)
+      if (view && (Math.abs(view.x - b.sourceX) > range || Math.abs(view.z - b.sourceZ) > range)) continue
+      const p = along(b.path, b.draw, b.route?.mode !== 'bus' ? 0 : b.route?.label ? 1.18 : 0.82, 3.8, b.sign)
       if (b.angle != null) {
         const diff = p.angle - b.angle
         p.angle = b.angle + Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-dt * 12))

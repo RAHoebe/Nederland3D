@@ -7,8 +7,9 @@ const velocity = (bearing, speed) => {
 function valid(p, now, window) {
   return (
     [p.x, p.z, p.time, p.speed, p.angle].every(Number.isFinite) &&
-    Math.abs(p.x) < 21000 &&
-    Math.abs(p.z) < 21000 &&
+    (p.air
+      ? p.x > -145000 && p.x < 129000 && p.z > -161000 && p.z < 162000
+      : Math.abs(p.x) < 21000 && Math.abs(p.z) < 21000) &&
     p.time < now + 30000 &&
     now - p.time <= window
   )
@@ -65,7 +66,9 @@ export function radar(state) {
         names[feed] +
         ' · ' +
         (rows
-          ? rows.length + ' in de regio · ' + new Date().toLocaleTimeString('nl-NL')
+          ? rows.length +
+            (feed === 'flights' ? ' in het luchtruim · ' : ' in de regio · ') +
+            new Date().toLocaleTimeString('nl-NL')
           : 'tijdelijk niet beschikbaar · simulatie')
     }
     function update() {
@@ -75,6 +78,7 @@ export function radar(state) {
     }
     window.addEventListener('message', (e) => {
       if (
+        !state.auto ||
         !toggle.checked ||
         e.source !== window ||
         e.data?.type !== 'nederland3d-data' ||
@@ -92,10 +96,10 @@ export function radar(state) {
         result(null)
       }
     })
-    toggle.onchange = () => {
+    state[feed + 'Refresh'] = () => {
       clearTimeout(timeout)
       clearInterval(timer)
-      if (!toggle.checked) {
+      if (!state.auto || !toggle.checked) {
         state[feed] = null
         msg.textContent = names[feed] + ' · simulatie'
         if (feed === 'boats') byId('attribution').textContent = ''

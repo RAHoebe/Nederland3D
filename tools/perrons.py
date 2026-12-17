@@ -1,11 +1,10 @@
-"""Extract covered railway platforms and normal passenger platforms inside the regional disk.
+"""Extract covered railway platforms and normal passenger platforms throughout the Netherlands.
 Usage: python tools/perrons.py nederland.pbf
 """
 
 import sys
 import osmium as o
 import json
-import math
 from pathlib import Path
 from shapely.geometry import LineString
 
@@ -33,7 +32,7 @@ for way in (
     if len(coords) < 4:
         continue
     x, z = coords[0]
-    if (-2180 < x < 5320 and -3840 < z < 1670) or math.hypot(x, z) > 50100:
+    if -2180 < x < 5320 and -3840 < z < 1670:
         continue
     if way.tags.get("tram") == "yes" or way.tags.get("subway") == "yes":
         continue

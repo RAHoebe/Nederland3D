@@ -2,19 +2,21 @@ import * as T from 'three'
 import { gunzipSync, strFromU8 } from 'fflate'
 import { Batch, Path, generator } from './geometry.js'
 import { town, detail } from './world.js'
+import { gardenSpace, parking } from './grounds.js'
+import { holidayPark, inPark } from './locality.js'
 import { platforms } from './platforms.js'
 import { cityBlocks } from './district.js'
 import { buildPlaces } from './architecture.js'
-import { attractions } from './attractions.js'
+import { attractions, heritage } from './attractions.js'
 
 export const inCore = (x, z) => x > -2180 && x < 5320 && z > -3840 && z < 1670
-export const inRegion = (x, z) => x * x + z * z < 50100 ** 2
+export const inRegion = (x, z) => x > -145000 && x < 129000 && z > -161000 && z < 162000
 const terrain = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
 const shades = [
   0, 0x378ca0, 0x5d9c50, 0xa18b92, 0xeccd8f, 0x71a879, 0x99c25a, 0x94bd54, 0xc0c866, 0x74af54, 0xd4c19e,
-  0xb7b5a8, 0x61aa58,
+  0xb7b5a8, 0x61aa58, 0x8c9497, 0x7fbb5e,
 ]
-const roadWidths = [10.8, 5.5, 9, 5.5, 8, 5.5, 7.8, 5, 6.6, 4.7, 5.8, 4, 5.5, 6, 6, 2.4]
+const roadWidths = [10.8, 5.5, 9, 5.5, 8, 5.5, 7.8, 5, 6.6, 4.7, 5.8, 4, 5.5, 6, 6, 2.4, 1.8, 1.6, 4.2]
 const inner = (v) => Uint8Array.from(atob(v), (c) => c.charCodeAt(0))
 export function unpackCell(encoded) {
   const raw = gunzipSync(inner(encoded))
@@ -79,7 +81,7 @@ function groundMesh(features, group, seed, trees, tx, tz) {
     if (k < 20) {
       if (pts.length < 4) continue
       const ring = pts.slice(0, -1).map(([x, z]) => new T.Vector2(x, z))
-      const h = k === 1 ? 0.085 : k === 10 || k === 11 ? 0.005 : 0.012 + 0.004 * k
+      const h = k === 13 ? 0.096 : k === 1 ? 0.085 : k === 10 || k === 11 ? 0.005 : 0.012 + 0.004 * k
       const first = positions.length / 3
       tone.setHex(shades[k])
       if (k === 8 || k === 7) tone.multiplyScalar(0.84 + 0.25 * seed())
@@ -88,10 +90,13 @@ function groundMesh(features, group, seed, trees, tx, tz) {
         for (const v of tri) indices.push(first + v)
         if (k !== 2 && k !== 9) continue
         const [a, b, c] = tri.map((i) => ring[i])
+        const forest = Math.abs(tx - 19) <= 1 && Math.abs(tz - 9) <= 1
         const n = Math.min(
-          48,
+          forest ? 150 : 73,
           Math.floor(
-            Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) / (k === 2 ? 430 : 1300) + seed(),
+            Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) /
+              (k === 2 ? (forest ? 130 : 260) : 810) +
+              seed(),
           ),
         )
         for (let i = 0; i < n; i++) {
@@ -114,11 +119,19 @@ function groundMesh(features, group, seed, trees, tx, tz) {
         pts,
         w,
         0.112 + 0.001 * (37 - k),
-        k === 35 ? 0xc5795b : k === 33 ? 0xd4b191 : k < 27 ? 0x606d7a : 0x858681,
+        k === 36 || k === 37
+          ? 0xe3c996
+          : k === 35
+            ? 0xc5795b
+            : k === 33
+              ? 0xd4b191
+              : k < 27
+                ? 0x606d7a
+                : 0x858681,
       )
       if (k < 27) strip(pts, 0.15, 0.149, 0xffeed3)
       if (k === 20) for (const side of [-1, 1]) strip(pts, 0.22, 0.151, 0xfff0cc, side * 4.74)
-      if (k !== 34) {
+      if (k !== 34 && k !== 20 && k !== 21 && k !== 38) {
         const path = new Path(pts)
         if (path.length > 35) moving.push({ path, kind: k, seed: seed() })
       }
@@ -153,11 +166,46 @@ function release(tile) {
 export function localMap(scene, encoded) {
   const updatePlatforms = platforms(scene)
   const cache = new Map()
+  const localSites = new Map()
+  for (const p of heritage) {
+    const key = Math.floor(p.x / 1000) + ',' + Math.floor(p.z / 1000)
+    if (!localSites.has(key)) localSites.set(key, [])
+    localSites.get(key).push(p)
+  }
   const sights = buildPlaces(scene, { places: attractions })
-  const cells = JSON.parse(encoded)
+  const index = JSON.parse(encoded)
+  const requested = new Set()
+  const loaded = new Map()
+  // The download can be one self-contained HTML or the smaller loader with local 20 km packs.
+  window.nlKaart = (name, pack) => {
+    if (!Object.hasOwn(index, name)) return
+    loaded.set(name, pack)
+    if (loaded.size > 12) {
+      const oldest = loaded.keys().next().value
+      loaded.delete(oldest)
+      requested.delete(oldest)
+    }
+  }
+  function lookup(u, v, key) {
+    const zone = Math.floor(u / 20) + '_' + Math.floor(v / 20)
+    const info = index[zone]
+    if (!info) return
+    if (typeof info === 'object') return info[key]
+    if (loaded.has(zone)) return loaded.get(zone)[key]
+    if (requested.has(zone)) return
+    requested.add(zone)
+    const script = document.createElement('script')
+    script.src = './kaart/' + zone + '.js'
+    script.onload = () => script.remove()
+    script.onerror = () => {
+      script.remove()
+      document.getElementById('scale').textContent = 'Map kaart ontbreekt'
+    }
+    document.head.append(script)
+  }
   const visible = []
   function load(tx, tz, key) {
-    const { blocks, features, outlines } = unpackCell(cells[key])
+    const { blocks, features, outlines } = unpackCell(lookup(tx, tz, key))
     const seed = generator(7531 + tx * 1777 + tz * 523)
     const group = new T.Group(),
       trees = []
@@ -186,6 +234,12 @@ export function localMap(scene, encoded) {
       }
       return parts.get(key)
     }
+    for (const [k, pts] of features) if (k === 13) parking(pts, part, seed)
+    const holiday = tx === 19 && tz === 9
+    if (holiday) holidayPark(part)
+    const landmarks = buildPlaces(group, {
+      places: (localSites.get(key) || []).filter((p) => !sights.occupied(p.x, p.z)),
+    })
     const skip = new Set()
     for (const [id, b] of blocks.entries()) {
       const x = (b[0] += tx * 1000),
@@ -194,13 +248,19 @@ export function localMap(scene, encoded) {
         Math.abs((x + 18970) * 0.866 - (z - 7188) * 0.5) < 121 &&
         Math.abs((x + 18970) * 0.5 + (z - 7188) * 0.866) < 215
       if (
+        (holiday && inPark(x, z)) ||
         (platform && b[2] * b[3] < 375) ||
         sights.occupied(x, z) ||
+        landmarks.occupied(x, z) ||
         inCore(x, z) ||
         obstructs(x, z, Math.min(b[2], b[3]) * 0.47)
       )
         skip.add(id)
     }
+    const garden = gardenSpace(
+      blocks,
+      features.filter(([k]) => k >= 20 || k === 1 || k === 13).map(([k, p]) => [roadWidths[k - 20] || 4, p]),
+    )
     const footprints = outlines.filter(([id]) => !skip.has(id)).map(([id, ring]) => [id, ring, '', null])
     const shaped = cityBlocks(group, { blocks, footprints }, part)
     for (const [id, b] of blocks.entries()) {
@@ -208,16 +268,23 @@ export function localMap(scene, encoded) {
       const [x, z] = b
       const t = part(x, z)
       town(t, b, null, [0, 0, 0], seed)
-      if (b[6] && seed() < 0.36) {
-        const side = seed() < 0.5 ? 1 : -1
-        trees.push([
-          x - Math.sin(b[4]) * (b[3] * 0.5 + 2.6) * side,
-          z + Math.cos(b[4]) * (b[3] * 0.5 + 2.6) * side,
-        ])
+      if (b[6]) {
+        const left = garden(id, -1),
+          right = garden(id, 1)
+        if (Math.max(left, right) > 3.2) t.gardens.push([b, id, left > right ? -1 : 1, Math.max(left, right)])
+        if (Math.min(left, right) > 3.5)
+          t.gardens.push([b, id, left <= right ? -1 : 1, Math.min(left, right)])
       }
     }
     for (const [x, z] of trees) {
-      if (inCore(x, z) || sights.occupied(x, z) || obstructs(x, z, 1.5)) continue
+      if (
+        inCore(x, z) ||
+        (holiday && inPark(x, z)) ||
+        landmarks.occupied(x, z) ||
+        sights.occupied(x, z) ||
+        obstructs(x, z, 1.5)
+      )
+        continue
       const t = part(x, z),
         h = 5 + seed() * 7,
         w = h * 0.61,
@@ -251,11 +318,11 @@ export function localMap(scene, encoded) {
     const radius = Math.min(2900, Math.max(1080, d * 1.35))
     updatePlatforms(x, z, radius)
     const wanted = []
-    if (d < 8400 && !travelling && Math.hypot(x, z) < 53000) {
+    if (d < 8400 && !travelling && inRegion(x, z)) {
       for (let u = Math.floor((x - radius) / 1000); u <= Math.floor((x + radius) / 1000); u++)
         for (let v = Math.floor((z - radius) / 1000); v <= Math.floor((z + radius) / 1000); v++) {
           const key = u + ',' + v
-          if (!cells[key]) continue
+          if (!lookup(u, v, key)) continue
           const r = Math.hypot(u * 1000 + 500 - x, v * 1000 + 500 - z)
           if (r < radius + 710) wanted.push({ u, v, key, r })
         }
@@ -297,11 +364,13 @@ export function localMap(scene, encoded) {
     const occupied = new Map()
     for (const t of visible)
       for (const { path, kind, seed } of t.moving) {
-        const walk = kind === 33,
+        const walk = kind === 33 || kind === 36 || kind === 37,
           cycle = kind === 35,
           highway = kind === 20
         if (walk || cycle ? !state.people : !state.car) continue
-        const n = Math.floor(path.length / (walk ? 8 : highway ? 41 : cycle ? 94 : 153) + seed)
+        const n = Math.floor(
+          path.length / (walk ? (kind === 33 ? 8 : 127) : highway ? 41 : cycle ? 94 : 153) + seed,
+        )
         for (let i = 0; i < n; i++) {
           const d =
             (clock * (walk ? 1.27 : cycle ? 4 : highway ? 26 : 7) + path.length * (seed + i / n)) %

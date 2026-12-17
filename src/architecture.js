@@ -55,7 +55,146 @@ export function buildPlaces(scene, inventory) {
       block(slate, x, h + 0.13, z, l + 0.4, 0.36, w + 0.4)
       block(sandstone, x, h - 0.18, z, l + 0.52, 0.23, w + 0.52)
     }
-    if (type === 'dom' || type === 'eusebius') {
+    if (type === 'mill') {
+      const d = clamp(Math.min(L, W), 5, 12)
+      batch.add('pillar', sandstone, 0, 3.8, 0, d, 7.6, d)
+      batch.add('pillar', 0x52473a, 0, 10.2, 0, d * 0.83, 6, d * 0.83)
+      batch.add('ball', coal, 0, 13, 0, d * 0.98, 5, d * 0.98)
+      batch.add('pillar', 0x734732, 0, 6.6, 0, d * 1.65, 0.45, d * 1.65)
+      for (let j = 0; j < 20; j++) {
+        const a = (j * Math.PI) / 10,
+          u = Math.cos(a) * d * 0.78,
+          v = Math.sin(a) * d * 0.78
+        block(0xfaf3d9, u, 7.2, v, 0.13, 1.3, 0.13)
+        block(0xfaf3d9, u, 7.83, v, d * 0.26, 0.13, 0.13, a + quarter)
+      }
+      const sails = new T.Group()
+      sails.position.set(0, 12.4, d * 0.58)
+      group.add(sails)
+      for (let j = 0; j < 4; j++) {
+        const arm = new T.Group()
+        arm.rotation.z = j * quarter + 0.38
+        sails.add(arm)
+        const b = new Batch()
+        b.box(coal, 0, 5.9, 0, 0.37, 11.8, 0.26)
+        b.box(0xf9e7c7, 0.99, 7.14, 0, 1.75, 9.12, 0.15)
+        for (let k = 0; k < 11; k++) b.box(0x825c40, 0.92, 3.1 + k * 0.82, 0.1, 1.86, 0.11, 0.08)
+        b.box(brick, 1.83, 7.14, 0.12, 0.17, 9.22, 0.1)
+        b.finish(arm)
+      }
+      batch.add('ball', brick, 0, 12.4, d * 0.58, 1.6, 1.6, 1.6)
+    } else if (type === 'waterTower' || type === 'euromast') {
+      const mast = type === 'euromast',
+        h = mast ? 100 : 32,
+        r = mast ? 9 : clamp(W * 0.68, 4, 10)
+      batch.add('pillar', mast ? 0xd4cabb : brick, 0, h * 0.45, 0, r, h * 0.9, r)
+      for (let i = 0; i < 5; i++) {
+        batch.add(
+          'pillar',
+          i % 2 ? glass : sandstone,
+          0,
+          h * (0.83 + i * 0.044),
+          0,
+          r * 1.85,
+          h * 0.046,
+          r * 1.85,
+        )
+      }
+      if (mast) {
+        batch.add('pillar', 0xedece4, 0, 140, 0, 2.1, 90, 2.1)
+        for (let i = 0; i < 5; i++)
+          batch.add('pillar', i % 2 ? 0xe74f36 : 0xfcf1db, 0, 170 + i * 3, 0, 2.43, 3, 2.43)
+        batch.add('pillar', slate, 0, 158, 0, 8, 3, 8)
+        block(0xd2c7af, 3, 32, 1, 25, 4, 12)
+      } else batch.add('cap', slate, 0, h + 3, 0, r * 1.98, 5, r * 1.98)
+    } else if (type === 'martini') {
+      for (const [w, h, y] of [
+        [16, 31, 0],
+        [13, 20, 31],
+        [10, 14, 51],
+      ]) {
+        hall(0, 0, w, h + y, w, 0xa37e60)
+        for (const s of [-1, 1])
+          for (const v of [-1, 1])
+            block(sandstone, w * 0.46 * s, y + h * 0.5, w * 0.46 * v, 1.35, h + 0.9, 1.35)
+      }
+      for (const y of [65, 75, 84]) {
+        const w = (100 - y) * 0.25
+        batch.add('pillar', 0x466557, 0, y + 3.1, 0, w, 7, w)
+        batch.add('cap', 0x527a69, 0, y + 6.6, 0, w * 1.18, 5, w * 1.18)
+      }
+      batch.add('pine', 0x48715d, 0, 91, 0, 3, 12, 3)
+      cross(0, 97, 0, 2)
+    } else if (type === 'castle') {
+      const w = clamp(W * 0.22, 3, 12),
+        h = clamp(L * 0.29, 8, 19)
+      block(0x964934, 0, h * 0.5, -W * 0.21, L * 0.84, h, W * 0.42)
+      block(0xc9bd93, 0, 0.14, 0, L * 0.86, 0.34, W * 0.81)
+      for (const side of [-1, 1])
+        for (let i = -3; i <= 3; i++) {
+          const u = i * L * 0.097,
+            v = -W * 0.21 + side * W * 0.212
+          for (let j = 0; j < 3; j++) {
+            const y = h * (0.23 + 0.3 * j)
+            block(sandstone, u, y, v, L * 0.049, h * 0.195, 0.24)
+            block(0x344453, u, y, v + side * 0.12, L * 0.04, h * 0.16, 0.18)
+            block(sandstone, u, y, v + side * 0.23, 0.11, h * 0.16, 0.12)
+            block(sandstone, u, y, v + side * 0.23, L * 0.04, 0.12, 0.12)
+          }
+        }
+      batch.add('roof', slate, 0, h, -W * 0.21, L * 0.86, h * 0.43, W * 0.45)
+      for (const side of [-1, 1]) {
+        block(brick, side * L * 0.38, h * 0.3, 0, L * 0.15, h * 0.6, W * 0.72)
+        for (const z of [-1, 1]) {
+          const u = side * L * 0.39,
+            v = z * W * 0.38,
+            top = h * (z > 0 ? 1.14 : 1.35)
+          batch.add('pillar', 0xa5513e, u, top * 0.5, v, w, top, w)
+          for (let i = 1; i < 4; i++)
+            batch.add('pillar', sandstone, u, i * top * 0.27, v, w * 1.05, 0.38, w * 1.05)
+          batch.add('pine', slate, u, top + w * 0.68, v, w * 1.21, w * 1.55, w * 1.21)
+          block(sandstone, u, top + 1.57 * w, v, 0.14, 3, 0.14)
+          block(0xcb453e, u + 0.86, top + 1.68 * w, v, 1.8, 0.88, 0.13)
+        }
+        block(brick, side * L * 0.265, h * 0.26, W * 0.4, L * 0.29, h * 0.52, W * 0.12)
+        for (let i = -2; i <= 2; i++)
+          block(brick, side * L * 0.265 + i * L * 0.06, h * 0.55, W * 0.4, L * 0.03, h * 0.08, W * 0.12)
+      }
+      part('entree', 0, W * 0.35, 1.28, 1.6, 1.31)
+      for (let i = -2; i <= 2; i++) block(0xd9c298, L * i * 0.036, 0.28, W * 0.58, L * 0.033, 0.45, W * 0.29)
+    } else if (type === 'barracks' || type === 'estate' || type === 'gallery') {
+      const military = type === 'barracks',
+        museum = type === 'gallery'
+      const h = clamp(0.24 * L, 7.2, 13.7)
+      const depth = Math.min(W * 0.75, 18)
+      const wall = military ? 0x9b4838 : museum ? 0xbe7653 : 0xf7eccb
+      hall(0, -W * 0.1, L, h, depth, wall)
+      batch.add('roof', military ? 0x704237 : slate, 0, h, -W * 0.1, L + 0.65, h * 0.33, depth + 0.78)
+      for (const side of [-1, 1]) {
+        hall(side * L * 0.411, 0, L * 0.18, h * 1.12, W, wall)
+        batch.add('roof', slate, side * L * 0.411, h * 1.12, 0, W + 0.34, h * 0.36, L * 0.19, quarter)
+      }
+      const front = depth * 0.51 - W * 0.1
+      const gate = clamp(L * 0.17, 4.1, 14.7)
+      hall(0, front - 0.8, gate, h * 1.14, 4, wall)
+      batch.add('roof', wall, 0, h * 1.14, front - 0.8, 4.3, h * 0.36, gate + 0.65, quarter)
+      for (let k = 0; k < 5; k++)
+        block(sandstone, -gate * 0.43 + gate * 0.215 * k, h * 0.35, front + 1.47, 0.35, h * 0.7, 0.46)
+      block(sandstone, 0, h * 0.7, front + 1.47, gate, 0.42, 1.22)
+      block(coal, 0, 1.8, front + 1.25, 2.38, 3.6, 0.24)
+      block(0xe4c993, 0, 0.14, front + 2.42, gate * 1.19, 0.28, 2.8)
+      for (let x = -L * 0.3; x < L * 0.32; x += 4.4) {
+        if (Math.abs(x) < gate * 0.56) continue
+        block(0xf4d9ac, x, h / 2, front, 0.4, h, 0.44)
+        block(slate, x, h + 0.95, front - 1, 1.78, 1.8, 2.54)
+        block(sandstone, x, h + 1.88, front - 1, 2.02, 0.16, 2.78)
+      }
+      if (military) {
+        batch.add('pillar', slate, 0, h * 1.53, front - 1.6, 2.35, 2.7, 2.35)
+        batch.add('cap', 0x557c70, 0, h * 1.53 + 2.3, front - 1.6, 3, 2.1, 3)
+        for (const u of [-0.25, 0.25]) block(0x834c38, L * u, h * 1.26, -W * 0.13, 1.5, h * 0.42, 1.45)
+      }
+    } else if (type === 'dom' || type === 'eusebius') {
       const dom = type === 'dom'
       const tx = dom ? 0 : -L * 0.4
       if (!dom) {

@@ -1,3 +1,5 @@
+import { symbols } from './symbols.js'
+import { motorways } from './motorways.js'
 import { streetLevel } from './crossings.js'
 import { trainPositions, advanceTrain, stationDistance, valleyRoute, lineFor } from './rail.js'
 import { busNetwork, along } from './buses.js'
@@ -7,28 +9,12 @@ import { elevation } from './world.js'
 import { vehicles } from './vehicles.js'
 
 const wrap = (d, length) => ((d % length) + length) % length
-const random = generator(8745)
 const names = { ic: 'Intercity', spr: 'Sprinter', valley: 'RS34 · Valleilijn' }
-function streams(data) {
-  return data.a28.map((points, i) => {
-    const path = new Path(points)
-    const side = i ? -1 : 1
-    const sites = data.gauges
-      .filter((g) => g[0] === side)
-      .map(([, km, x, z]) => ({ km, d: path.project(x, z).distance }))
-    const cars = []
-    for (let lane = 0; lane < 3; lane++) {
-      for (let d = random() * 28; d < path.length; d += 25 + random() * 30) {
-        const color = Math.floor(random() * (lane === 2 ? 9 : 8))
-        cars.push({ d, lane, color, speed: 24 })
-      }
-    }
-    return { path, side, sites, cars }
-  })
-}
-
 export function motion(scene, data, state, cameraState, local, atlas) {
   const draw = vehicles(scene, cameraState)
+  const icons = symbols(scene, state)
+  const highways = motorways(scene, atlas.items, state)
+
   const stations = ['4b', '2', '5a', '7', '1', '6', '4a']
   const tracks = [
     lineFor('4', 13682),
@@ -43,7 +29,6 @@ export function motion(scene, data, state, cameraState, local, atlas) {
   const busesLive = busNetwork(data)
   let regionalBuses
   const coreBus = (p) => p.x > -2180 && p.x < 5320 && p.z > -3840 && p.z < 1670
-  const freeways = streams(data)
   const central = tracks.map((t, i) => stationDistance(t, stations[i]))
   const hoevelaken = tracks.map((t) => t.project(4786, -1392).distance)
   const demo = [
@@ -69,8 +54,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
     liveTrains = new Map(),
     lastNS,
     lastBoard,
-    lastOV,
-    lastNDW
+    lastOV
   const targets = new Map()
   const city = streetLife(data, state, draw, cameraState, targets)
   const valleyProgress = new Map()
@@ -84,9 +68,14 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       kind: 'train',
       valley: type === 'valley',
       title: names[type],
+      short:
+        type === 'valley'
+          ? 'RS34'
+          : (type === 'ic' ? 'IC' : 'SPR') + (id.startsWith('ns') ? ' ' + id.slice(2) : ''),
       source,
       coaches: [],
     })
+    if (cameraState().d > 6100) return
     for (let i = 0; i < count; i++) {
       const s = d + ((count - 1) / 2 - i) * 20.25 * sign
       if (s < 0 || s > route.length) continue
@@ -137,6 +126,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       return
     }
     for (const [id, t] of liveTrains) {
+      if (targets.has('ns' + id)) continue
       advanceTrain(t, dt, clock, wallTime)
       train(
         'ns' + id,
@@ -191,22 +181,36 @@ export function motion(scene, data, state, cameraState, local, atlas) {
     }
     if (state.ov) {
       const visit = (id, p, b) => {
-        draw.place('bus', streetLevel(p), p.angle)
+        const mode = b.route?.mode || 'bus'
+        const name = mode === 'metro' ? 'Metro' : mode === 'tram' ? 'Tram' : 'Bus'
+        if (Math.hypot(p.x - cameraState().x, p.z - cameraState().z) > Math.max(1700, cameraState().d * 2.7))
+          return
+        if (cameraState().d < 6100) {
+          if (mode === 'bus') draw.place('bus', streetLevel(p), p.angle)
+          else
+            for (let j = 0; j < (mode === 'metro' ? 3 : 2); j++) {
+              const coach = along(b.path, b.draw - j * 16 * b.sign, 0, 3.8, b.sign)
+              coach.scale = 0.78
+              draw.place((mode === 'metro' ? 'spr' : 'valley') + (j ? '' : 'Front'), coach, coach.angle)
+            }
+        }
         targets.set(id, {
           ...p,
           kind: 'bus',
           speed: b.velocity,
-          title: b.route ? 'Bus ' + b.route.label + ' · ' + b.route.to : 'Bus · ' + id.split(':')[1],
+          mode,
+          short: name + ' ' + (b.route?.label || ''),
+          title: b.route ? name + ' ' + b.route.label + ' · ' + b.route.to : 'Bus · ' + id.split(':')[1],
           source:
             (state.auto ? 'OVapi' : 'Momentopname') +
             ' · ' +
             (b.route ? 'lijnroute' : 'weg benaderd') +
             ' · ' +
-            new Date(b.time).toLocaleTimeString('nl-NL'),
+            (b.stamp ??= new Date(b.time).toLocaleTimeString('nl-NL')),
         })
       }
       busesLive.step(clock, dt, visit)
-      regionalBuses?.step(clock, dt, visit)
+      regionalBuses?.step(clock, dt, visit, cameraState())
     } else {
       for (let i = 0; i < 5; i++) {
         const x = -100 + i * 9
@@ -226,42 +230,6 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       })
     }
   }
-  function traffic(dt) {
-    for (const { path, side, sites, cars } of freeways) {
-      if (lastNDW !== state.ndw) {
-        for (const site of sites) site.data = state.ndw?.find((r) => r.side === side && r.km === site.km)
-      }
-      for (let i = 0; i < cars.length; i++) {
-        const item = cars[i]
-        const p = path.at(item.d, (item.lane - 1) * 4)
-        const nearest = sites.reduce((a, b) => (Math.abs(a.d - item.d) < Math.abs(b.d - item.d) ? a : b))
-        const reading = nearest.data
-        const slowdown = side > 0 ? clamp(1 - Math.abs(p.z + 1470) / 500, 0, 1) : 0
-        const kmh = reading && reading.flow > 0 ? reading.speed : 101 - slowdown * 77
-        const leader = cars[i + 1]?.lane === item.lane ? cars[i + 1] : cars.find((c) => c.lane === item.lane)
-        const gap = wrap(leader.d - item.d, path.length)
-        const safe = Math.max(0, (gap - (item.color === 8 || leader.color === 8 ? 12 : 7)) * 1.3)
-        item.speed = Math.min(safe, (kmh / 3.6) * (1.09 - item.lane * 0.09))
-        item.d = wrap(item.d + item.speed * dt, path.length)
-        // Density (vehicles/km) = flow per hour / speed. Render a stable subset of the simulated pool.
-        const density = reading ? reading.flow / Math.max(5, reading.speed) : 0
-        if (reading && ((i * 613) % 997) / 997 >= Math.min(1, density / 75)) continue
-        p.y = elevation(p.z) + 0.28
-        const rise = elevation(p.z + Math.sin(p.angle) * 2) - elevation(p.z - Math.sin(p.angle) * 2)
-        p.pitch = Math.atan2(rise, 4)
-        draw.place('car' + item.color, p, p.angle)
-        targets.set('car' + side + '-' + i, {
-          ...p,
-          kind: 'car',
-          title: side > 0 ? 'A28 · Hoevelaken' : 'A28 · Utrecht',
-          source: reading
-            ? 'NDW · ' + kmh + ' km/u · ' + reading.flow + ' voertuigen/u'
-            : 'Simulatie · ' + Math.round(item.speed * 3.6) + ' km/u',
-        })
-      }
-    }
-    lastNDW = state.ndw
-  }
   return {
     targets,
     step(dt) {
@@ -270,15 +238,12 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       targets.clear()
       draw.begin()
       atlas.traffic(draw, cameraState(), clock, targets)
-      if (cameraState().d >= 6100) {
-        draw.end()
-        return
-      }
       if (state.train) trains(dt)
       if (state.bus) buses(dt)
-      if (state.car) traffic(dt)
+      highways(cameraState(), dt, draw, targets)
       local.traffic(draw, cameraState(), state, clock, targets)
       city(dt, clock, wallTime)
+      icons(cameraState(), targets)
       draw.end()
     },
   }

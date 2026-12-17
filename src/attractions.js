@@ -1,6 +1,25 @@
 // Local metres in the same east/south projection as the Amersfoort scene.
 // Buildings are stylised reconstructions, not survey-grade BIM models.
+import records from '../data/erfgoed.json' with { type: 'json' }
+export const heritage = records.map(([city, name, type, x, z, length, width, angle, range]) => ({
+  city,
+  name,
+  type,
+  x,
+  z,
+  length,
+  width,
+  angle,
+  camera: [x, z, range, -angle - 0.48, 0.47, type === 'mill' ? 9 : 5],
+}))
 export const attractions = [
+  ['Rotterdam', 'Euromast', 'euromast', -62982, 27663, 29, 27, 2.4, 410],
+  ['Groningen', 'Martinitoren', 'martini', 80830, -118545, 18, 17, 1.198, 259],
+  ['Groningen', 'Martinikerk', 'basilica', 80877, -118561, 84, 42, 2.795, 259],
+  ["'s-Hertogenbosch", 'Sint-Janskathedraal', 'basilica', -5375, 51845, 114, 63, 3.069, 315],
+  ['Haarzuilens', 'Kasteel de Haar', 'castle', -27422, 3622, 55, 51, 1.434, 208],
+  ['Ede', 'Mauritskazerne', 'barracks', 19672, 13757, 128, 45, 1.005, 302],
+
   ['Utrecht', 'Domtoren', 'dom', -18181, 7049, 19, 19, -0.32, 318],
   ['Utrecht', 'Domkerk', 'basilica', -18106, 7025, 66, 50, -0.308, 175],
   ['Utrecht', 'Utrecht Centraal', 'wave', -18970, 7188, 246, 92, -0.525, 420],
@@ -41,6 +60,6 @@ export const attractions = [
     range,
     -0.52 - angle,
     type === 'dom' || type === 'eusebius' ? 0.55 : 0.51,
-    type === 'dom' ? 43 : type === 'eusebius' ? 38 : 6,
+    type === 'euromast' ? 79 : type === 'martini' ? 40 : type === 'dom' ? 43 : type === 'eusebius' ? 38 : 6,
   ],
 }))

@@ -61,7 +61,7 @@ test('Standalone HTML embeds the current models, map and background worker', () 
   for (const [id, file] of [
     ['data', 'data/amersfoort.json'],
     ['busData', 'data/buslijnen.json'],
-    ['busRegion', 'data/buslijnen-regio.json'],
+    ['meters', 'data/meters.json'],
     ['network', 'data/netwerk.json'],
     ['models', 'models/modellen.json'],
   ]) {
@@ -70,6 +70,7 @@ test('Standalone HTML embeds the current models, map and background worker', () 
       .split('</script>')[0]
     assert(gunzipSync(Buffer.from(encoded, 'base64')).toString() === read(file), id)
   }
+  assert(html.includes(readFileSync(new URL('../data/ov.json.gz', import.meta.url)).toString('base64')))
   assert(html.includes(read('src/feeds.js')))
 })
 
@@ -78,7 +79,7 @@ runInNewContext(
   read('src/feeds.js'),
   Object.assign(worker, { DecompressionStream, TextDecoderStream, TextDecoder }),
 )
-test('A28 speeds are weighted by flow per lane and exclude faults and distant sites', async () => {
+test('NDW speeds are weighted by flow per lane and exclude faults and unknown sites', async () => {
   const xml = (
     site,
   ) => `<roa:siteMeasurements><roa:measurementSiteReference id="RWS01_MONIBAS_0281hr${site}ra"/>
@@ -90,9 +91,18 @@ test('A28 speeds are weighted by flow per lane and exclude faults and distant si
   <roa:physicalQuantity index="5"><com:vehicleFlowRate>650</com:vehicleFlowRate></roa:physicalQuantity>
   <roa:physicalQuantity index="6" fault="true"><com:speed>30</com:speed></roa:physicalQuantity>
   </roa:siteMeasurements>`
+  const pairs = [
+    [1, 2],
+    [3, 4],
+    [5, 6],
+  ]
+  const config = {
+    RWS01_MONIBAS_0281hrr0215ra: [28, 0, 0, 30, 1, 215, pairs],
+    RWS01_MONIBAS_0281hrl0270ra: [28, 0, 0, 210, -1, 270, pairs],
+  }
   const samples = xml('r0215') + xml('l0270') + xml('l0501')
   for (const data of [samples, gzipSync(samples)]) {
-    const rows = await worker.traffic(new Blob([data]))
+    const rows = await worker.traffic(new Blob([data]), config)
     assert.deepEqual(
       Array.from(rows, (r) => [r.km, r.side, r.speed, r.flow]),
       [
@@ -101,7 +111,7 @@ test('A28 speeds are weighted by flow per lane and exclude faults and distant si
       ],
     )
   }
-  await assert.rejects(worker.traffic(new Blob([xml('l0501')])), /Geen A28/)
+  await assert.rejects(worker.traffic(new Blob([xml('l0501')]), config), /Geen geldige/)
 })
 
 test('GTFS-RT keeps local, recent buses and skips trains, old reports and distant vehicles', async () => {
@@ -128,7 +138,10 @@ test('GTFS-RT keeps local, recent buses and skips trains, old reports and distan
   ]
   const parsed = await worker.buses(new Blob([Uint8Array.from(data)]))
   const regional = await worker.buses(new Blob([Uint8Array.from(data)]), true)
-  assert.deepEqual(Array.from(regional.rows, (r) => r.id), ['bus:KEOLIS:4:1', 'bus:CXX:9:3'])
+  assert.deepEqual(
+    Array.from(regional.rows, (r) => r.id),
+    ['bus:KEOLIS:4:1', 'bus:CXX:9:3'],
+  )
   assert.equal(parsed.time, time * 1000)
   assert.deepEqual(
     Array.from(parsed.rows, (row) => row.id),

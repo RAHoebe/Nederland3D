@@ -1,6 +1,7 @@
 import { localMap, inCore, inRegion } from './region.js'
 import { national, catalog, nearest, cameraFor, settlementAt } from './atlas.js'
-import { attractions } from './attractions.js'
+import { attractions, heritage } from './attractions.js'
+import { routeLabels } from './symbols.js'
 import { radar } from './radar.js'
 import * as T from 'three'
 import inventory from '../data/amersfoort-gebouwen.json'
@@ -31,8 +32,7 @@ const icons = {
   full: 'M3 9V4H8M16 4H21V9M3 15V20H8M16 20H21V15',
   plus: 'M4 12H20M12 4V20',
   minus: 'M4 12H20',
-  pause: 'M8 6V18M16 6V18',
-  play: 'M7 5V19L19 12Z',
+  size: 'M14 4H20V10M20 4L13 11M4 14V20H10M4 20L11 13',
   close: 'M6 6L18 18M6 18L18 6',
 }
 function icon(button, name) {
@@ -40,7 +40,7 @@ function icon(button, name) {
   button.insertAdjacentHTML(
     'afterbegin',
     '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' +
-      (name === 'pause' ? 4 : 2) +
+      2 +
       '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
       icons[name] +
       '"/></svg>',
@@ -81,6 +81,10 @@ let view = cameraState(presets.station),
   goal = { ...view },
   selected = null
 const state = {
+  enlarge: true,
+  factor: 2,
+  trainLabels: false,
+  busLabels: false,
   train: true,
   bus: true,
   car: true,
@@ -96,9 +100,7 @@ const state = {
   boats: null,
   flights: null,
 }
-let paused = false,
-  speed = 1,
-  night = false
+let night = false
 const camera = new T.PerspectiveCamera(42, 1, 0.65, 16000)
 const scene = new T.Scene()
 const sun = new T.DirectionalLight(0xfff4e3, 2.66)
@@ -129,11 +131,16 @@ function regionalPresets() {
   const road = nearest(catalogNL.roads, view.x, view.z)
   const a = road[4]
   const views = {
-    station: amf ? presets.station : [station[2], station[3], 435, -0.6, 0.66],
+    station:
+      station[4] === 'AMF' || (amf && view.x < 600 && view.z > -1280)
+        ? presets.station
+        : station[4] === 'HVL'
+          ? presets.hoevelaken
+          : [station[2], station[3], 435, -0.6, 0.66],
     city: center,
     motorway: amf ? presets.motorway : [road[2], road[3], 176, -a - 0.82, 0.4],
-    hoevelaken: [0, 0, Math.max(145000, (141000 / innerWidth) * innerHeight), 0, 1.465],
-    overview: [-6700, 6000, Math.max(523000, (370000 / innerWidth) * innerHeight), 0, 1.47],
+    hoevelaken: [0, 0, Math.max(145000, (141000 / innerWidth) * innerHeight), 0, 1.02],
+    overview: [-6700, 6000, Math.max(523000, (370000 / innerWidth) * innerHeight), 0, 1.03],
   }
   const snapshots = {
     station: amf ? viewpoints.station : [['Stationsomgeving', [station[2], station[3], 860, 0.57, 0.79]]],
@@ -231,8 +238,42 @@ function placePicker() {
         ['Amersfoort en omgeving', presets.overview],
       ],
     ],
+    [
+      'Parken en buurten',
+      [
+        ['Bospark Ede', [19312, 9530, 635, -0.42, 0.73]],
+        ['Bospark Ede · chalet aan de vijver', [19188, 9409, 35, -0.18, 0.52, 1.7]],
+        ['Bekensteinselaan · appartementen', [106, 375, 78, -0.34, 0.44, 6]],
+        ['PLUS · Arnhemseweg', [-95, 236, 48, 1.1, 0.37, 4]],
+        ['Bankgebouw · Stadsring', [11, 201, 125, 2.77, 0.57, 9]],
+        ['Park Randenbroek', [711, 535, 189, 0.32, 0.49]],
+        ['Elisabeth Groen', [880, 1040, 480, 0.31, 0.64]],
+      ],
+    ],
     ['Kenmerkende gebouwen', attractions.map((p) => [p.name + ' · ' + p.city, p.camera])],
-    ['Binnen 50 km', locationsNL.filter((p) => !['Amsterdam', 'Utrecht', 'Hoevelaken'].includes(p[0]))],
+    [
+      'Grote steden',
+      locationsNL.filter((p) =>
+        [
+          'Rotterdam',
+          'Groningen',
+          'Arnhem',
+          'Den Haag',
+          'Maastricht',
+          'Eindhoven',
+          'Delft',
+          'Leiden',
+          'Haarlem',
+          'Zwolle',
+          'Nijmegen',
+          'Leeuwarden',
+          'Alkmaar',
+          'Breda',
+          'Middelburg',
+          'Enschede',
+        ].includes(p[0]),
+      ),
+    ],
     [
       inventory.city,
       [
@@ -251,8 +292,11 @@ function placePicker() {
     ],
   ]
   const villages = catalogNL.villages.map((p) => [p[1], cameraFor(p)]).sort(alphabetical)
+  const sights = heritage.map((p) => [p.name + ' · ' + p.city, p.camera]).sort(alphabetical)
   const searchable = [
+    ['Erfgoed en landschap', sights],
     ['Stations', stops],
+    ['Steden en plaatsen', locationsNL],
     ['Dorpen', villages],
     ['Landelijk netwerk', others],
   ]
@@ -261,13 +305,23 @@ function placePicker() {
     const result = el('options')
     result.replaceChildren()
     const groups = filter ? [...lists, ...searchable] : [...lists]
+    if (filter) {
+      const exact = groups.flatMap(([, list]) => list.filter(([name]) => compare(name) === filter))
+      if (exact.length) groups.unshift(['Gevonden', exact.slice(0, 1)])
+    }
     const around = settlementAt(catalogNL, view.x, view.z)
     if (!filter) {
+      const area = heritage
+        .filter((p) => Math.hypot(p.x - view.x, p.z - view.z) < 15000)
+        .sort((a, b) => Math.hypot(a.x - view.x, a.z - view.z) - Math.hypot(b.x - view.x, b.z - view.z))
+        .slice(0, 12)
+      groups.splice(3, 0, ['In de omgeving', area.map((p) => [p.name + ' · ' + p.city, p.camera])])
+      groups.push(['Kazernes', sights.filter(([name]) => name.toLowerCase().includes('kazerne'))])
       const current = attractions.filter((p) => p.city === around[1]).map((p) => [p.name, p.camera])
       if (current.length) {
-        groups[1] = [groups[1][0], groups[1][1].filter(([, cam]) => !current.some((p) => p[1] === cam))]
+        groups[2] = [groups[2][0], groups[2][1].filter(([, cam]) => !current.some((p) => p[1] === cam))]
         groups.splice(1, 0, ['In ' + around[1], current])
-      } else if (inCore(view.x, view.z)) groups.splice(1, 0, ...groups.splice(3, 5))
+      } else if (inCore(view.x, view.z)) groups.splice(1, 0, ...groups.splice(5, 5))
     }
     for (const [category, list] of groups) {
       const section = document.createElement('section')
@@ -276,6 +330,7 @@ function placePicker() {
       section.append(title)
       for (const [name, cam] of list) {
         if (!compare(category + ' ' + name).includes(filter)) continue
+        if (section.childElementCount > 55) break
         const btn = document.createElement('button')
         btn.textContent = name
         btn.onclick = () => {
@@ -308,9 +363,6 @@ function controls() {
   el('dismiss').onclick = () => focus(null)
   el('settings').onclick = () => el('panel').showModal()
   el('close').onclick = () => el('panel').close()
-  el('panel').onclose = () => {
-    el('key').value = ''
-  }
   el('full').hidden = !document.fullscreenEnabled
   el('full').onclick = () =>
     document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
@@ -336,16 +388,16 @@ function controls() {
       state[layer] = !state[layer]
       button.setAttribute('aria-pressed', String(state[layer]))
     }
-  el('play').onclick = () => {
-    paused = !paused
-    if (paused) el('status').textContent = 'Gepauzeerd'
-    icon(el('play'), paused ? 'play' : 'pause')
-    el('play').title = paused ? 'Hervatten' : 'Pauzeren'
-    el('play').setAttribute('aria-label', el('play').title)
+  for (const id of ['trainLabels', 'busLabels']) el(id).onchange = (e) => (state[id] = e.target.checked)
+  el('enlarge').onclick = () => {
+    state.enlarge = !state.enlarge
+    el('enlarge').setAttribute('aria-pressed', String(state.enlarge))
+    el('factor').disabled = !state.enlarge
+    el('factorValue').textContent = state.enlarge ? state.factor.toLocaleString('nl-NL') + '×' : 'Uit'
   }
-  el('speed').onclick = () => {
-    speed = speed === 4 ? 1 : speed * 2
-    el('speed').textContent = speed + '×'
+  el('factor').oninput = (e) => {
+    state.factor = Number(e.target.value)
+    el('factorValue').textContent = state.factor.toLocaleString('nl-NL') + '×'
   }
   el('north').onclick = () => {
     goal.yaw = Math.round(goal.yaw / TAU) * TAU
@@ -355,10 +407,6 @@ function controls() {
   window.addEventListener('keydown', (event) => {
     if (el('panel').open || el('places').open || event.target.tagName === 'BUTTON') return
     if (event.key === 'Escape') focus(null)
-    if (event.code === 'Space') {
-      event.preventDefault()
-      el('play').click()
-    }
     if (event.key === '+') zoom(0.72)
     if (event.key === '-') zoom(1.38)
   })
@@ -366,7 +414,7 @@ function controls() {
 function zoom(factor) {
   if (factor < 1) goal.height = Math.min(goal.height, goal.d * 0.15)
   goal.d = clamp(goal.d * factor, 21, Math.max(510000, (380000 / innerWidth) * innerHeight))
-  if (goal.d > 3500) goal.tilt = Math.max(goal.tilt, Math.min(1.47, 0.85 + goal.d / 18000))
+  if (goal.d > 3500) goal.tilt = Math.max(goal.tilt, Math.min(1.02, 0.64 + goal.d / 41000))
 }
 function mapControls(moving) {
   const pointers = new Map()
@@ -468,13 +516,6 @@ function tripControl(moving) {
       (trip.track ? ' · Amersfoort spoor ' + trip.track : '')
     : 'Geen RS34-rit gevonden op de actuele stationsborden.'
   if (el('trip').textContent !== label) el('trip').textContent = label
-  const target = trip && ['rs' + trip.id, 'ns' + trip.id].find((id) => moving.targets.has(id))
-  el('findTrip').hidden = !target
-  el('findTrip').onclick = () => {
-    el('panel').close()
-    focus(target)
-    goal.d = 135
-  }
 }
 
 function start() {
@@ -524,27 +565,12 @@ function start() {
   el('cells').remove()
   const tiles = buildWorld(home, data, inventory)
   const moving = motion(scene, data, state, () => view, local, atlas)
-  sources(state)
   radar(state)
-  for (const kind of ['bus', 'boat', 'flight']) {
-    const button = el('find' + kind[0].toUpperCase() + kind.slice(1))
-    button.onclick = () => {
-      const list = [...moving.targets].filter(([, p]) => p.kind === kind)
-      const score = (p) =>
-        Math.hypot(view.x - p.x, view.z - p.z) - (p.live ? 10000 : 0) - (p.speed > 1 ? 5000 : 0)
-      list.sort((a, b) => score(a[1]) - score(b[1]))
-      if (!list.length) {
-        el('locateHint').textContent = 'Op dit moment niets te volgen in dit kaartgebied.'
-        return
-      }
-      el('locateHint').textContent = ''
-      el('panel').close()
-      focus(list[0][0])
-      if (kind === 'bus') goal.yaw = -list[0][1].angle - Math.PI / 2
-      goal.d = kind === 'flight' ? 193 : kind === 'boat' ? 69 : 65
-      goal.tilt = kind === 'flight' ? 0.78 : kind === 'boat' ? 0.96 : 1.04
-    }
-  }
+  sources(state, () => view)
+  const labels = routeLabels(state, (id) => {
+    focus(id)
+    goal.d = 127
+  })
   controls()
   mapControls(moving)
   jump('station')
@@ -561,21 +587,10 @@ function start() {
       state.flights !== null ||
       state.trains !== null ||
       (state.auto && (state.ov !== null || state.ndw !== null))
-    el('speed').disabled = live
-    const pace = live ? 1 : speed
-    el('speed').textContent = pace + '×'
-    const status = paused
-      ? 'Gepauzeerd'
-      : live
-        ? state.auto && state.ov && state.ndw && !state.trains && !state.flights && !state.boats
-          ? 'Bus + A28 live'
-          : 'Live en simulatie'
-        : state.ov || state.ndw
-          ? 'Momentopname'
-          : 'Simulatie'
+    const status = live ? 'Live en simulatie' : 'Simulatie'
     if (el('status').textContent !== status) el('status').textContent = status
     el('status').classList.toggle('active', live)
-    moving.step(paused ? 0 : dt * pace)
+    moving.step(dt)
     if (el('panel').open) tripControl(moving)
     if (selected) {
       const p = moving.targets.get(selected)
@@ -635,7 +650,9 @@ function start() {
         d > 195000
           ? 'Nederland'
           : d > 47000
-            ? 'Regio Amersfoort'
+            ? Math.hypot(x, z) < 13000
+              ? 'Midden-Nederland'
+              : nearby[1]
             : inCore(x, z) && x < 3980
               ? 'Amersfoort'
               : nearby[1]
@@ -643,7 +660,7 @@ function start() {
         d > 195000
           ? 'Snelwegen en spoor'
           : d > 47000
-            ? '50 km'
+            ? 'Regio'
             : !inRegion(x, z)
               ? 'Landelijk netwerk'
               : d > 6100
@@ -673,25 +690,7 @@ function start() {
     }
     sun.castShadow = !far && d < 2400
     renderer.render(scene, camera)
-    const marker = el('valley')
-    marker.hidden = true
-    for (const [id, p] of moving.targets) {
-      if (!p.valley || selected || Math.hypot(p.x - x, p.z - z) > Math.max(310, d * 1.6)) continue
-      const at = new T.Vector3(p.x, 7, p.z).project(camera)
-      if (Math.abs(at.x) > 0.93 || Math.abs(at.y) > 0.82 || Math.abs(at.z) > 1) continue
-      marker.style.transform =
-        'translate(' +
-        (((1 + at.x) * innerWidth) / 2 - 26) +
-        'px,' +
-        (((1 - at.y) * innerHeight) / 2 - 36) +
-        'px)'
-      marker.hidden = false
-      marker.onclick = () => {
-        focus(id)
-        goal.d = 127
-      }
-      break
-    }
+    labels(moving.targets, camera, selected)
     el('loading').hidden = true
     requestAnimationFrame(frame)
   }

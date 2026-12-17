@@ -198,7 +198,7 @@ export function streetLife(data, state, draw, camera, targets) {
     for (const row of live) {
       if ((row.air ? !state.air : !state.water) || now - row.time > (row.air ? 65000 : 900000)) continue
       const p = { ...livePoint(row, dt, now) }
-      if (!onMap(p)) continue
+      if (!row.air && !onMap(p)) continue
       if (!row.air) {
         let near
         for (const w of waterways) {

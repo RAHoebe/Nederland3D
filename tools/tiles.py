@@ -44,8 +44,7 @@ def squares(points):
     x, z = zip(*points)
     for u in range(min(x) // 1000, max(x) // 1000 + 1):
         for v in range(min(z) // 1000, max(z) // 1000 + 1):
-            if (u + 0.5) ** 2 + (v + 0.5) ** 2 < 51.3**2:
-                yield u, v
+            yield u, v
 
 
 def lines():
@@ -54,7 +53,9 @@ def lines():
     summary = []
     stats = Counter()
     # National drawing uses two-pixel line styles. Keep centre lines separately for rail matching.
-    for tag, p in osm("features"):
+    for row, (tag, p) in enumerate(osm("features")):
+        if row % 250000 == 0:
+            print(row, flush=True)
         k = tag[0]
         if k == "p":
             kind = {
@@ -77,20 +78,22 @@ def lines():
                 "pitch": 12,
                 "golf_course": 9,
                 "allotments": 9,
+                "garden": 14,
+                "parking": 13,
             }.get(tag[1])
             if not kind or p[0] != p[-1] or len(p) < 4:
                 continue
             area = abs(sum(x * v - u * z for (x, z), (u, v) in zip(p, p[1:]))) * 0.5
-            if area < (150 if kind == 1 else 600 if kind == 12 else 1800 if kind in (2, 9) else 8500):
+            if area < (
+                45 if kind in (13, 14) else 100 if kind == 1 else 350 if kind in (2, 9, 12) else 2000
+            ):
                 continue
             line = sh.LineString(p)
-            if area > (800000 if kind == 1 else 65000 if kind in [2, 10, 11] else 240000):
+            if kind < 13 and area > (100000 if kind == 1 else 44000 if kind in [2, 10, 11] else 90000):
                 pts = small(line, 18 if kind != 1 else 13)
                 if len(pts) > 3:
                     summary.append([kind, pts])
-            if not any(x * x + z * z < 51200**2 for x, z in p):
-                continue
-            pts = small(line, 1.8 if kind == 1 else 4)
+            pts = small(line, 0.6 if kind in (13, 14) else 1.25 if kind in (1, 2, 9) else 2.8)
             if len(pts) < 4:
                 continue
         else:
@@ -101,27 +104,25 @@ def lines():
             else:
                 kind = {"river": 41, "canal": 42, "stream": 43}[tag[1]]
             line = sh.LineString(p)
-            if kind in [20, 40, 41]:
+            if kind in [20, 21, 40, 41]:
                 network.append(
                     [
                         kind,
                         tag[1] if k == "r" else tag[2] if k == "h" else "",
-                        small(line, 1.5 if kind == 40 else 4),
+                        small(line, 0.5 if kind in (20, 21, 40) else 4),
                     ]
                 )
             elif 21 <= kind <= 26:
                 summary.append([kind, small(line, 6)])
-            if not any(x * x + z * z < 51100**2 for x, z in p):
-                continue
             pts = small(line, 0.65 if kind in (20, 40) else 1.65)
             if len(pts) < 2 or (len(pts) == 2 and pts[0] == pts[-1]):
                 continue
-        if all(home(x, z) for x, z in pts):
+        if kind not in (2, 9, 13, 14, 36, 37, 38) and all(home(x, z) for x, z in pts):
             continue
         stats[kind] += 1
         keys = list(squares(pts))
         if len(keys) == 1:
-            cells[keys[0]].append([kind, pts])
+            cells[keys[0]].append(pack([kind, pts]))
         else:
             if not keys:
                 continue
@@ -148,11 +149,11 @@ def lines():
                         continue
                     pts = [[round(x), round(z)] for x, z in bit.coords]
                     if len(pts) > 1 and pts[0] != pts[-1] or len(pts) > 3:
-                        cells[a, b].append([kind, pts])
+                        cells[a, b].append(pack([kind, pts]))
     print("features", len(network), len(summary), len(cells), stats, flush=True)
     with (base / "cells.json").open("w") as f:
         for (x, z), records in sorted(cells.items()):
-            f.write(pack([x, z, records]) + "\n")
+            f.write(f"[{x},{z},[" + ",".join(records) + "]]\n")
     countries = json.loads((base / "countries.geojson").read_text(encoding="utf-8"))
     nl = next(r for r in countries["features"] if r["properties"]["name"] == "Netherlands")
     coast = [
@@ -182,8 +183,6 @@ def houses():
         if len(p) < 4:
             continue
         x0, z0 = p[0]
-        if x0 * x0 + z0 * z0 > 50150**2:
-            continue
         dx, dz = max(
             ((a - x, b - z) for (a, b), (x, z) in zip(p, p[1:])), key=lambda v: v[0] * v[0] + v[1] * v[1]
         )
@@ -198,7 +197,7 @@ def houses():
         u += l * 0.5
         v += d * 0.5
         x, z = u * c - v * s, u * s + v * c
-        if home(x, z) or x * x + z * z > 50100**2 or min(l, d) < 2.2 or l * d < 22:
+        if home(x, z) or min(l, d) < 2.2 or l * d < 22:
             continue
         _, levels, height, typ, name = tag
         a = math.atan2(dz, dx) % math.pi
@@ -244,6 +243,8 @@ def houses():
             )
         )
         counts["houses" if house else "blocks"] += 1
+        if sum(counts.values()) % 500000 == 0:
+            print(counts, flush=True)
     with (base / "outlines.json").open("w") as f:
         for (x, z), records in sorted(outlines.items()):
             f.write(pack([x, z, records]) + "\n")
@@ -268,8 +269,21 @@ def join():
     for line in (base / "outlines.json").open():
         x, z, content = line[1:-2].split(",", 2)
         tiles[int(x), int(z)].append(content.encode())
-    with open("data/regio.bin", "wb") as out:
-        for (x, z), entry in sorted(tiles.items()):
+    # Group cells into independent local scripts. Chromium allows these on file:// without a server.
+    import base64
+    from itertools import groupby
+
+    folder = Path("kaart")
+    folder.mkdir(exist_ok=True)
+    index = {}
+
+    def zone(cell):
+        return f"{cell[0] // 20}_{cell[1] // 20}"
+
+    for name, keys in groupby(sorted(tiles, key=zone), key=zone):
+        contents = {}
+        for x, z in keys:
+            entry = tiles[x, z]
             build, features, *outlines = entry
             raw = (
                 struct.pack("<I", len(build))
@@ -281,9 +295,13 @@ def join():
                 + b"]"
             )
             payload = gzip.compress(raw, compresslevel=6, mtime=0)
-            out.write(struct.pack("<hhI", x, z, len(payload)))
-            out.write(payload)
-    print("tiles", len(tiles), Path("data/regio.bin").stat().st_size)
+            contents[f"{x},{z}"] = base64.b64encode(payload).decode()
+        (folder / (name + ".js")).write_text(
+            "window.nlKaart(" + pack(name) + "," + pack(contents) + ")", encoding="ascii"
+        )
+        index[name] = len(contents)
+    Path("data/kaartindex.json").write_text(pack(index))
+    print("tiles", len(tiles), len(index))
 
 
 for name in sys.argv[2:]:

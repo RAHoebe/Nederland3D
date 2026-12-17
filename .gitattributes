@@ -5,7 +5,14 @@ models/modellen.json linguist-generated=true -diff
 models/*.blend binary
 data/buslijnen.json linguist-generated=true -diff
 data/sporen.json linguist-generated=true -diff
-data/regio.bin binary
+data/horizon.gz binary
 data/netwerk.json linguist-generated=true -diff
-data/buslijnen-regio.json linguist-generated=true -diff
+data/kaartindex.json linguist-generated=true -diff
+data/stations.json linguist-generated=true -diff
+data/stopplaatsen.json linguist-generated=true -diff
 data/perrons.json linguist-generated=true -diff
+kaart/*.js linguist-generated=true -diff
+data/ov.json.gz binary
+data/meters.json linguist-generated=true -diff
+data/erfgoed.json linguist-generated=true -diff
+data/parken.json linguist-generated=true -diff

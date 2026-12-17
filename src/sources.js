@@ -1,7 +1,8 @@
 const byId = (id) => document.getElementById(id)
 const minute = 60000
 const stamp = (ms) => new Date(ms).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
-const endpoint = 'https://gateway.apiportal.ns.nl/'
+import { nearestStation, makeBoard } from './stops.js'
+import { gunzipSync, strFromU8 } from 'fflate'
 import { readNSKey } from '../browser-extensie/read-key.js'
 export { readNSKey }
 import { platformBoard } from './rail.js'
@@ -62,344 +63,285 @@ export function valleyTrips(boards) {
   return trips
 }
 
-export function sources(state) {
-  let saved = false,
-    key = '',
-    session = 0,
+export function sources(state, view) {
+  const check = (name) => byId(name + 'Live').checked
+  const names = ['trains', 'ov', 'ndw', 'boats', 'flights']
+  const pref = 'Nederland3D.liveSources.2'
+  let choice,
+    available = false,
+    worker,
     controller,
-    trainTimer,
-    boardTimer,
-    auto = false
-  let nsInfo = '',
-    rsInfo = ''
-  const railLabel = () => {
-    byId('railStatus').textContent = [nsInfo, rsInfo].filter(Boolean).join(' · ')
-  }
-  const request = async (path, feed) => {
-    if (saved) return extensionRequest(feed, controller.signal)
-    const response = await fetch(endpoint + path, {
-      headers: { 'Ocp-Apim-Subscription-Key': key },
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(14000)]),
-      credentials: 'omit',
-      cache: 'no-store',
-      redirect: 'error',
-    })
-    if (!response.ok) throw new Error(String(response.status))
-    return (await response.json()).payload
-  }
-  function stop() {
-    session++
-    controller?.abort()
-    key = ''
-    clearTimeout(trainTimer)
-    clearTimeout(boardTimer)
-    byId('readNS').hidden = byId('connect').hidden = false
-    byId('disconnect').hidden = true
-    saved = false
-    state.platforms = state.trains = state.valley = null
-    byId('resumeNS').hidden = !hasSaved
-    nsInfo = 'Treinsimulatie actief.'
-    rsInfo = ''
-    railLabel()
+    attempt = 0,
+    boardSequence = 0
+  const timers = {},
+    pendingFeeds = new Set()
+  const labels = { ov: 'OV', ndw: 'Snelwegen' }
+  const status = (feed, msg) => (byId(feed + 'Status').textContent = labels[feed] + ' · ' + msg)
+  const setBoard = (text) => (byId('boardStatus').textContent = text)
+  const ns = (text) => (byId('railStatus').textContent = text)
+  const latest = { ov: 0, ndw: 0 }
+  const cache = new Map()
+  function updateReport() {
+    const report = byId('roadReport')
+    report.hidden = !state.ndw?.length
+    if (report.hidden) return
+    const { x, z } = view()
+    const nearby = state.ndw
+      .filter((p) => p.flow > 0)
+      .sort((a, b) => (a.x - x) ** 2 + (a.z - z) ** 2 - (b.x - x) ** 2 - (b.z - z) ** 2)
+    const roads = new Set(nearby.map((p) => p.road))
+    report.replaceChildren(roads.size + ' snelwegen met metingen')
+    const seen = new Set()
+    for (const row of nearby) {
+      if (seen.has(row.road)) continue
+      seen.add(row.road)
+      const line = document.createElement('p')
+      const b = document.createElement('b')
+      b.textContent = 'A' + row.road
+      line.append(b, ' · ' + row.speed + ' km/u · ' + row.flow.toLocaleString('nl-NL') + ' voertuigen/u')
+      report.append(line)
+      if (seen.size === 2) break
+    }
   }
   async function boards(token) {
-    if (token !== session) return
+    if (token !== attempt || !state.trains || document.hidden) return
+    const v = view()
+    const stop = v.d < 9100 ? nearestStation(v.x, v.z, Math.min(4500, Math.max(1450, v.d))) : null
+    const code = stop?.code
+    if (!code) {
+      boardSequence++
+      setBoard('Zoom in bij een station voor het actuele spoor.')
+      return
+    }
+    const now = Date.now()
+    const list = code === 'AMF' || code === 'HVL' ? ['AMF', 'HVL'] : [code]
+    if (!document.documentElement.dataset.stations && !list.includes('AMF')) {
+      setBoard('Herlaad extensie 1.2 voor de landelijke stationsborden.')
+      return
+    }
+    const seq = ++boardSequence
     try {
-      const since = encodeURIComponent(new Date(Date.now() - 15 * minute).toISOString())
-      const tables = await Promise.all(
-        [
-          'departures?station=AMF',
-          'arrivals?station=HVL',
-          'departures?station=HVL',
-          'arrivals?station=AMF',
-        ].map(async (path, i) => {
-          const response = await request(
-            'reisinformatie-api/api/v2/' + path + '&maxJourneys=50&dateTime=' + since,
-            ['depAMF', 'arrHVL', 'depHVL', 'arrAMF'][i],
-          )
-          return response.departures || response.arrivals
+      const current = await Promise.all(
+        list.map(async (id) => {
+          const entry = cache.get(id)
+          if (entry?.until > now) return entry.value
+          const promise = Promise.all(
+            ['dep', 'arr'].map((kind) => extensionRequest(kind + id, controller.signal)),
+          ).then(([dep, arr]) => [dep.departures || [], arr.arrivals || []])
+          cache.set(id, { until: now + 105000, value: promise, time: now })
+          try {
+            return await promise
+          } catch (e) {
+            cache.delete(id)
+            throw e
+          }
         }),
       )
-      if (token !== session) return
-      state.platforms = platformBoard(tables[0], tables[3])
-      state.valley = valleyTrips(tables)
-      rsInfo = state.valley.length
-        ? 'RS34 · ' + state.valley.length + ' ritten gekoppeld om ' + stamp(Date.now())
-        : 'Geen gekoppelde RS34-ritten'
+      if (token !== attempt || seq !== boardSequence) return
+      const next = new Map([...state.boards].filter(([, b]) => now - b.time < 180000))
+      current.forEach(([dep, arr], i) =>
+        next.set(list[i], makeBoard(list[i], dep, arr, cache.get(list[i])?.time || now)),
+      )
+      state.boards = next
+      if (list.includes('AMF')) {
+        const [[dep, arr], [back, end]] = current
+        state.platforms = platformBoard(dep, arr)
+        state.valley = valleyTrips([dep, end, back, arr])
+        state.valleyTime = cache.get('AMF')?.time || now
+      }
+      const b = next.get(code)
+      setBoard(b.name + ' · ' + b.calls.size + ' ritten met spoornummer · ' + stamp(b.time))
     } catch {
-      if (token !== session) return
-      state.platforms = state.valley = null
-      rsInfo = 'RS34-borden niet beschikbaar'
+      if (token === attempt && seq === boardSequence)
+        setBoard('Stationsbord tijdelijk niet beschikbaar. Spoor geschat.')
     }
-    railLabel()
-    boardTimer = setTimeout(() => boards(token), 2 * minute)
   }
-  async function trains(token, first = false) {
-    if (token !== session) return
+  function schedule(id, callback, wait) {
+    clearTimeout(timers[id])
+    timers[id] = setTimeout(callback, wait)
+  }
+  async function positions(token) {
     try {
-      const data = await request('virtual-train-api/api/vehicle', 'trains')
-      if (token !== session) return
+      const data = await extensionRequest('trains', controller.signal)
+      if (token !== attempt) return
       if (!Array.isArray(data.treinen)) throw new Error()
       state.trains = data.treinen
-      const count = data.treinen.filter(
-        (t) => t.lat > 52.139 && t.lat < 52.1885 && t.lng > 5.3552 && t.lng < 5.4647,
-      ).length
-      nsInfo =
-        'NS · ' +
-        data.treinen.length +
-        ' landelijk · ' +
-        count +
-        ' rond Amersfoort · ' +
-        new Date().toLocaleTimeString('nl-NL')
-      if (first) boards(token)
-    } catch (error) {
-      if (token !== session) return
-      if (first || ['401', '403'].includes(error.message)) {
-        stop()
-        nsInfo = 'Verbinding mislukt. Controleer je sleutel en netwerk.'
-      } else {
-        state.trains = []
-        nsInfo = 'NS tijdelijk onbereikbaar. Nieuwe poging over 20 seconden.'
-      }
-    }
-    railLabel()
-    if (token === session) trainTimer = setTimeout(() => trains(token), 20000)
-  }
-  function connectNS(value, viaExtension = false) {
-    if (byId('connect').hidden) return
-    key = value.trim()
-    byId('key').value = ''
-    saved = viaExtension
-    if (!key && !saved) return
-    byId('resumeNS').hidden = true
-    controller = new AbortController()
-    nsInfo = 'Verbinden met NS…'
-    railLabel()
-    byId('readNS').hidden = byId('connect').hidden = true
-    byId('disconnect').hidden = false
-    trains(++session, true)
-  }
-  let hasSaved = false
-  byId('resumeNS').onclick = () => connectNS('', true)
-  window.addEventListener('message', (event) => {
-    if (event.source !== window) return
-    const data = event.data
-    if (data?.type === 'nederland3d-rail-result') pending.get(data.id)?.(data.result)
-    if (data?.type !== 'nederland3d-rail-state') return
-    byId('manageNS').hidden = false
-    hasSaved = data.available
-    if (saved) stop()
-    if (hasSaved && !key) connectNS('', true)
-    byId('nsHelp').textContent = hasSaved
-      ? 'NS-sleutel lokaal bewaard in de extensie. Na verversen verbind je automatisch.'
-      : 'Je kunt de NS-sleutel voor volgende bezoeken lokaal bewaren via de extensie.'
-  })
-  byId('connect').onsubmit = (event) => {
-    event.preventDefault()
-    connectNS(byId('key').value)
-  }
-  byId('readNS').onclick = () => byId('nsFile').click()
-  byId('nsFile').onchange = async (e) => {
-    const file = e.target.files[0]
-    e.target.value = ''
-    if (!file) return
-    try {
-      const value = file.size < 64000 && readNSKey(await file.text())
-      if (!value) throw new Error()
-      connectNS(value)
+      ns('NS · ' + state.trains.length + ' posities · ' + new Date().toLocaleTimeString('nl-NL'))
+      boards(token)
     } catch {
-      nsInfo = 'Geen NS-sleutel gevonden. Gebruik [NS] met API key op de volgende regel, of NS_API_KEY.'
-      railLabel()
+      if (token !== attempt) return
+      state.trains = null
+      ns('NS tijdelijk niet beschikbaar · simulatie')
     }
+    schedule('trains', () => positions(token), 20000)
   }
-  byId('disconnect').onclick = stop
-
-  let worker
-  const serial = { ov: 0, ndw: 0 }
-  const timeout = {}
-  const labels = { ov: 'Bussen', ndw: 'A28' }
-  const status = (feed, value) => {
-    byId(feed + 'Status').textContent = labels[feed] + ' · ' + value
+  function clearNS() {
+    controller?.abort()
+    attempt++
+    clearTimeout(timers.trains)
+    cache.clear()
+    state.trains = state.platforms = state.valley = null
+    state.boards = new Map()
+    ns('Treinen · simulatie')
+    setBoard('')
   }
-  function roadReport() {
-    const box = byId('roadReport')
-    box.hidden = !state.ndw?.length
-    box.replaceChildren()
-    if (box.hidden) return
-    for (const side of [1, -1]) {
-      const group = state.ndw.filter((row) => row.side === side && row.flow > 0)
-      if (!group.length) continue
-      const slow = group.reduce((a, b) => (a.speed < b.speed ? a : b))
-      const line = document.createElement('p')
-      const title = document.createElement('b')
-      title.textContent = side === 1 ? 'Richting Hoevelaken' : 'Richting Utrecht'
-      line.append(
-        title,
-        ' · km ' +
-          (slow.km / 10).toFixed(1).replace('.', ',') +
-          ' · ' +
-          slow.speed +
-          ' km/u · ' +
-          slow.flow.toLocaleString('nl-NL') +
-          ' voertuigen/u',
-      )
-      box.append(line)
+  function syncNS() {
+    clearNS()
+    if (!state.auto || !check('trains')) return
+    if (!available) {
+      ns('Voeg een NS-sleutel toe voor actuele treinposities.')
+      return
     }
-    if (box.childElementCount) box.prepend('Laagste gemeten snelheid per richting')
-    else box.hidden = true
+    controller = new AbortController()
+    ns('NS · ophalen…')
+    positions(attempt)
   }
-  const updated = { ov: 0, ndw: 0 }
-  const validity = { ov: 2 * minute, ndw: 6 * minute }
-  function unavailable(feed) {
-    if (state[feed] && Date.now() - updated[feed] < validity[feed]) {
-      status(feed, 'update gemist, laatste meting ' + stamp(updated[feed]))
+  const validity = { ov: 120000, ndw: 360000 }
+  const serial = { ov: 0, ndw: 0 },
+    firstRetry = { ov: true, ndw: true }
+  function fail(feed) {
+    if (state[feed] && Date.now() - latest[feed] < validity[feed]) {
+      status(feed, 'laatste meting ' + stamp(latest[feed]))
       return
     }
     state[feed] = null
-    if (feed === 'ndw') roadReport()
-    status(feed, 'bron tijdelijk onbeschikbaar, simulatie actief')
+    if (feed === 'ndw') updateReport()
+    status(feed, 'tijdelijk niet beschikbaar · simulatie')
+    if (firstRetry[feed] && state.auto && check(feed)) {
+      firstRetry[feed] = false
+      schedule(feed, () => ask(feed), 30000)
+    }
   }
-  function parse(file, feed) {
+  function receive({ data: { request, feed, result, error } }) {
+    if (request !== serial[feed] || !state.auto || !check(feed)) return
+    if (error) {
+      fail(feed)
+      return
+    }
+    const time = feed === 'ov' ? result.time : Math.max(...result.map((r) => r.time))
+    if (!time || Date.now() - time > validity[feed] || time > Date.now() + minute) {
+      fail(feed)
+      return
+    }
+    firstRetry[feed] = true
+    latest[feed] = time
+    state[feed] = feed === 'ov' ? result.rows : result.filter((r) => r.time >= time - 4 * minute)
+    if (feed === 'ndw') updateReport()
+    status(feed, state[feed].length + (feed === 'ov' ? ' meldingen' : ' meetpunten') + ' · ' + stamp(time))
+  }
+  let initialized = false
+  function ask(feed) {
+    clearTimeout(timers[feed])
+    clearTimeout(timers[feed + 'Timeout'])
+    pendingFeeds.delete(feed)
+    if (!state.auto || !check(feed)) {
+      serial[feed]++
+      state[feed] = null
+      if (feed === 'ndw') updateReport()
+      status(feed, 'simulatie')
+      return
+    }
+    if (!document.hidden) {
+      if (!state[feed]) status(feed, 'ophalen…')
+      pendingFeeds.add(feed)
+      window.postMessage({ type: 'nederland3d-request', feed }, '*')
+      schedule(feed + 'Timeout', () => fail(feed), 26000)
+    }
+    schedule(feed, () => ask(feed), minute)
+  }
+  window.addEventListener('message', (e) => {
+    if (e.source !== window) return
+    const data = e.data
+    if (data?.type === 'nederland3d-rail-result') pending.get(data.id)?.(data.result)
+    if (data?.type === 'nederland3d-rail-state') {
+      available = !!data.available
+      byId('manageNS').hidden = false
+      byId('nsHelp').textContent = available
+        ? 'NS-sleutel lokaal bewaard in de extensie.'
+        : 'Voeg je sleutel toe via de extensie.'
+      if (initialized) syncNS()
+    }
+    if (data?.type !== 'nederland3d-data' || !pendingFeeds.delete(data.feed)) return
+    const { feed, result } = data
+    clearTimeout(timers[feed + 'Timeout'])
+    if (!result) {
+      fail(feed)
+      return
+    }
+    let sites
     if (!worker) {
       const url = URL.createObjectURL(new Blob([byId('feeds').textContent], { type: 'text/javascript' }))
       worker = new Worker(url)
       URL.revokeObjectURL(url)
-      worker.onmessage = ({ data: { request, feed, result, error } }) => {
-        if (request !== serial[feed]) return
-        if (error) {
-          if (auto) unavailable(feed)
-          else status(feed, 'ongeldig bestand, vorige stand behouden')
-          return
-        }
-        const now = Date.now()
-        const time = feed === 'ov' ? result.time : Math.max(...result.map((row) => row.time))
-        if (auto && (time > now + minute || time < now - validity[feed])) {
-          unavailable(feed)
-          return
-        }
-        updated[feed] = time
-        state[feed] = feed === 'ov' ? result.rows : result.filter((row) => row.time >= time - 4 * minute)
-        if (feed === 'ndw') roadReport()
-        const n = state[feed].length
-        status(
-          feed,
-          (auto ? 'actueel' : 'momentopname') +
-            ' · ' +
-            n +
-            (feed === 'ov' ? ' voertuigen' : ' meetpunten') +
-            ' · ' +
-            new Date(time).toLocaleString('nl-NL'),
-        )
-        byId('resetFeeds').hidden = false
-      }
+      worker.onmessage = receive
+      sites = JSON.parse(
+        strFromU8(gunzipSync(Uint8Array.from(atob(byId('meters').textContent), (c) => c.charCodeAt(0)))),
+      )
     }
-    worker.postMessage({ feed, file, request: ++serial[feed] })
-  }
-  function ask(feed) {
-    if (!auto) return
-    window.postMessage({ type: 'nederland3d-request', feed }, '*')
-    timeout[feed] = setTimeout(() => {
-      if (auto) unavailable(feed)
-    }, 25000)
-  }
-  const intervals = []
-  function reset() {
-    auto = state.auto = false
-    for (const id of intervals) clearInterval(id)
-    intervals.length = 0
-    for (const feed of ['ov', 'ndw']) {
-      serial[feed]++
-      clearTimeout(timeout[feed])
-      state[feed] = null
-      status(feed, 'simulatie')
-    }
-    roadReport()
-    byId('resetFeeds').hidden = true
-    byId('extension').textContent = 'Automatisch bijwerken'
-    if (document.documentElement.dataset.verkeer)
-      byId('helper').textContent = 'Extensie gevonden. Automatisch bijwerken staat uit.'
-  }
-  const remember = byId('remember')
-  const pref = 'Nederland3D.liveVerkeer'
-  const savePreference = () => {
-    try {
-      localStorage.setItem(pref, remember.checked ? 'yes' : 'no')
-    } catch {
-      remember.checked = false
-      byId('helper').textContent = 'De browser kan deze voorkeur niet bewaren.'
-    }
-  }
-  function stopTraffic() {
-    reset()
-    if (remember.checked) {
-      remember.checked = false
-      savePreference()
-    }
-  }
-  function connectTraffic() {
-    if (auto) {
-      stopTraffic()
-      return
-    }
-    if (!document.documentElement.dataset.verkeer) {
-      byId('helper').textContent =
-        'Extensie niet gevonden. Laad de map browser-extensie via Ontwikkelaarsmodus in Chrome of Edge, sta bestands-URL’s toe en open de kaart opnieuw.'
-      return
-    }
-    reset()
-    byId('helper').textContent =
-      'Extensie verbonden. OVapi en NDW worden elke minuut opgehaald. Beide werken zonder sleutel.'
-    auto = state.auto = true
-    byId('extension').textContent = 'Automatisch bijwerken stoppen'
-    for (const feed of ['ov', 'ndw']) {
-      status(feed, 'ophalen…')
-      ask(feed)
-      intervals.push(setInterval(() => ask(feed), minute))
-    }
-  }
-  window.addEventListener('message', (event) => {
-    if (!auto || event.source !== window || event.data?.type !== 'nederland3d-data') return
-    const { feed, result } = event.data
-    if (feed !== 'ov' && feed !== 'ndw') return
-    clearTimeout(timeout[feed])
-    if (!result) {
-      unavailable(feed)
-      return
-    }
-    parse(new Blob([Uint8Array.from(atob(result), (c) => c.charCodeAt(0))]), feed)
+    worker.postMessage({
+      sites,
+      feed,
+      file: new Blob([Uint8Array.from(atob(result), (c) => c.charCodeAt(0))]),
+      request: ++serial[feed],
+    })
   })
-  for (const [id, feed] of [
-    ['pickBus', 'ov'],
-    ['pickRoad', 'ndw'],
-  ])
-    byId(id).onclick = () => {
-      const input = byId('file')
-      input.accept = feed === 'ov' ? '.pb' : '.gz,.xml'
-      input.value = ''
-      input.onchange = () => {
-        if (!input.files.length) return
-        if (auto) stopTraffic()
-        parse(input.files[0], feed)
-      }
-      input.click()
-    }
-  byId('extension').onclick = connectTraffic
-  byId('resetFeeds').onclick = stopTraffic
-  remember.onchange = () => {
-    savePreference()
-    if (remember.checked && !auto) connectTraffic()
-  }
-  // The extension injects at document_end, after the inline application has started.
-  function detectExtension() {
-    if (document.documentElement.dataset.verkeer) {
-      byId('helper').textContent = 'Extensie gevonden. Voor OVapi en NDW heb je geen sleutel nodig.'
-    }
+  function persist() {
     try {
-      remember.checked = localStorage.getItem(pref) === 'yes'
-    } catch {
-      remember.disabled = true
-    }
-    if (remember.checked && !auto) connectTraffic()
+      localStorage.setItem(pref, JSON.stringify({ on: state.auto, selected: names.filter(check) }))
+    } catch {}
   }
-  window.addEventListener('load', detectExtension, { once: true })
+  function switchMode(on) {
+    const connected = !!document.documentElement.dataset.verkeer
+    state.auto = connected && !!on
+    const btn = byId('extension')
+    btn.textContent = state.auto ? 'Simuleer alles' : 'Volg aangevinkte bronnen'
+    btn.setAttribute('aria-pressed', String(state.auto))
+    if (connected)
+      byId('helper').textContent = state.auto
+        ? 'Aangevinkte bronnen zijn actief. Ontbrekende gegevens worden waar mogelijk gesimuleerd.'
+        : 'Simulatie staat aan. Kies welke bronnen je live wilt volgen.'
+    syncNS()
+    for (const feed of ['ov', 'ndw']) ask(feed)
+    state.boatsRefresh()
+    state.flightsRefresh()
+  }
+  byId('extension').onclick = () => {
+    switchMode(!state.auto)
+    persist()
+  }
+  for (const name of names)
+    byId(name + 'Live').onchange = () => {
+      persist()
+      if (name === 'trains') syncNS()
+      else if (name === 'ov' || name === 'ndw') ask(name)
+      else state[name + 'Refresh']()
+    }
+  window.addEventListener(
+    'load',
+    () => {
+      try {
+        choice = JSON.parse(localStorage.getItem(pref))
+      } catch {}
+      if (Array.isArray(choice?.selected))
+        for (const feed of names) byId(feed + 'Live').checked = choice.selected.includes(feed)
+      initialized = true
+      switchMode(choice?.on ?? true)
+    },
+    { once: true },
+  )
+  let lastCode,
+    lastCheck = 0
+  setInterval(() => {
+    if (!state.auto || document.hidden) return
+    if (state.ndw && byId('panel').open) updateReport()
+    if (!state.trains) return
+    if (Date.now() - state.valleyTime > 180000) state.valley = state.platforms = null
+    const { x, z, d } = view()
+    const code = d < 9100 ? nearestStation(x, z, Math.min(4500, Math.max(1450, d)))?.code : null
+    if (code !== lastCode && Date.now() - lastCheck > 1700) {
+      lastCode = code
+      lastCheck = Date.now()
+      boards(attempt)
+    }
+  }, 1500)
 }

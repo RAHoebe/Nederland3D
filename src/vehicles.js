@@ -84,6 +84,7 @@ export function vehicles(scene, cameraState) {
       for (const mesh of pools.values()) mesh.count = 0
     },
     place(name, p, angle, phase = 0) {
+      if (view.d >= 6100) return
       const person = name.startsWith('wandelaar'),
         bike = name.startsWith('fiets')
       const air = name === 'vliegtuig'

@@ -1,7 +1,7 @@
-importScripts('treinen.js')
+importScripts('stations.js', 'treinen.js')
 const sources = {
   boats: 'https://ais.openwaters.io/v1/vessels?bbox=52.139,5.355,52.189,5.465&max_age=15m',
-  flights: 'https://opensky-network.org/api/states/all?lamin=52.02&lomin=5.16&lamax=52.31&lomax=5.64',
+  flights: 'https://opensky-network.org/api/states/all?lamin=50.74&lomin=3.35&lamax=53.56&lomax=7.23',
   ndw: 'https://opendata.ndw.nu/snelheden_en_intensiteiten_meetgegevens.xml.gz',
   ov: 'https://gtfs.ovapi.nl/nl/vehiclePositions.pb',
 }
@@ -10,7 +10,11 @@ const requests = new Map()
 function latest(feed) {
   const prior = requests.get(feed)
   if (prior && prior.until > Date.now()) return prior.response
-  const response = download(feed)
+  const response = download(feed).catch((error) => {
+    // Don't let a failed request from before a reload mask the next reading.
+    if (requests.get(feed)?.response === response) requests.delete(feed)
+    throw error
+  })
   requests.set(feed, {
     response,
     until: Date.now() + { flights: 29000, boats: 55000, ov: 26000, ndw: 53000 }[feed],

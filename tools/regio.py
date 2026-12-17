@@ -39,6 +39,9 @@ ways = [
     "pedestrian",
     "busway",
     "cycleway",
+    "footway",
+    "path",
+    "service",
 ]
 land = [
     "forest",
@@ -59,7 +62,18 @@ filters = (
     + [("natural", i) for i in ["water", "wood", "heath", "sand", "wetland"]]
     + [("leisure", i) for i in ["park", "pitch", "golf_course"]]
     + [("waterway", i) for i in ["river", "canal", "stream"]]
-    + [("railway", "rail"), ("railway", "station"), ("railway", "halt")]
+    + [
+        ("railway", "rail"),
+        ("railway", "platform"),
+        ("amenity", "parking"),
+        ("historic", "castle"),
+        ("tourism", "museum"),
+        ("historic", "manor"),
+        ("military", "barracks"),
+        ("leisure", "garden"),
+        ("building", "barracks"),
+        ("man_made", "windmill"),
+    ]
 )
 features = o.filter.TagFilter(*filters)
 places = []
@@ -76,8 +90,6 @@ for n in o.FileProcessor(src, o.osm.NODE).with_filter(
     if not name or not n.location.valid():
         continue
     kind = n.tags.get("railway") or n.tags.get("place")
-    if kind == "village" and not inside(n.lon, n.lat, 51000):
-        continue
     if "subway" == n.tags.get("station") or n.tags.get("tram") == "yes":
         continue
     places.append([kind, name, *xy(n.lon, n.lat)])
@@ -86,6 +98,7 @@ print("locations", len(places), flush=True)
 # Use the fast native location index. First stream non-building features so the
 # national layer can be processed while the second pass extracts addresses.
 for buildings in [False, True]:
+    extra = (base / ("sites.ndjson" if buildings else "details.ndjson")).open("w", encoding="utf-8")
     out = (base / "houses.ndjson") if buildings else target
     count = 0
     with out.open("w", encoding="utf8") as f:
@@ -101,9 +114,112 @@ for buildings in [False, True]:
             n = nodes[0]
             if not n.location.valid():
                 continue
-            near = inside(n.lon, n.lat, 51500)
+            t = w.tags
+            typ = t.get("building", "")
+            name = t.get("name", "")
             if buildings:
-                if not near or not w.is_closed() or len(nodes) < 4:
+                if typ in (
+                    "castle",
+                    "church",
+                    "barracks",
+                    "manor",
+                    "windmill",
+                    "museum",
+                    "palace",
+                    "cathedral",
+                    "monastery",
+                    "water_tower",
+                    "fort",
+                    "mill",
+                    "tower",
+                ) or (
+                    name
+                    and any(
+                        x in name.lower()
+                        for x in (
+                            "kasteel",
+                            "paleis",
+                            "kazerne",
+                            "landgoed",
+                            "molen",
+                            "museum",
+                            "buitenplaats",
+                            "vesting",
+                            "fort ",
+                            "abdij",
+                        )
+                    )
+                ):
+                    if w.is_closed():
+                        try:
+                            extra.write(
+                                "["
+                                + json.dumps(
+                                    [
+                                        name,
+                                        typ,
+                                        t.get("historic", ""),
+                                        t.get("tourism", ""),
+                                        t.get("height", ""),
+                                    ]
+                                )
+                                + ","
+                                + factory.create_linestring(w)
+                                + "]\n"
+                            )
+                        except RuntimeError:
+                            pass
+            else:
+                if t.get("railway") == "rail":
+                    try:
+                        extra.write(
+                            "["
+                            + json.dumps(
+                                [
+                                    "rail",
+                                    t.get("railway:track_ref", ""),
+                                    t.get("ref", ""),
+                                    t.get("name", ""),
+                                    t.get("service", ""),
+                                ]
+                            )
+                            + ","
+                            + factory.create_linestring(w)
+                            + "]\n"
+                        )
+                    except RuntimeError:
+                        pass
+                if (
+                    t.get("historic") in ("manor", "castle")
+                    or t.get("tourism") == "museum"
+                    or t.get("military") == "barracks"
+                    or t.get("man_made") == "windmill"
+                    or t.get("railway") == "platform"
+                ):
+                    try:
+                        extra.write(
+                            "["
+                            + json.dumps(
+                                [
+                                    t.get("railway")
+                                    or t.get("historic")
+                                    or t.get("tourism")
+                                    or t.get("military")
+                                    or t.get("man_made"),
+                                    name,
+                                    t.get("ref", ""),
+                                    typ,
+                                    t.get("train", ""),
+                                ]
+                            )
+                            + ","
+                            + factory.create_linestring(w)
+                            + "]\n"
+                        )
+                    except RuntimeError:
+                        pass
+            if buildings:
+                if not w.is_closed() or len(nodes) < 4:
                     continue
                 typ = w.tags.get("building")
                 if typ in ("shed", "garage", "garages", "roof", "carport", "greenhouse", "hut", "barn"):
@@ -118,22 +234,27 @@ for buildings in [False, True]:
             else:
                 t = w.tags
                 if t.get("railway") == "rail":
-                    if t.get("service") and (not near or t.get("service") != "crossover"):
+                    if t.get("service") and t.get("service") != "crossover":
                         continue
                     tag = ["r", t.get("ref", "")]
                 elif t.get("highway") in ways:
                     k = ways.index(t.get("highway"))
-                    if not near and k > 0:
+                    if k >= 16 and t.get("footway") in ("crossing", "sidewalk"):
+                        continue
+                    if k == 18 and t.get("service") in ("driveway", "parking_aisle"):
                         continue
                     tag = ["h", k, t.get("ref", "")]
                 elif t.get("waterway") in ("river", "canal", "stream"):
-                    if not near and t.get("waterway") != "river":
-                        continue
                     tag = ["w", t.get("waterway")]
                 elif w.is_closed() and len(nodes) >= 4:
-                    if not near and t.get("natural") != "water":
-                        continue
-                    tag = ["p", t.get("natural") or t.get("landuse") or t.get("leisure")]
+                    if t.get("amenity") == "parking" and t.get("parking", "surface") in (
+                        "surface",
+                        "lane",
+                        "street_side",
+                    ):
+                        tag = ["p", "parking"]
+                    else:
+                        tag = ["p", t.get("natural") or t.get("landuse") or t.get("leisure")]
                 else:
                     continue
             try:
@@ -146,3 +267,5 @@ for buildings in [False, True]:
                 print(out.name, count, flush=True)
     print(out.name, count, flush=True)
     (base / (out.name + ".ok")).write_text(str(count))
+
+    extra.close()
