@@ -54,6 +54,9 @@ function duneLevel(x, z, h) {
     v = (z - originZ) / 20,
     i = Math.floor(u),
     j = Math.floor(v)
+  // A road edge at z ≈ -1e-16 can round up to row 50. The fine grid
+  // has zero weight on the boundary and no row 51 for interpolation.
+  if (i < 0 || j < 0 || i >= 50 || j >= 50) return h
   const k = 51 * j + i,
     f = u - i,
     g = v - j

@@ -5,7 +5,7 @@ Verken Nederland in de browser, vanaf de snelwegen en het spoor tot aan de balko
 ## Openen
 
 - **Uit GitHub** — download de huidige branch `main`, pak het geheel uit en open **Nederland3D.html**. Laat de map `kaart` ernaast staan. De browser leest de benodigde kaartdelen lokaal. De [eerste release](https://github.com/RAHoebe/Nederland3D/releases/tag/v1.0.0) is de eerdere versie rond Amersfoort en Hoevelaken.
-- **Los HTML-bestand** — open de volledig gebundelde versie rechtstreeks in een recente desktopbrowser met hardwareversnelling. Het bestand is circa 369 MB. Je kunt dit zelf maken met `npm ci` en `node build.mjs --inline`. Het resultaat heet `Nederland3D-offline.html`.
+- **Los HTML-bestand** — open de volledig gebundelde versie rechtstreeks in een recente desktopbrowser met hardwareversnelling. Het bestand is circa 382 MB. Je kunt dit zelf maken met `npm ci` en `node build.mjs --inline`. Het resultaat heet `Nederland3D-offline.html`.
 - **Livegegevens** — installeer de optionele extensie hieronder. De losse HTML en de versie met kaartmap gebruiken dezelfde extensie. De offline versie kan dus ook livegegevens weergeven.
 
 ## Wegwijs
@@ -50,7 +50,11 @@ Op straatniveau volgen bussen de rijbaan in de passende richting. Bij te grote t
 
 De [snelheden en intensiteiten van NDW](https://opendata.ndw.nu/snelheden_en_intensiteiten_meetgegevens.xml.gz) worden iedere minuut bijgewerkt. De [meetlocaties](https://opendata.ndw.nu/snelheden_en_intensiteiten_configuratie_meetlocaties.xml.gz) zijn op rijrichting, afstand en wegnummer gekoppeld aan 45 A-wegen. Het paneel toont metingen in de buurt. De kaart verbindt opeenvolgende meetpunten met verkeer onder 70 km/u op dezelfde rijbaan. Oranje en rood geven een geschatte vertraging aan. De lengte van de markering is de afstand tussen de meetpunten. De snelheid per meetpunt is het gemiddelde van de geldige rijstrooksnelheden gewogen naar [verkeersintensiteit](https://docs.ndw.nu/handleidingen/DEXTER/intensiteiten-en-snelheden/). De autootjes verbeelden snelheid en drukte. Op aansluitende wegdelen rijden ze door, ook bij het invoegen. Bij ontbrekende metingen wordt gesimuleerd. Het wegennet kan bij een overgang naar een lokale weg ophouden.
 
-De 143 kaartbestanden bevatten samen 39.339 vakken met 7.800.731 gebouwvormen, plus onder meer wegen, parken, velden, parkeerterreinen en bos. Dichtbij komen gevels, bomen en tuinen in beeld. De kaart gebruikt waar beschikbaar perceelvormen voor tuinen. Daarbuiten schat ze de ruimte tot aan buurpanden en wegen. De groene invulling van woonblokken is gestileerd. Op bekende parkeerterreinen passen vakken binnen de contour. Gemiddeld is de helft bezet. Bij uitzoomen blijven vereenvoudigde gebouwen zichtbaar tot de landelijke overzichtsschaal het overneemt.
+De 143 regionale kaartbestanden bevatten samen 39.339 vakken met 7.800.731 gebouwvormen, plus onder meer wegen, parken, velden, parkeerterreinen en bos. Dichtbij komen gevels, bomen en tuinen in beeld. De kaart gebruikt waar beschikbaar perceelvormen voor tuinen. Daarbuiten schat ze de ruimte tot aan buurpanden en wegen. De groene invulling van woonblokken is gestileerd. Op bekende parkeerterreinen passen vakken binnen de contour. Gemiddeld is de helft bezet. Bij uitzoomen blijven vereenvoudigde gebouwen zichtbaar tot de landelijke overzichtsschaal het overneemt.
+
+Daarnaast staan in [kaart/bouw.js](kaart/bouw.js) ruim 85.000 koppelingen met grote gebouwen in 75 stadsgebieden, waaronder scholen, bibliotheken, stadhuizen, ziekenhuizen en zwembaden. De laag is afgeleid van [3DBAG LoD1.3](https://docs.3dbag.nl/nl/delivery/webservices/) van de 3D geoinformation research group en 3DGI ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.nl)). De gebouwvormen zijn per kaartvak gekoppeld, vereenvoudigd en afgerond. Het model behoudt meerdere dakhoogten, uitsparingen en binnenplaatsen waar deze in de bron staan. Los gemodelleerde herkenningspunten krijgen voorrang. Functies volgen uit kaartgegevens en kunnen ook op een deel van een gebouw slaan. Entrees, gevelmaterialen en dakdetails zijn een artistieke invulling. Probeer **2e Daltonschool**, **Bibliotheek Hoograven** en **Zwembad de Krommerijn**.
+
+[Recreatieterreinen](data/recreatie.gz) gebruiken de huisjes van Bospark Ede op de plek van kleine gebouwen binnen vakantieparken. Het bijzondere chalet aan de vijver in Ede houdt zijn eigen model. Op campings staan campers, caravans en tenten. Bij voldoende ingetekende kampeerplekken gebruikt de kaart die als uitgangspunt. Elders bepaalt de simulatie de indeling aan de hand van de terreingrens en de vrije ruimte. Die invulling zegt niets over de werkelijke bezetting of beschikbaarheid. Zoek bijvoorbeeld op **Landal Rabbit Hill**, **Landal Coldenhove**, **Camping De Wildhoeve** of **Kampeerplek**.
 
 De erfgoedlijst bevat 4.571 locaties uit kaartgegevens, waaronder 49 kazernelocaties. Kastelen, landhuizen, musea, kerken, molens en kazernes gebruiken herbruikbare bouwdelen. De selectie en de herkenning van bouwtypen zijn deels automatisch. Lokale details zijn onder meer gebaseerd op [de parkplattegrond van Bospark Ede](https://www.topparken.nl/vakantieparken/bospark-ede/plattegrond), de [BAG](https://api.pdok.nl/kadaster/bag/ogc/v2/), [BRK](https://api.pdok.nl/kadaster/brk-kadastrale-kaart/ogc/v1/) en luchtfoto’s via PDOK, [Park Randenbroek](https://monumentenregister.cultureelerfgoed.nl/complexen/529188) en [de gemeente Amersfoort](https://www.amersfoort.nl/ro-online/NL.IMRO.0307.BP00081-0201/t_NL.IMRO.0307.BP00081-0201.html). De gevels, tuinmeubels, beplanting en andere details zijn artistieke invullingen. De luchtfoto’s zelf zitten niet in de bundel.
 
@@ -66,9 +70,9 @@ Probeer **Herengracht Amsterdam**, **De Dam Amsterdam**, **Beurs van Berlage**, 
 
 ### Nationale parken, dieren en de stad
 
-De laag `omgeving.gz` bevat onder meer beschermde gebieden, campings, metrolijnen en de rietvelden, moerassen en waterpartijen bij de [Oostvaardersplassen](https://www.staatsbosbeheer.nl/uit-in-de-natuur/locaties/oostvaardersplassen). De parkgrens bepaalt per kaartvak de vegetatiedichtheid. De dieren zijn gestileerde, vaste illustraties van het landschap, geen waarnemingen of tellingen. De kaart kiest plekken in geschikte vegetatie en op als weiland gekarteerde percelen. Meestal is onbekend welke dieren op een specifiek perceel lopen. Op rustige wegen en parkpaden zie je extra fietsers en wandelaars.
+De laag `omgeving.gz` bevat onder meer beschermde gebieden, campings, metrolijnen en de rietvelden, moerassen en waterpartijen bij de [Oostvaardersplassen](https://www.staatsbosbeheer.nl/uit-in-de-natuur/locaties/oostvaardersplassen). De parkgrens bepaalt per kaartvak de vegetatiedichtheid. Dieren lopen rond en rusten of grazen af en toe. Vogels vliegen in kleine groepen boven moerasland en cirkelen boven bos en heide. De locaties en aantallen zijn gesimuleerd. Er zijn geen waarnemingen van individuele dieren gebruikt. De kaart kiest plekken in geschikte vegetatie en op als weiland gekarteerde percelen. Meestal is onbekend welke dieren op een specifiek perceel lopen. Op rustige wegen en parkpaden zie je extra fietsers en wandelaars.
 
-Zoek in **Verkennen** op **Edelherten**, **Wolf De Hoge Veluwe**, **Wild zwijn**, **Vos De Hoge Veluwe**, **Reeën**, **Koeienweide**, **Schapenweide** of **Paardenweide**. Voor Amsterdam zijn er onder meer **Damrak Amsterdam**, **IJ Amsterdam Centraal** en **Amsterdam UMC**. De Bijenkorf en de vleugels van het AMC gebruiken lokale afmetingen uit OpenStreetMap. Gevels, het dak en de entree zijn interpretaties in miniatuurstijl. De locatie en de omgeving zijn vergeleken met de luchtfoto van PDOK.
+Zoek in **Verkennen** op **Vogels Oostvaardersplassen**, **Edelherten**, **Wolf De Hoge Veluwe**, **Wild zwijn**, **Vos De Hoge Veluwe**, **Reeën**, **Koeienweide**, **Schapenweide** of **Paardenweide**. Voor Amsterdam zijn er onder meer **Damrak Amsterdam**, **IJ Amsterdam Centraal** en **Amsterdam UMC**. De Bijenkorf en de vleugels van het AMC gebruiken lokale afmetingen uit OpenStreetMap. Gevels, het dak en de entree zijn interpretaties in miniatuurstijl. De locatie en de omgeving zijn vergeleken met de luchtfoto van PDOK.
 
 De route en de haltepunten worden in de 3D-scène vlak boven de weg getekend. Metro's worden alleen getoond bij een overeenkomst met een bovengronds spoor. Bij ontbrekende kaartgegevens of bij een tunnelmond kan het voertuig daardoor even uit beeld blijven.
 
@@ -118,6 +122,8 @@ npm run build
 npm test
 ```
 
+De aanvullende gebouwscripts gebruiken ook pyproj, NumPy, Shapely 2.1, requests en osmium. Zet voor de recreatie- en voorzieningenlagen hetzelfde Nederlandse PBF-bestand als `nederland.pbf` in de tijdelijke map. Bewaar daar ook de door tiles.py gemaakte `blocks.bin`.
+
 Voor het opnieuw maken van de landelijke kaart heb je daarnaast het volledige Nederlandse OSM-extract en een ruime tijdelijke map buiten de repository nodig. Bewaar [countries.geojson](https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson) en [de meren van Natural Earth](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_lakes.geojson) als `countries.geojson` en `ne_lakes.geojson` in die map. Voer de opdrachten vanuit de projectmap uit. De meegeleverde data volstaan voor een gewone build. Maak de tijdelijke map vooraf aan. Bewaar hierin ook de uitgepakte lijst uit het veld `payload` van NS `/reisinformatie-api/api/v2/stations` als `stations.json` en de gecomprimeerde NDW-meetlocaties als `meetlocaties.xml.gz`. Gebruik voor deze generatie dezelfde bronversies en controleer bij updates de verwijzingen naar plaatselijke gebouwen.
 
 ```sh
@@ -135,6 +141,12 @@ python tools/erfgoed.py /pad/naar/tijdelijk
 python tools/gebieden.py /pad/naar/tijdelijk/nederland.pbf
 python tools/weides.py /pad/naar/tijdelijk
 python tools/natuur.py /pad/naar/tijdelijk
+python tools/kampeerdata.py /pad/naar/tijdelijk/nederland.pbf
+python tools/recreatie.py /pad/naar/tijdelijk
+python tools/voorzieningen.py /pad/naar/tijdelijk/nederland.pbf
+python tools/stadsdaken.py /pad/naar/tijdelijk
+python tools/stadspanden.py /pad/naar/tijdelijk
+python tools/bouwlagen.py /pad/naar/tijdelijk
 python tools/parken.py /pad/naar/utrecht.osm.pbf
 python tools/horizon.py /pad/naar/tijdelijk
 npm run build

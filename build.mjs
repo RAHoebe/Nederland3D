@@ -42,6 +42,8 @@ const html = (await readFile('src/page.html', 'utf8'))
   .replace('TIJD_DATA', (await readFile('data/dienst.gz')).toString('base64'))
   .replace('VEER_DATA', (await readFile('data/veren.gz')).toString('base64'))
   .replace('BOS_DATA', (await readFile('data/bos.gz')).toString('base64'))
+  .replace('BOUWNAMEN_DATA', (await readFile('data/bouwnamen.gz')).toString('base64'))
+  .replace('RECREATIE_DATA', (await readFile('data/recreatie.gz')).toString('base64'))
   .replace('OMGEVING_DATA', (await readFile('data/omgeving.gz')).toString('base64'))
   .replace('DUIN_DATA', (await readFile('data/duinen.gz')).toString('base64'))
   .replace('KUST_DATA', (await readFile('data/duinhoogte.gz')).toString('base64'))
@@ -77,6 +79,12 @@ if (process.argv[2] === '--inline') {
     await out.writeFile((first ? '' : ',') + JSON.stringify(name) + ':' + data)
     first = false
   }
-  await out.writeFile('}' + html.slice(html.indexOf('</script>', split)))
+  const buildingLayer = await readFile('kaart/bouw.js', 'ascii')
+  await out.writeFile(
+    '}' +
+      html
+        .slice(html.indexOf('</script>', split))
+        .replace('<script src="./kaart/bouw.js"></script>', () => '<script>' + buildingLayer + '</script>'),
+  )
   await out.close()
 }

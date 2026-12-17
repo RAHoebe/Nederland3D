@@ -1,3 +1,4 @@
+import { civicBuildings, roofData } from './civic.js'
 import { historicWindows } from './oldTowns.js'
 import { landscapeMaterial } from './seasons.js'
 import { portals } from './crossings.js'
@@ -381,7 +382,17 @@ export function buildWorld(scene, data, inventory) {
   pitches(scene, data)
   shopfronts(data, getTile)
   const custom = locality(data, getTile)
-  const shapes = cityBlocks(scene, data, getTile)
+  const exceptions = data.footprints
+    .filter(([, , name]) => name === 'Eemhuis' || name === 'Prodentfabriek')
+    .map(([id]) => id)
+  const protectedIds = new Set([...custom, ...sites.replaced, ...data.moorings, ...exceptions])
+  const precise = civicBuildings(roofData('home'), getTile, data.blocks, protectedIds, [], true)
+  const shapes = cityBlocks(
+    scene,
+    { ...data, footprints: data.footprints.filter(([id]) => !precise.has(id)) },
+    getTile,
+  )
+  for (const id of precise) shapes.add(id)
   const garden = gardenSpace(data.blocks, [
     ...data.roads.map(([w, p]) => [Math.abs(w), p]),
     ...data.rail.map((p) => [5, p]),
@@ -392,7 +403,13 @@ export function buildWorld(scene, data, inventory) {
   for (const id of data.moorings) shapes.add(id)
   const preferred = new Map(data.gardens)
   for (const [id, row] of data.blocks.entries()) {
-    if (!row[6] || custom.has(id) || sites.replaced.has(id) || Math.hypot(row[0] - 108, row[1] - 375) < 97)
+    if (
+      !row[6] ||
+      precise.has(id) ||
+      custom.has(id) ||
+      sites.replaced.has(id) ||
+      Math.hypot(row[0] - 108, row[1] - 375) < 97
+    )
       continue
     const side = preferred.get(id) || 1
     const front = garden(id, side),

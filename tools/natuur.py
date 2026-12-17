@@ -190,6 +190,57 @@ for name, park in parks.items():
         herds[i, j] = [x, z, rng.choice(species)]
 for (i, j), spot in herds.items():
     tile(i * 1000, j * 1000)["animals"] = spot
+# A second pass keeps existing viewpoints stable. Add clearings at least
+# 140 m apart and leave space to walk around their centres.
+more = random.Random(74119)
+for key, t in tiles.items():
+    if not t.get("park"):
+        continue
+    i, j = map(int, key.split(","))
+    block = zones.get(f"{i//20}_{j//20}", {}).get(key)
+    if not block:
+        continue
+    raw = gzip.decompress(base64.b64decode(block))
+    features = json.loads(raw[4 + int.from_bytes(raw[:4], "little") :])[0]
+    park = parks[t["park"]]
+    local = [t["animals"]] if "animals" in t else []
+    habitat = []
+    for k, r, *holes in features:
+        if k not in (2, 3, 7, 9, 17) or len(r) < 4:
+            continue
+        p = sh.Polygon(r, holes[0] if holes else None)
+        if p.area < 1800:
+            continue
+        c = p.representative_point()
+        if c.distance(p.boundary) < 16 or not park.contains(c):
+            continue
+        habitat.append((k, round(c.x), round(c.y)))
+    more.shuffle(habitat)
+    species = ["roe", "fox"]
+    if t["park"] in (
+        "De Hoge Veluwe",
+        "Veluwezoom",
+        "Planken Wambuis",
+        "Boswachterij Kootwijk",
+        "Kroondomein het Loo",
+    ):
+        species += ["deer", "boar", "deer"]
+        if more.random() < 0.018:
+            species = ["wolf"]
+    if t["park"] in ("Duinen van Texel", "Schiermonnikoog"):
+        continue
+    limit = 3 if t["park"] in ("De Hoge Veluwe", "Veluwezoom") else 2
+    for _, x, z in habitat:
+        if len(local) >= limit:
+            break
+        if any(math.hypot(u - x, v - z) < 140 for u, v, _ in local):
+            continue
+        spot = [x, z, more.choice(species)]
+        local.append(spot)
+        t.setdefault("extra", []).append(spot)
+        if spot[2] == "wolf":
+            break
+print("additional groups", sum(len(t.get("extra", [])) for t in tiles.values()))
 print(len(parks), len(tracks), len(tiles), collections.Counter(a[2] for a in herds.values()))
 Path("data/omgeving.gz").write_bytes(
     gzip.compress(json.dumps([tracks, tiles], separators=(",", ":")).encode(), mtime=0)

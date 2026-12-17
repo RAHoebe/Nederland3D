@@ -1,4 +1,6 @@
-import { animals, landscape, localVisitors } from './nature.js'
+import { parkLodging } from './camping.js'
+import { civicBuildings, roofData } from './civic.js'
+import { animals, flock, landscape, localVisitors } from './nature.js'
 import { moorings } from './vessels.js'
 import { localHistory, historicHouse, specialBlock } from './oldTowns.js'
 import { lift, elevationAt, onShore, terrainGeometry, coastalTerrain, groundRelief } from './relief.js'
@@ -385,6 +387,19 @@ export function localMap(scene, encoded, woods = {}) {
     const landmarks = buildPlaces(group, {
       places: (localSites.get(key) || []).filter((p) => !sights.occupied(p.x, p.z)),
     })
+    const lodging = parkLodging(
+      key,
+      part,
+      rings,
+      (x, z) =>
+        inCore(x, z) ||
+        inPark(x, z) ||
+        landmarks.occupied(x, z) ||
+        sights.occupied(x, z) ||
+        obstructs(x, z, 4.6),
+    )
+    const roofs = roofData(key),
+      surveyed = new Set(roofs.map(([id]) => id))
     const skip = new Set(),
       describe = localHistory(key),
       traits = []
@@ -403,7 +418,7 @@ export function localMap(scene, encoded, woods = {}) {
         sights.occupied(x, z) ||
         landmarks.occupied(x, z) ||
         inCore(x, z) ||
-        obstructs(x, z, Math.min(b[2], b[3]) * 0.47)
+        (!surveyed.has(id) && obstructs(x, z, Math.min(b[2], b[3]) * 0.47))
       )
         skip.add(id)
     }
@@ -411,6 +426,8 @@ export function localMap(scene, encoded, woods = {}) {
       blocks,
       features.filter(([k]) => k >= 20 || k === 1 || k === 13).map(([k, p]) => [roadWidths[k - 20] || 4, p]),
     )
+    lodging.cabins(blocks, skip, garden)
+    for (const id of civicBuildings(roofs, part, blocks, skip, traits)) skip.add(id)
     const footprints = outlines
       .filter(([id]) => !skip.has(id) && !traits[id].home && ![8, 13, 15].includes(traits[id].kind))
       .map(([id, ring]) => {
@@ -447,19 +464,41 @@ export function localMap(scene, encoded, woods = {}) {
           t.gardens.push([b, id, left <= right ? -1 : 1, Math.min(left, right)])
       }
     }
-    if (env.animals && !inCore(...env.animals)) {
+    const wildlife = []
+    const spots = [env.animals, ...(env.extra || [])].filter((p) => p && !inCore(...p))
+    if (spots.length) {
       const obstacles = features
-        .filter(([k]) => k === 1 || k === 13 || k >= 20)
+        .filter(([k]) => k === 13 || k >= 20)
         .map(([k, ring, holes]) => ({ k, ring, holes, path: new Path(ring) }))
-      const [x, z] = env.animals
-      const clear = obstacles.every(({ k, ring, holes, path }) => {
-        if (k === 1 || k === 13) return !inside(x, z, ring) || holes?.some((h) => inside(x, z, h))
-        return path.project(x, z).error > 11 + (roadWidths[k - 20] || 5) / 2
-      })
-      if (clear) animals(env.animals, part, obstructs)
+      for (const spot of spots) {
+        const [x, z] = spot
+        if (blocks.some(([u, v, w, d]) => Math.hypot(u - x, v - z) < 11 + Math.hypot(w, d) * 0.5)) continue
+        if (
+          rings.some(
+            ([r, ...holes]) =>
+              (inside(x, z, r) && !holes.some((h) => inside(x, z, h))) ||
+              [r, ...holes].some((p) => p.length > 1 && new Path(p).project(x, z).error < 11),
+          )
+        )
+          continue
+        const clear = obstacles.every(({ k, ring, holes, path }) => {
+          if (k === 13 && inside(x, z, ring) && !holes?.some((h) => inside(x, z, h))) return false
+          return path.project(x, z).error > 11 + (roadWidths[k - 20] || 5) / 2
+        })
+        if (clear) animals(spot, part, obstructs, wildlife)
+      }
+    }
+    if (env.park || env.marsh) {
+      const water = !!env.marsh || ['De Biesbosch', 'Nieuw Land', 'Oostvaardersplassen'].includes(env.park)
+      const x = tx * 1000 + 500,
+        z = tz * 1000 + 500
+      wildlife.push(flock(x, z, water, tx * 751 + tz))
+      for (const [u, v] of spots)
+        if (Math.hypot(x - u, z - v) > 180) wildlife.push(flock(u, v, water, u * 751 + v))
     }
     for (const [x, z, kind] of trees) {
-      if (env.animals && Math.hypot(x - env.animals[0], z - env.animals[1]) < 10) continue
+      if (lodging.reserved(x, z)) continue
+      if (spots.some(([u, v]) => Math.hypot(x - u, z - v) < 11)) continue
       if (
         inCore(x, z) ||
         (holiday && inPark(x, z)) ||
@@ -536,7 +575,8 @@ export function localMap(scene, encoded, woods = {}) {
         .map(([k, p]) => [roadWidths[k - 20], p]),
     )
     lift(group)
-    return { tx, tz, group, mesh, moving, rings, piers, parts, lane }
+    for (const model of wildlife) group.add(model.group)
+    return { tx, tz, group, mesh, moving, rings, piers, parts, lane, wildlife }
   }
   let frame = 0
   function update(x, z, d, travelling) {
@@ -571,6 +611,7 @@ export function localMap(scene, encoded, woods = {}) {
       t.seen = frame
       t.group.visible = true
       if (r < 1850 && !t.distant) visible.push(t)
+      else if (t.wildlife) for (const model of t.wildlife) model.group.visible = false
       for (const s of t.parts.values()) {
         const dist = Math.hypot(x - s.x, z - s.z)
         const close = dist < 360 && d < 740
@@ -593,6 +634,7 @@ export function localMap(scene, encoded, woods = {}) {
       }
   }
   function traffic(draw, view, state, clock, targets) {
+    for (const tile of visible) for (const model of tile.wildlife) model.update(view, clock)
     if (view.d > 1800) return
     const buses = [...targets.values()].filter(
       (p) => p.kind === 'bus' && Math.hypot(view.x - p.x, view.z - p.z) < 1200,

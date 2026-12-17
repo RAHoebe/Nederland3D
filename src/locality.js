@@ -81,7 +81,7 @@ function fence(b, pts, h = 0.87, thickness = 0.28, color = 0x508141) {
 function tree(b, x, z, h, kind) {
   b.add('boom' + kind, 0xffffff, x, 0, z, h * 0.58, h, h * 0.58, x, painted)
 }
-function gardenCabin(b, x, z, w, d, a, seed, feature) {
+export function gardenCabin(b, x, z, w, d, a, seed, feature, deck = 2.5) {
   if (feature) return woodChalet(b, x, z, w, d, a)
   const roof = [0x46525c, 0x64605d, 0x975e43, 0x385459][Math.floor(seed() * 4)]
   const wall = [0xe5d7b6, 0xb9c7bc, 0xc5ac87, 0x7d9283, 0x867261][Math.floor(seed() * 5)]
@@ -105,7 +105,7 @@ function gardenCabin(b, x, z, w, d, a, seed, feature) {
       block(0x446676, sign * (w * 0.5 + 0.11), 1.75, v, 0.06, 1.32, Math.min(d * 0.162, 1.8), windowGlass)
     }
   }
-  block(0xc0ad8e, 0, 0.174, d * 0.5 + 1.27, w * 0.93, 0.24, 2.5)
+  if (deck > 0.35) block(0xc0ad8e, 0, 0.174, d * 0.5 + deck / 2 + 0.02, w * 0.93, 0.24, deck)
 }
 export function holidayPark(part) {
   const seed = generator(329)

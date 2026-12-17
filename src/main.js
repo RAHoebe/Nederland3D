@@ -1,3 +1,4 @@
+import { loadCamps } from './camping.js'
 import { surroundings } from './nature.js'
 import { journeys } from './journey.js'
 import { favorites } from './favorites.js'
@@ -237,6 +238,9 @@ function placePicker() {
     ['Oostvaardersplassen · rietmoeras', [-3750, -33750, 4250, -0.3, 1.05]],
     ['Oostvaardersplassen · overzicht', [-3750, -33750, 5420, -0.3, 1.05]],
     ['De Hoge Veluwe · heide', [28500, 9140, 325, 0.42, 0.49, 2]],
+    ['Kampeerplek · De Wildhoeve', [36912, -17874, 32, 0.92, 0.41, 1.3]],
+    ['Campers · De Wildhoeve', [36912, -17867, 16, -0.81, 0.32, 1.4]],
+    ['Vogels · Oostvaardersplassen', [-1500, -32500, 30, 0.19, 0.33, 6.6]],
     ['Edelherten · De Hoge Veluwe', [28472, 9132, 17, 0.43, 0.31, 1.15]],
     ['Reeën · De Hoge Veluwe', [30281, 7386, 14, 0.32, 0.31, 0.83]],
     ['Wild zwijn · De Hoge Veluwe', [27956, 5224, 16, 0.22, 0.29, 0.88]],
@@ -296,6 +300,8 @@ function placePicker() {
   ]
   const sites = [
     ...extra,
+    ...loadCamps(readPacked('recreatie')),
+    ...readPacked('bouwnamen').map(([name, x, z, d, h]) => [name, [x, z, d, -0.5, 0.57, h]]),
     ...attractions.map((p) => [p.name + ' · ' + p.city, p.camera]),
     ...heritage.map((p) => [p.name + ' · ' + p.city, p.camera]),
   ]

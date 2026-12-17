@@ -1,4 +1,6 @@
-import { generator } from './geometry.js'
+import * as T from 'three'
+import { elevationAt } from './relief.js'
+import { Batch, generator } from './geometry.js'
 import { inside } from './grounds.js'
 
 let tiles = {}
@@ -49,14 +51,14 @@ export function localVisitors(env, p) {
     return 'camp'
   if (env.villages?.some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 540)) return 'village'
 }
-export function animals(spot, part, obstructs) {
+export function animals(spot, part, obstructs, wildlife) {
   if (!spot) return
   const [x, z, type] = spot,
     rand = generator(x * 100079 + z)
   // Short tufts and flowering ground cover around the glade.
   const patch = generator(x * 997 + z)
   const wild = !['cow', 'sheep', 'horse'].includes(type)
-  for (let i = 0; i < 190; i++) {
+  for (let i = 0; i < 124; i++) {
     const u = x + patch() * 28 - 14,
       v = z + patch() * 28 - 14
     if (obstructs(u, v, 0.5)) continue
@@ -93,15 +95,17 @@ export function animals(spot, part, obstructs) {
           0.58,
         )
   }
-  const number = { deer: 3, roe: 2, fox: 1, boar: 3, wolf: 1, cow: 6, sheep: 8, horse: 3 }[type]
+  const number = { deer: 4, roe: 3, fox: 1, boar: 4, wolf: 1, cow: 6, sheep: 8, horse: 3 }[type]
+  const phase = rand()
   for (let i = 0; i < number; i++) {
     const u = x + (i ? Math.cos(2.4 * i) * (2.2 + i * 0.93) : 0),
       v = z + (i ? Math.sin(2.4 * i) * (2.5 + i * 0.77) : 0)
     if (obstructs(u, v, 1.7)) continue
-    animal(part(u, v).basic, type, u, v, i ? rand() * 6.28 : 0.27, i, i && i === number - 1 ? 0.73 : 1)
+    wildlife.push(walker(type, u, v, i, i && i === number - 1 ? 0.73 : 1, phase, rand()))
   }
 }
-function animal(b, type, x, z, a, i, scale) {
+function animal(b, type, i, scale, rig) {
+  let active = b
   const cow = type === 'cow',
     horse = type === 'horse',
     sheep = type === 'sheep',
@@ -123,22 +127,21 @@ function animal(b, type, x, z, a, i, scale) {
     boar: 0x644230,
     sheep: cream,
   }[type]
-  const c = Math.cos(a),
-    s = Math.sin(a)
+
   const size =
     scale *
     { horse: 1.13, cow: 1.08, sheep: 0.62, boar: 0.74, wolf: 0.72, fox: 0.48, roe: 0.69, deer: 1 }[type]
   function add(color, u, y, v, w, h, d, roll = 0, model = 'ball') {
-    b.add(
+    active.add(
       model,
       color,
-      x + (u * c - v * s) * size,
+      u * size,
       0.08 + y * size,
-      z + (v * c + u * s) * size,
+      v * size,
       w * size,
       h * size,
       d * size,
-      a,
+      0,
       undefined,
       roll,
     )
@@ -157,6 +160,7 @@ function animal(b, type, x, z, a, i, scale) {
     add(black, 0.34, back + 0.12, 0.1, 0.52, 0.62, 0.56)
     add(0xedb4a1, -0.38, back - 0.31, 0, 0.36, 0.25, 0.38)
   }
+  active = rig.head
   const neck = boar ? 0.02 : tall ? 0.59 : canine ? 0.26 : 0.17
   const y = back + neck,
     face = sheep ? 0x63554a : cow ? black : coat
@@ -175,20 +179,25 @@ function animal(b, type, x, z, a, i, scale) {
   add(boar ? 0xac8068 : hoof, horse ? 1.26 : 1.22, y - 0.136, 0, 0.105, boar ? 0.17 : 0.09, 0.17)
   if (horse) {
     rod(black, 0.445, back + 0.37, 0, 0.14, 0.77, 0.24, -0.36)
+    active = b
     add(black, -0.85, 0.78, 0, 0.25, 1.12, 0.21, -0.19)
-  } else if (canine) {
+  } else active = b
+  if (canine) {
     add(coat, -1, 0.76, 0, 0.94, 0.33, 0.31, 0.29)
     add(fox ? cream : black, -1.4, 0.64, 0, 0.32, 0.2, 0.22, 0.33)
     add(cream, 0.55, 0.81, 0, 0.34, 0.52, 0.34)
-  } else add(deer ? cream : face, -0.81, back, 0, 0.19, 0.3, 0.22, 0.28)
+  } else if (!horse) add(deer ? cream : face, -0.81, back, 0, 0.19, 0.3, 0.22, 0.28)
   for (const side of [-1, 1]) {
     const v = side * (deer || canine ? 0.145 : 0.21)
     for (const end of [-1, 1]) {
       const u = end * 0.515 + side * 0.048,
         depth = tall ? 0.105 : 0.135
+      active = new Batch()
+      rig.legs.push({ batch: active, u, sign: side * end })
       rod(boar || canine ? hoof : coat, u, back * 0.45, v, depth, back * 0.88, depth, side * 0.075)
       rod(hoof, u + 0.024 * side, 0.066, v, depth * 1.13, 0.14, depth * 1.11)
     }
+    active = rig.head
     add(black, 0.952, y + 0.045, 0.18 * side, 0.07, 0.07, 0.064)
     add(cream, 0.968, y + 0.063, 0.203 * side, 0.022, 0.022, 0.022)
     add(canine ? black : face, 0.76, y + 0.22, 0.15 * side, 0.16, canine ? 0.3 : 0.21, 0.128, 0.3, 'pine')
@@ -199,4 +208,156 @@ function animal(b, type, x, z, a, i, scale) {
         rod(antler, 0.78 - j * 0.12, y + 0.43 + j * 0.154, 0.145 * side, 0.044, 0.27, 0.046, -0.49)
     }
   }
+  return { size, back }
+}
+
+const turn = 2 * Math.PI
+// Run along a small ellipse, easing to a halt once per lap. Neighbouring herd
+// members share a pace but have different strides, sizes and grazing phases.
+export function walkingPose(clock, offset = 0, period = 34) {
+  const cycle = (clock / period + offset) % 1
+  const walk = Math.min(1, cycle / 0.76)
+  const arc = turn * walk - Math.sin(turn * walk)
+  const effort = (1 - Math.cos(turn * walk)) * 0.5
+  const graze = cycle <= 0.76 ? 0 : Math.sin((Math.PI * (cycle - 0.76)) / 0.24) ** 2
+  return {
+    x: 2.28 * Math.sin(arc),
+    z: -1.64 * Math.cos(arc),
+    angle: Math.atan2(1.64 * Math.sin(arc), 2.28 * Math.cos(arc)),
+    arc,
+    effort,
+    graze,
+  }
+}
+// Do not allocate meshes for unvisited clearings.
+function animated(x, z, build) {
+  const group = new T.Group()
+  group.visible = false
+  let frame
+  return {
+    group,
+    update(view, t) {
+      group.visible = view.d < 510 && Math.hypot(view.x - x, view.z - z) < Math.max(92, view.d * 1.35)
+      if (!group.visible) return
+      frame ??= build(group)
+      frame(t)
+    },
+  }
+}
+function joint(root, batch, x, y, z) {
+  const pivot = new T.Group(),
+    parts = new T.Group()
+  pivot.position.set(x, y, z)
+  parts.position.set(-x, -y, -z)
+  batch.finish(parts)
+  pivot.add(parts)
+  root.add(pivot)
+  return pivot
+}
+function walker(type, x, z, i, scale, phase, id) {
+  return animated(x, z, (root) => {
+    const body = new Batch(),
+      rig = { head: new Batch(), legs: [] }
+    const { size, back } = animal(body, type, i, scale, rig)
+    const torso = new T.Group()
+    body.finish(torso)
+    root.add(torso)
+    const neck = joint(torso, rig.head, 0.43 * size, 0.08 + back * size, 0)
+    const legs = rig.legs.map(({ batch, u, sign }) => [
+      joint(root, batch, u * size, 0.08 + 0.87 * back * size, 0),
+      sign,
+    ])
+    const hunter = type === 'fox' || type === 'wolf'
+    const period = hunter ? 22 : 31 + phase * 6
+    // Offset the direction and rest times without letting neighbours drift apart.
+    const bearing = (id - 0.5) * 0.49
+    const c = Math.cos(bearing),
+      s = Math.sin(bearing)
+    const grazingAngle =
+      type === 'horse' || type === 'deer' || type === 'roe'
+        ? 1.66
+        : hunter
+          ? 0.53
+          : type === 'boar'
+            ? 1.02
+            : 1.36
+    return (t) => {
+      const p = walkingPose(t, phase + 0.037 * (id - 0.5), period)
+      const px = x + p.x * c - p.z * s,
+        pz = z + p.x * s + p.z * c
+      const stride = p.arc * Math.round(12 / (size * back)) + turn * id
+      const swing = Math.sin(stride) * Math.sqrt(p.effort)
+      root.position.set(px, elevationAt(px, pz), pz)
+      root.rotation.y = -p.angle - bearing
+      torso.position.y = size * (0.018 * swing * swing + 0.006 * Math.sin(2 * t + id))
+      neck.rotation.z = 0.048 * Math.sin(t * 2 + id * 8) - p.graze * grazingAngle + 0.033 * swing
+      neck.rotation.y = 0.17 * Math.sin(t * 0.92 + id * 15)
+      for (const [leg, sign] of legs) {
+        leg.rotation.z = sign * 0.33 * swing
+        leg.position.y =
+          0.08 + 0.87 * back * size + size * 0.09 * Math.max(0, sign * Math.cos(stride)) * p.effort
+      }
+    }
+  })
+}
+export function flock(x, z, water, seed) {
+  const random = generator(seed),
+    start = turn * random()
+  const n = water ? 4 : 1 + (random() > 0.79 ? 1 : 0)
+  return animated(x, z, (root) => {
+    const birds = []
+    for (let i = 0; i < n; i++) {
+      const body = new T.Group(),
+        b = new Batch(),
+        wings = []
+      const dark = water ? 0x2d3e48 : 0x492f25,
+        feather = water ? 0xb7bbb4 : 0x916238
+      const breast = water ? 0xf9eedf : 0xd9b486
+      b.add('ball', breast, 0, 0, 0, 0.79, 0.27, 0.25)
+      b.add('ball', feather, -0.05, 0.053, 0, 0.69, 0.19, 0.26)
+      b.add('ball', dark, -0.41, 0.039, 0, 0.31, 0.069, 0.29)
+      const reach = water ? 0.58 : 0.329
+      if (water) b.add('ball', breast, 0.4, 0.092, 0, 0.48, 0.118, 0.123, 0.23)
+      b.add('ball', dark, reach, 0.144, 0, 0.22, 0.187, 0.178)
+      b.add('ball', 0xed982c, reach + 0.12, 0.132, 0, 0.183, 0.076, 0.087)
+      for (const s of [-1, 1]) {
+        b.add('ball', breast, reach + 0.027, 0.14, 0.077 * s, 0.099, 0.063, 0.029)
+        b.add('ball', 0x161b22, reach + 0.053, 0.166, 0.074 * s, 0.035, 0.035, 0.029)
+        const wing = new Batch()
+        wing.add('ball', feather, 0, 0.044, 0.31 * s, 0.425, 0.087, 0.647)
+        wing.add('ball', dark, -0.089, 0.023, 0.69 * s, 0.32, 0.067, 0.526, s * 0.32)
+        for (let j = 0; j < 4; j++)
+          wing.add(
+            'ball',
+            dark,
+            -0.222 + 0.074 * j,
+            0.015,
+            s * (0.814 + 0.025 * j),
+            0.094,
+            0.036,
+            0.311,
+            s * (0.52 - j * 0.13),
+          )
+        wings.push([joint(body, wing, 0, 0.04, s * 0.08), s])
+      }
+      b.finish(body, false)
+      root.add(body)
+      birds.push({ body, wings, phase: turn * random() })
+    }
+    return (t) => {
+      const a = t * (water ? 0.34 : 0.24) + start
+      for (const [i, { body, wings, phase }] of birds.entries()) {
+        const v = a - 0.145 * Math.ceil(i / 2),
+          r = (water ? 14 : 23) + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 1.61
+        const px = x + r * Math.sin(v),
+          pz = z - r * 0.83 * Math.cos(v)
+        body.position.set(px, elevationAt(x, z) + (water ? 6.7 : 23) + Math.sin(v * 2) + i * 0.26, pz)
+        body.rotation.set(0.24, -Math.atan2(0.83 * Math.sin(v), Math.cos(v)), 0.028 * Math.cos(v * 2), 'YXZ')
+        const flap =
+          Math.sin(t * (water ? 12 : 8.6) + phase) *
+          Math.min(1, Math.max(0, Math.sin(t * 1.25 + phase) + (water ? 0.67 : 0.04)))
+        for (const [wing, sign] of wings) wing.rotation.x = -sign * (0.155 + 0.64 * flap)
+      }
+    }
+  })
 }
