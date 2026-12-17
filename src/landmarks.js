@@ -188,7 +188,9 @@ export function landmarks(scene) {
   b.box(0xe7d8bd, 33, 0.045, 121, 139, 0.1, 41, -0.04)
   for (let i = 0; i < 5; i++) {
     const x = 9 + i * 8
-    b.box(cream, x, 1, 117, 1.65, 1.5, 17, 0.42)
+    b.box(cream, x, 0.22, 117, 1.65, 0.25, 17, 0.42)
+    b.box(steel, x - 3.1, 2.4, 124, 0.12, 4.59, 0.12)
+    b.box(0x244375, x - 3.1, 4.55, 123.91, 1.94, 1.43, 0.14)
     b.box(steel, x, 3, 117, 0.38, 5, 0.38)
     b.box(0x35768f, x, 5.4, 117, 3.6, 0.5, 16, 0.42)
   }
@@ -427,7 +429,7 @@ function dressStation(b, station, board) {
   clock.position.set(104, 17.45, 93.5)
   station.add(clock)
   for (let i = 0; i < 5; i++) {
-    const x = 3 + i * 8.15
+    const x = 5.9 + i * 8
     board(station, 'B' + (i + 1), x, 4.55, 124, 1.84, 1.34)
   }
 }

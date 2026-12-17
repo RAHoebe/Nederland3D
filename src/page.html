@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="application-name" content="Nederland3D">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src https://gateway.apiportal.ns.nl">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src https://gateway.apiportal.ns.nl https://api.pdok.nl">
 <title>Nederland3D · Spoor en stad</title>
 <style>/*STYLE*/</style>
 </head>
@@ -14,7 +14,7 @@
 <div id="loading">Nederland3D wordt opgebouwd…</div>
 <div id="labels"></div>
 <div class="float" id="legend" hidden><span>Snelweg</span><span>Spoor</span><span id="legendTrains" hidden>NS live</span></div>
-<div class="float" id="location"><button id="area" title="Kies een plaats">Amersfoort</button><span id="scale"></span></div>
+<div class="float" id="location"><button id="area" title="Kies een plaats">Nederland</button><span id="scale"></span></div>
 <header class="float">
   <svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="14" fill="#08766e"/><path d="M6 22 17 11l8 7 5-4 7 7-11 10-10-6-5 3z" fill="#aff190"/><path d="M6 22v6l10 6 10-3-10-6-5 3z" fill="#ffb747"/><path d="m6 22 10 5 10-6 10 3" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="27" cy="10" r="4" fill="#ffb448"/></svg>
   <div><h1>Nederland<span>3D</span></h1><div id="status">Simulatie</div></div>
@@ -23,7 +23,7 @@
   <button id="station" data-icon="train" aria-pressed="true">Station</button>
   <button id="city" data-icon="city">Centrum</button>
   <button id="motorway" data-icon="road">Snelweg</button>
-  <button id="hoevelaken" data-icon="bridge">Regio</button>
+  <button id="region" data-icon="bridge">Regio</button>
   <button id="overview" data-icon="map">Nederland</button>
 </nav>
 <div class="float" id="actions">
@@ -53,8 +53,11 @@
 <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-bijdragers</a>
 <dialog id="places" aria-labelledby="placesTitle">
   <div class="row"><h2 id="placesTitle">Verken Nederland</h2><button id="exitPlaces" data-icon="close" aria-label="Sluiten"></button></div>
-  <input id="filter" type="search" placeholder="Zoek een plaats, station of gebouw…" aria-label="Zoek plaats, station of gebouw">
+  <input id="filter" type="search" placeholder="Zoek plaats, halte, straat, adres of coördinaten…" aria-label="Zoek in heel Nederland">
+  <button type="button" id="lookup" hidden>Zoek adres of postcode online bij PDOK</button>
+  <div id="onlineResults" aria-live="polite"></div>
   <div id="options"></div>
+  <div id="moreResults" aria-live="polite"></div>
 </dialog>
 <dialog id="panel" aria-labelledby="heading">
   <div class="row"><h2 id="heading">Databronnen</h2><button id="close" data-icon="close" aria-label="Sluiten"></button></div>
@@ -113,6 +116,9 @@
 <script id="models" type="application/octet-stream">MODEL_DATA</script>
 <script id="busData" type="application/octet-stream">BUS_DATA</script>
 <script id="data" type="application/octet-stream">MAP_DATA</script>
+<script id="bushaltes" type="application/octet-stream">BUSHALTE_DATA</script>
+<script id="gazetteer" type="application/octet-stream">GAZETTEER_DATA</script>
+<script id="searchWorker" type="text/plain">ZOEK_CODE</script>
 <script id="feeds" type="text/plain">WORKER_CODE</script>
 <script>/*BUNDLE*/</script>
 <!-- LICENSES -->

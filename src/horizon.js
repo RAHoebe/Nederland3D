@@ -1,3 +1,4 @@
+import { OVERVIEW_DISTANCE } from './mapScale.js'
 import * as T from 'three'
 import { gunzipSync } from 'fflate'
 
@@ -54,7 +55,7 @@ export function skyline(scene) {
             const w = raw[i + 4],
               l = raw[i + 5],
               h = raw[i + 7]
-            if (d < 6100 && Math.hypot(px - x, pz - z) < 2300) continue
+            if (d < OVERVIEW_DISTANCE && Math.hypot(px - x, pz - z) < 2300) continue
             if (blocks.count >= blocks.instanceMatrix.count) break
             transform.makeRotationY((-raw[i + 6] * Math.PI) / 255)
             transform.scale(size.set(w * 1.14, h * factor, l * 1.14)).setPosition(px, (h * factor) / 2, pz)

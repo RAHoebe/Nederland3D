@@ -1,3 +1,5 @@
+import { roadLanes } from './busLane.js'
+import { OVERVIEW_DISTANCE } from './mapScale.js'
 import * as T from 'three'
 import { gunzipSync, strFromU8 } from 'fflate'
 import { Batch, Path, generator } from './geometry.js'
@@ -5,15 +7,16 @@ import { town, detail } from './world.js'
 import { gardenSpace, parking } from './grounds.js'
 import { holidayPark, inPark } from './locality.js'
 import { platforms } from './platforms.js'
-import { cityBlocks } from './district.js'
+import { cityBlocks, gardens } from './district.js'
 import { buildPlaces } from './architecture.js'
 import { attractions, heritage } from './attractions.js'
 
 export const inCore = (x, z) => x > -2180 && x < 5320 && z > -3840 && z < 1670
 export const inRegion = (x, z) => x > -145000 && x < 129000 && z > -161000 && z < 162000
 const terrain = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+const landMaterial = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, depthWrite: false })
 const shades = [
-  0, 0x378ca0, 0x5d9c50, 0xa18b92, 0xeccd8f, 0x71a879, 0x99c25a, 0x94bd54, 0xc0c866, 0x74af54, 0xd4c19e,
+  0, 0x378ca0, 0x5d9c50, 0xa18b92, 0xeccd8f, 0x71a879, 0x99c25a, 0x94bd54, 0xc0c866, 0x74af54, 0xa9c97c,
   0xb7b5a8, 0x61aa58, 0x8c9497, 0x7fbb5e,
 ]
 const roadWidths = [10.8, 5.5, 9, 5.5, 8, 5.5, 7.8, 5, 6.6, 4.7, 5.8, 4, 5.5, 6, 6, 2.4, 1.8, 1.6, 4.2]
@@ -38,10 +41,14 @@ export function unpackCell(encoded) {
   const [features, outlines] = JSON.parse(strFromU8(raw.subarray(length + 4)))
   return { blocks, features, outlines }
 }
-function groundMesh(features, group, seed, trees, tx, tz) {
+function groundMesh(features, group, seed, trees, tx, tz, distant = false) {
+  // Separate land from elevated roads. Draw the fills from broad land use to
+  // local vegetation, water and parking without touching the 3D depth buffer.
+  const fills = new Map(),
+    roads = []
   const positions = [],
     colors = [],
-    indices = [],
+    indices = roads,
     tone = new T.Color()
   function vertex(x, y, z) {
     positions.push(x, y, z)
@@ -66,7 +73,8 @@ function groundMesh(features, group, seed, trees, tx, tz) {
     corridors = []
   // A tile owns its own streets and houses. Only visible tiles reach the GPU.
   for (const [k, pts] of features) {
-    if (k === 20 || k === 40) {
+    if (distant && k > 30 && k < 40) continue
+    if (!distant && (k === 20 || k === 40)) {
       const px = pts.map((p) => p[0]),
         pz = pts.map((p) => p[1])
       corridors.push({
@@ -80,6 +88,9 @@ function groundMesh(features, group, seed, trees, tx, tz) {
     }
     if (k < 20) {
       if (pts.length < 4) continue
+      const priority = k === 10 || k === 11 ? k - 11 : k === 1 ? 15 : k === 13 ? 16 : k
+      if (!fills.has(priority)) fills.set(priority, [])
+      const fill = fills.get(priority)
       const ring = pts.slice(0, -1).map(([x, z]) => new T.Vector2(x, z))
       const h = k === 13 ? 0.096 : k === 1 ? 0.085 : k === 10 || k === 11 ? 0.005 : 0.012 + 0.004 * k
       const first = positions.length / 3
@@ -87,8 +98,8 @@ function groundMesh(features, group, seed, trees, tx, tz) {
       if (k === 8 || k === 7) tone.multiplyScalar(0.84 + 0.25 * seed())
       for (const { x, y } of ring) vertex(x, h, y)
       for (const tri of T.ShapeUtils.triangulateShape(ring, [])) {
-        for (const v of tri) indices.push(first + v)
-        if (k !== 2 && k !== 9) continue
+        for (const v of tri) fill.push(first + v)
+        if (distant || (k !== 2 && k !== 9)) continue
         const [a, b, c] = tri.map((i) => ring[i])
         const forest = Math.abs(tx - 19) <= 1 && Math.abs(tz - 9) <= 1
         const n = Math.min(
@@ -131,20 +142,36 @@ function groundMesh(features, group, seed, trees, tx, tz) {
       )
       if (k < 27) strip(pts, 0.15, 0.149, 0xffeed3)
       if (k === 20) for (const side of [-1, 1]) strip(pts, 0.22, 0.151, 0xfff0cc, side * 4.74)
-      if (k !== 34 && k !== 20 && k !== 21 && k !== 38) {
+      if (!distant && k !== 34 && k !== 20 && k !== 21 && k !== 38) {
         const path = new Path(pts)
         if (path.length > 35) moving.push({ path, kind: k, seed: seed() })
       }
     }
   }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  geo.setIndex(indices)
-  geo.computeVertexNormals()
-  const mesh = new T.Mesh(geo, terrain)
-  mesh.receiveShadow = true
-  group.add(mesh)
+  const position = new T.Float32BufferAttribute(positions, 3)
+  const color = new T.Float32BufferAttribute(colors, 3)
+  function layer(index, material, order) {
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', position)
+    geo.setAttribute('color', color)
+    geo.setIndex(index)
+    geo.computeVertexNormals()
+    const m = new T.Mesh(geo, material)
+    m.renderOrder = order
+    m.receiveShadow = true
+    group.add(m)
+    return m
+  }
+  for (const broad of [true, false]) {
+    const list = [...fills.keys()].filter((k) => k < 1 === broad).sort((a, b) => a - b)
+    if (list.length)
+      layer(
+        list.flatMap((k) => fills.get(k)),
+        landMaterial,
+        broad ? -60 : -52,
+      )
+  }
+  const mesh = layer(indices, terrain, 0)
   const obstructs = (x, z, r = 0) =>
     corridors.some((c) => {
       const limit = r + c.margin
@@ -159,7 +186,7 @@ function release(tile) {
     if (o.isInstancedMesh) o.dispose()
     else if (o.isMesh) {
       o.geometry.dispose()
-      if (o.material !== terrain) o.material.dispose()
+      if (o.material !== terrain && o.material !== landMaterial) o.material.dispose()
     }
   })
 }
@@ -204,13 +231,14 @@ export function localMap(scene, encoded) {
     document.head.append(script)
   }
   const visible = []
-  function load(tx, tz, key) {
+  function load(tx, tz, key, distant = false) {
     const { blocks, features, outlines } = unpackCell(lookup(tx, tz, key))
     const seed = generator(7531 + tx * 1777 + tz * 523)
     const group = new T.Group(),
       trees = []
     scene.add(group)
-    const { mesh, moving, obstructs } = groundMesh(features, group, seed, trees, tx, tz)
+    const { mesh, moving, obstructs } = groundMesh(features, group, seed, trees, tx, tz, distant)
+    if (distant) return { tx, tz, group, mesh, moving, parts: new Map(), distant }
     const parts = new Map()
     const part = (x, z) => {
       const u = Math.floor(x / 250),
@@ -304,21 +332,27 @@ export function localMap(scene, encoded) {
     }
     for (const t of parts.values()) {
       t.basic.finish(t.group)
+      gardens(t, t.simple, true)
       t.simple.finish(t.medium)
       t.group.add(t.medium)
       t.far.items.clear()
     }
-    return { tx, tz, group, mesh, moving, parts }
+    const lane = roadLanes(
+      features
+        .filter(([k]) => k >= 20 && (k <= 32 || k === 34 || k === 38))
+        .map(([k, p]) => [roadWidths[k - 20], p]),
+    )
+    return { tx, tz, group, mesh, moving, parts, lane }
   }
   let frame = 0
   function update(x, z, d, travelling) {
     frame++
     sights.update(x, z, Math.min(d, 2600))
     visible.length = 0
-    const radius = Math.min(2900, Math.max(1080, d * 1.35))
-    updatePlatforms(x, z, radius)
+    const radius = Math.min(5700, Math.max(1080, d * 1.35))
+    updatePlatforms(x, z, Math.min(2900, radius))
     const wanted = []
-    if (d < 8400 && !travelling && inRegion(x, z)) {
+    if (d < OVERVIEW_DISTANCE && !travelling && inRegion(x, z)) {
       for (let u = Math.floor((x - radius) / 1000); u <= Math.floor((x + radius) / 1000); u++)
         for (let v = Math.floor((z - radius) / 1000); v <= Math.floor((z + radius) / 1000); v++) {
           const key = u + ',' + v
@@ -327,17 +361,22 @@ export function localMap(scene, encoded) {
           if (r < radius + 710) wanted.push({ u, v, key, r })
         }
     }
-    let budget = 2
+    let budget = d > 3600 ? 7 : 2
     for (const { u, v, key, r } of wanted.sort((a, b) => a.r - b.r)) {
       let t = cache.get(key)
-      if (!t) {
-        if (!budget) break
-        cache.set(key, (t = load(u, v, key)))
-        budget--
+      const distant = r > 2900
+      if (!t || (t.distant && r < 2450)) {
+        if (!budget && !t) continue
+        if (budget) {
+          if (t) release(t)
+          cache.set(key, (t = load(u, v, key, distant)))
+          budget -= distant ? 0.5 : 1
+          budget = Math.max(0, budget)
+        }
       }
       t.seen = frame
       t.group.visible = true
-      if (r < 1850) visible.push(t)
+      if (r < 1850 && !t.distant) visible.push(t)
       for (const s of t.parts.values()) {
         const dist = Math.hypot(x - s.x, z - s.z)
         const close = dist < 360 && d < 740
@@ -410,5 +449,17 @@ export function localMap(scene, encoded) {
         }
       }
   }
-  return { update, traffic }
+  function lane(p, best) {
+    const u = Math.floor(p.x / 1000),
+      v = Math.floor(p.z / 1000)
+    for (let i = u - 1; i <= u + 1; i++)
+      for (let j = v - 1; j <= v + 1; j++) {
+        if (p.x < i * 1000 - 18 || p.x > i * 1000 + 1018 || p.z < j * 1000 - 18 || p.z > j * 1000 + 1018)
+          continue
+        const t = cache.get(i + ',' + j)
+        if (t?.lane) best = t.lane(p, best)
+      }
+    return best
+  }
+  return { update, traffic, lane }
 }

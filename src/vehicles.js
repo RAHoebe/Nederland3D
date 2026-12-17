@@ -1,3 +1,4 @@
+import { OVERVIEW_DISTANCE } from './mapScale.js'
 import * as T from 'three'
 import { geometries, painted, dusk } from './geometry.js'
 
@@ -84,7 +85,7 @@ export function vehicles(scene, cameraState) {
       for (const mesh of pools.values()) mesh.count = 0
     },
     place(name, p, angle, phase = 0) {
-      if (view.d >= 6100) return
+      if (view.d >= OVERVIEW_DISTANCE) return
       const person = name.startsWith('wandelaar'),
         bike = name.startsWith('fiets')
       const air = name === 'vliegtuig'

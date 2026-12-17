@@ -25,10 +25,20 @@ const licenses = await Promise.all(
     async (name) => name + '\n' + (await readFile('node_modules/' + name + '/LICENSE', 'utf8')),
   ),
 )
+const search = await build({
+  entryPoints: ['src/zoekworker.js'],
+  bundle: true,
+  minify: true,
+  write: false,
+  target: 'es2022',
+})
 const feeds = await readFile('src/feeds.js', 'utf8')
 const css = await readFile('src/style.css', 'utf8')
 const html = (await readFile('src/page.html', 'utf8'))
   .replace('/*STYLE*/', () => css.replace('FONT_DATA', font.toString('base64')))
+  .replace('BUSHALTE_DATA', (await readFile('data/bushaltes.gz')).toString('base64'))
+  .replace('GAZETTEER_DATA', (await readFile('data/zoeken.json.gz')).toString('base64'))
+  .replace('ZOEK_CODE', () => search.outputFiles[0].text)
   .replace('WORKER_CODE', () => feeds)
   .replace('MODEL_DATA', models.toString('base64'))
   .replace('HORIZON_DATA', (await readFile('data/horizon.gz')).toString('base64'))

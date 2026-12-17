@@ -1,95 +1,215 @@
 import * as T from 'three'
 
-// Screen-space minimum for distant public transport. Keep the true position and heading.
-export function symbols(scene, state) {
-  const pool = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial({ fog: false }), 24000)
-  const plane = new T.Shape()
-  const outline = [
-    [-0.48, -0.29],
-    [-0.32, -0.05],
-    [-0.08, -0.06],
-    [0.12, -0.54],
-    [0.22, -0.54],
-    [0.15, -0.06],
-    [0.45, -0.05],
-    [0.56, 0],
-    [0.45, 0.05],
-    [0.15, 0.06],
-    [0.22, 0.54],
-    [0.12, 0.54],
-    [-0.08, 0.06],
-    [-0.32, 0.05],
-    [-0.48, 0.29],
-    [-0.55, 0.29],
-    [-0.48, 0],
-    [-0.55, -0.29],
-  ]
-  plane.moveTo(...outline[0])
-  for (const [x, y] of outline.slice(1)) plane.lineTo(x, y)
-  plane.closePath()
-  const jets = new T.InstancedMesh(
-    new T.ShapeGeometry(plane).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({ color: 0xffffff, side: T.DoubleSide, fog: false }),
-    1000,
-  )
-  const transform = new T.Matrix4(),
-    size = new T.Vector3(),
-    color = new T.Color()
-  for (const m of [jets, pool]) {
-    scene.add(m)
-    m.count = 0
-    m.frustumCulled = false
-    m.instanceMatrix.setUsage(T.DynamicDrawUsage)
+// Small, shaded overhead models. Paint once at high resolution, then reuse one
+// instanced quad per vehicle. The texture's long axis points along the actual route.
+function miniature(mode) {
+  const c = document.createElement('canvas'),
+    air = mode === 'flight'
+  c.width = 384
+  c.height = air ? 384 : 144
+  const g = c.getContext('2d')
+  g.scale(3, 3)
+  g.lineJoin = g.lineCap = 'round'
+  function paint(fill, line, width) {
+    g.fillStyle = fill
+    g.fill()
+    if (line) {
+      g.lineWidth = width
+      g.strokeStyle = line
+      g.stroke()
+    }
   }
-  function symbol(m, x, y, z, length, w, angle, tint) {
-    if (m.count >= m.instanceMatrix.count) return
-    transform
-      .makeRotationY(-angle)
-      .scale(size.set(length, w * 0.68, w))
-      .setPosition(x, y, z)
-    m.setMatrixAt(m.count, transform)
-    if (tint) m.setColorAt(m.count, color.setHex(tint))
-    m.count++
+  function box(x, y, w, h, r, ...args) {
+    g.beginPath()
+    g.roundRect(x, y, w, h, r)
+    paint(...args)
+  }
+  function poly(points, ...args) {
+    g.beginPath()
+    for (const [x, y] of points) g.lineTo(x, y)
+    g.closePath()
+    paint(...args)
+  }
+  function grad(y, h, colors) {
+    const fill = g.createLinearGradient(0, y, 0, y + h)
+    colors.forEach((v, i) => fill.addColorStop(i / (colors.length - 1), v))
+    return fill
+  }
+  const dark = '#142d42',
+    glass = '#235069'
+  g.shadowColor = '#17233199'
+  g.shadowBlur = 9
+  g.shadowOffsetY = 7
+  if (air) {
+    const outline = [
+      [8, 34],
+      [15, 34],
+      [31, 55],
+      [49, 55],
+      [76, 5],
+      [84, 5],
+      [71, 55],
+      [105, 55],
+      [117, 59],
+      [123, 64],
+      [117, 69],
+      [105, 73],
+      [71, 73],
+      [84, 123],
+      [76, 123],
+      [49, 73],
+      [31, 73],
+      [15, 94],
+      [8, 94],
+      [15, 64],
+    ]
+    poly(outline, grad(5, 118, ['#98bac7', '#fff', '#dde5ed', '#81a5c1']), dark, 3.8)
+    g.shadowColor = 'transparent'
+    for (const dir of [-1, 1]) {
+      g.save()
+      g.translate(0, 64)
+      g.scale(1, dir)
+      box(61, 26, 19, 9, 4, grad(26, 9, ['#147cc7', '#46bdea', '#134b83']), dark, 2)
+      poly(
+        [
+          [8, 30],
+          [15, 30],
+          [31, 8],
+          [16, 8],
+        ],
+        '#0376c7',
+      )
+      poly(
+        [
+          [76, 58],
+          [84, 58],
+          [82, 51],
+          [72, 51],
+        ],
+        '#088bce',
+      )
+      g.restore()
+    }
+    box(15, 55, 106, 18, 9, grad(55, 18, ['#b1d1dc', 'white', '#e8f4f4', '#7b9db9']))
+    poly(
+      [
+        [8, 64],
+        [26, 58],
+        [47, 64],
+        [26, 70],
+      ],
+      '#0878b5',
+    )
+    poly(
+      [
+        [104, 57],
+        [113, 59],
+        [116, 64],
+        [113, 69],
+        [104, 71],
+        [108, 64],
+      ],
+      dark,
+    )
+  } else {
+    const train = mode === 'train',
+      bus = mode === 'bus'
+    const [top, side, band] = {
+      train: ['#ffda39', '#ee9e09', '#1b5098'],
+      bus: ['#59f3cd', '#039786', '#007466'],
+      metro: ['#8ad6ff', '#368ed6', '#214792'],
+      tram: ['#ff8b67', '#dc463d', '#ab363d'],
+    }[mode]
+    const n = bus ? 1 : train ? 2 : 3,
+      width = 118 / n
+    box(4, 6, 120, 36, 13, dark, '#fffae5', 2.4)
+    g.shadowColor = 'transparent'
+    for (let i = 0; i < n; i++) {
+      const left = 5 + width * i
+      box(left, 7, width - 1.6, 33, 10, grad(7, 33, [top, side, band, side]))
+      box(left + 1, 10, width - 3.6, 24, 7, grad(10, 24, [glass, dark, glass, dark]))
+      for (let x = left + 12; x < left + width - 7; x += 11) box(x, 10, 2.1, 24, 1, band)
+      box(left + 7, 12, width - 16, 15, 4, grad(12, 15, ['#fff9cf', top, top, side]))
+      if (!train) {
+        box(left + width * 0.29, 14, width * 0.27, 10, 2, '#b3c9cc', '#56798c', 1.4)
+        for (let q = 0; q < 3; q++) box(left + width * 0.31 + q * width * 0.078, 15, 2, 7, 0.75, glass)
+      }
+      box(left + 4, 35, width - 10, 2.5, 1, top)
+    }
+    box(111, 11, 8, 21, 4, glass, dark, 2)
+    box(114, 12, 3, 11, 1, '#8dc6df')
+    for (const y of [10, 30]) box(116, y, 4.6, 4.5, 2, '#fffada')
+    if (bus) box(15, 13, 16, 13, 3, '#ecfff7')
+  }
+  const texture = new T.CanvasTexture(c)
+  texture.colorSpace = T.SRGBColorSpace
+  texture.anisotropy = 4
+  return texture
+}
+export function symbols(scene, state) {
+  const pools = new Map(),
+    transform = new T.Matrix4(),
+    size = new T.Vector3()
+  function pool(mode) {
+    if (!pools.has(mode)) {
+      const mat = new T.MeshBasicMaterial({
+        map: miniature(mode),
+        fog: false,
+        transparent: true,
+        depthWrite: false,
+        depthTest: false,
+      })
+      const mesh = new T.InstancedMesh(
+        new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+        mat,
+        mode === 'bus' ? 6500 : 1200,
+      )
+      mesh.frustumCulled = false
+      mesh.renderOrder = mode === 'flight' ? 53 : mode === 'train' ? 52 : 51
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      mesh.count = 0
+      scene.add(mesh)
+      pools.set(mode, mesh)
+    }
+    return pools.get(mode)
   }
   return (view, targets) => {
-    pool.count = jets.count = 0
-    if (state.enlarge && view.d > 1000) {
-      const u = (view.d / Math.max(540, innerHeight)) * Math.max(0.23, Math.min(1, 14000 / view.d))
-      for (const p of targets.values()) {
-        if (
-          !['train', 'bus', 'flight'].includes(p.kind) ||
-          Math.hypot(view.x - p.x, view.z - p.z) > view.d * 2.7
-        )
-          continue
-        const train = p.kind === 'train',
-          flight = p.kind === 'flight'
-        const w = u * state.factor * (train ? 2.45 : 1.75)
-        if (w < 3.6 && view.d < 5600 && !flight) continue
-        const h = Math.max(9, u * 9) + (flight ? p.y : 0)
-        if (flight) {
-          const l = w * 5.2
-          if (l > 28) symbol(jets, p.x, h + 2 * w, p.z, l, l, p.angle)
-          continue
-        }
-        const l = w * (train ? 3.7 : 2.5)
-        symbol(pool, p.x, h, p.z, l, w * 1.35, p.angle, 0x203846)
-        symbol(
-          pool,
-          p.x,
-          h + w * 0.47,
-          p.z,
-          l * 0.88,
-          w * 0.84,
-          p.angle,
-          train ? 0xffcc30 : p.mode === 'metro' ? 0x71a4ff : p.mode === 'tram' ? 0xf36c66 : 0x5ffadb,
-        )
+    for (const m of pools.values()) m.count = 0
+    if (!state.enlarge || view.d <= 1000) return
+    const unit = view.d / Math.max(520, innerHeight)
+    const density = Math.max(0.38, Math.min(1, (18000 / view.d) ** 0.45))
+    const occupied = new Set()
+    for (const p of targets.values()) {
+      if (
+        !['train', 'bus', 'flight'].includes(p.kind) ||
+        Math.hypot(view.x - p.x, view.z - p.z) > view.d * 2.7
+      )
+        continue
+      const air = p.kind === 'flight',
+        train = p.kind === 'train'
+      const mode = p.kind === 'bus' ? p.mode || 'bus' : p.kind
+      const length =
+        unit *
+        state.factor *
+        Math.max(0.61, density) *
+        (air ? 13.5 : train ? 14 : mode === 'bus' ? 8.55 : 11.2)
+      if ((!air && length < (train ? 76 : 17)) || (air && length < 33)) continue
+      const angle = Number.isFinite(p.angle) ? p.angle : 0
+      if (view.d > 4700) {
+        const cell = unit * density * (air ? 28 : train ? 24 : 23) * Math.max(1, (view.d / 32000) ** 0.55)
+        const id = mode + ':' + Math.floor(p.x / cell) + ',' + Math.floor(p.z / cell)
+        if (occupied.has(id)) continue
+        occupied.add(id)
       }
+      const m = pool(mode)
+      if (m.count >= m.instanceMatrix.count) continue
+      transform
+        .makeRotationY(-angle)
+        .scale(size.set(length, 1, air ? length : length * (mode === 'bus' ? 0.51 : 0.38)))
+        .setPosition(p.x, air ? p.y || 0 : 5, p.z)
+      m.setMatrixAt(m.count++, transform)
     }
-    for (const m of [pool, jets]) {
-      if (!m.count) continue
-      m.instanceMatrix.needsUpdate = true
-      if (m.instanceColor) m.instanceColor.needsUpdate = true
-    }
+    for (const m of pools.values()) if (m.count) m.instanceMatrix.needsUpdate = true
   }
 }
 export function routeLabels(state, focus) {

@@ -1,0 +1,2 @@
+export const OVERVIEW_DISTANCE = 12200
+export const BACKDROP_DISTANCE = 4500

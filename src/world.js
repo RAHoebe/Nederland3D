@@ -17,7 +17,7 @@ const leaves = [
   0x69ac3d, 0x88be37, 0x469351, 0x4a9f3c, 0xa1c93d, 0x317d4c, 0x6da843, 0x6ca936, 0xacc448, 0x88aa33,
   0x409a45, 0x4da549, 0x91bd3f, 0xffadb3,
 ]
-const colors = [0x358e9d, 0x62a146, 0xb6d95a, 0xd9d569, 0x97cf57, 0x92ca52, 0xbfb698, 0xd6b698]
+const colors = [0x358e9d, 0x62a146, 0xb6d95a, 0xd9d569, 0x97cf57, 0x92ca52, 0xa8c67d, 0xd6b698]
 const terrain = grain(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
 
 function landscape(scene, data) {
@@ -25,7 +25,10 @@ function landscape(scene, data) {
     tint = [],
     indices = []
   const color = new T.Color()
-  for (const [kind, points] of data.land) {
+  // Paint flat fills in deterministic order. Millimetre offsets between overlapping
+  // polygons are below the depth buffer's resolution at city scale.
+  const order = [8, 2, 3, 4, 5, 6, 1, 0]
+  for (const [kind, points] of [...data.land].sort(([i], [j]) => order[i] - order[j])) {
     if (points.length < 3) continue
     const base = pos.length / 3
     color.setHex(colors[kind])
@@ -43,14 +46,21 @@ function landscape(scene, data) {
   geo.setAttribute('color', new T.Float32BufferAttribute(tint, 3))
   geo.setIndex(indices)
   geo.computeVertexNormals()
-  const mesh = new T.Mesh(geo, terrain)
+  const mesh = new T.Mesh(
+    geo,
+    grain(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, depthWrite: false })),
+  )
+  mesh.renderOrder = -56
   mesh.receiveShadow = true
   scene.add(mesh)
   const ground = new T.Mesh(
-    new T.PlaneGeometry(26000, 26000, 180, 180),
+    new T.PlaneGeometry(7500, 5510, 80, 60),
     grain(new T.MeshLambertMaterial({ color: 0x91c75c })),
   )
   ground.rotation.x = -Math.PI / 2
+  ground.position.set(1570, 0, -1085)
+  ground.renderOrder = -70
+  ground.material.depthWrite = false
   ground.receiveShadow = true
   scene.add(ground)
 }
@@ -363,13 +373,23 @@ export function buildWorld(scene, data, inventory) {
   shopfronts(data, getTile)
   const custom = locality(data, getTile)
   const shapes = cityBlocks(scene, data, getTile)
-  const garden = gardenSpace(data.blocks, [...data.roads, ...data.rail.map((p) => [4, p])])
+  const garden = gardenSpace(data.blocks, [
+    ...data.roads.map(([w, p]) => [Math.abs(w), p]),
+    ...data.rail.map((p) => [5, p]),
+    ...data.streets.filter(([k]) => k !== 'auto').map(([, p]) => [2.2, p]),
+    ...data.land.filter(([k]) => k === 0).map(([, p]) => [1, p]),
+  ])
   for (const id of custom) shapes.add(id)
   for (const id of data.moorings) shapes.add(id)
-  for (const [id, sign] of data.gardens) {
-    const row = data.blocks[id]
-    if (custom.has(id)) continue
-    const length = garden(id, sign)
+  const preferred = new Map(data.gardens)
+  for (const [id, row] of data.blocks.entries()) {
+    if (!row[6] || custom.has(id) || sites.replaced.has(id) || Math.hypot(row[0] - 108, row[1] - 375) < 97)
+      continue
+    const side = preferred.get(id) || 1
+    const front = garden(id, side),
+      back = garden(id, -side)
+    const sign = (front >= 2.6 && preferred.has(id)) || front >= back ? side : -side
+    const length = sign === side ? front : back
     if (length >= 2.6) getTile(row[0], row[1]).gardens.push([row, id, sign, length])
   }
   data.blocks.forEach((block, i) => {
@@ -396,6 +416,7 @@ export function buildWorld(scene, data, inventory) {
   }
   for (const tile of tiles.values()) {
     tile.basic.finish(tile.group)
+    gardens(tile, tile.simple, true)
     tile.simple.finish(tile.medium)
     tile.group.add(tile.medium)
     tile.far.finish(tile.low, false)

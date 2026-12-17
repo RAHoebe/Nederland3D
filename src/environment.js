@@ -53,7 +53,7 @@ export function skyDome(scene) {
     }),
   )
   mesh.frustumCulled = false
-  mesh.renderOrder = -2
+  mesh.renderOrder = -100
   scene.add(mesh)
 }
 

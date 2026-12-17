@@ -147,7 +147,7 @@ export function cityBlocks(scene, data, getTile) {
   return used
 }
 
-export function gardens(tile, b) {
+export function gardens(tile, b, simple = false) {
   for (const [[x, z, w, d, a], id, sign, depth = 6] of tile.gardens) {
     if (depth < 2.6) continue
     const c = Math.cos(a),
@@ -161,9 +161,15 @@ export function gardens(tile, b) {
       b.add(type, col, x + i * c - j * s, y, z + i * s + j * c, W, H, D, a)
     }
     const random = generator(623 * id)
-    const lawn = 0x70a840,
+    const lawn = [0x76ad46, 0x8dbf5e, 0x75b653, 0x99bf59, 0x71a44a][id % 5],
       hedge = 0x41733d
-    add('box', lawn, 0, 3.24, 0.099, w * 0.93, 0.096, 5.1)
+    add('box', lawn, 0, 3.24, 0.087 + 0.002 * (id % 7), w * 0.98, 0.08, 5.37)
+    if (simple) {
+      add('box', hedge, 0, 5.57, 0.58, w * 0.96, 1.04, 0.4)
+      if (depth > 4 && id % 3)
+        add('ball', id % 8 ? 0x508c40 : 0xf7a5a9, w * 0.19, 4.14, 1.95, 2.15, 3.42, 2.1)
+      continue
+    }
     add('box', 0xd1b490, -w * 0.16, 1.76, 0.165, w * 0.59, 0.09, 2.1)
     add('box', hedge, 0, 5.57, 0.58, w * 0.96, 1.04, 0.4)
     add('box', id % 3 ? hedge : 0xa07a54, -w * 0.446, 3.27, 0.64, 0.27, 1.21, 4.49)

@@ -1,3 +1,6 @@
+import { stopSigns } from './busSigns.js'
+import { roadLanes, onRoad, timetable } from './busLane.js'
+import { OVERVIEW_DISTANCE } from './mapScale.js'
 import { symbols } from './symbols.js'
 import { motorways } from './motorways.js'
 import { streetLevel } from './crossings.js'
@@ -25,10 +28,97 @@ export function motion(scene, data, state, cameraState, local, atlas) {
     lineFor('6', 13741, -2640),
     lineFor('4', 3287),
   ]
-  const lines = data.bus.map((p) => new Path(p))
-  const busesLive = busNetwork(data)
-  let regionalBuses
-  const coreBus = (p) => p.x > -2180 && p.x < 5320 && p.z > -3840 && p.z < 1670
+  const centreLanes = roadLanes([...data.roads, ...data.a28.map((p) => [13.8, p])])
+  const lookup = (p) => local.lane(p, centreLanes(p))
+  const signs = stopSigns(scene, data.sites, lookup)
+  const busPose = (path, d, sign, p) => {
+    const view = cameraState()
+    if (view.d >= 3800 || Math.hypot(view.x - p.x, view.z - p.z) > 2180) return p
+    const road = onRoad(path, d, sign, lookup)
+    if (!road) return null
+    if (road.express) {
+      road.y = 0.36 + elevation(road.z)
+      const dz = Math.sin(road.angle) * 2
+      road.pitch = Math.atan2(elevation(road.z + dz) - elevation(road.z - dz), 4)
+      return road
+    }
+    return streetLevel(road)
+  }
+  let regionalBuses, regionalLines, planned
+  function linesNL() {
+    if (!regionalLines) {
+      regionalLines = data.loadBuses()
+      atlas.busRoads(regionalLines.routes)
+    }
+    return regionalLines
+  }
+  // Simulated departures use directional GTFS shapes and their actual sequence of stops.
+  function simulation() {
+    const routes = []
+    const seen = new Set()
+    for (const [index, [base, dir, label, to, parts, type]] of linesNL().routes.entries()) {
+      if (seen.has(base + ':' + dir) || !parts.length || (type === 3 && !data.calls[index]?.length)) continue
+      const points = parts.reduce((a, b) => (a.length > b.length ? a : b))
+      if (points.length < 2) continue
+      const path = new Path(points)
+      if (path.length < 450 || path.length > 100000) continue
+      seen.add(base + ':' + dir)
+      const mode = type === 0 ? 'tram' : type === 1 ? 'metro' : 'bus'
+      const name = mode === 'metro' ? 'Metro' : mode === 'tram' ? 'Tram' : 'Bus'
+      const speed = mode === 'metro' ? 14 : mode === 'tram' ? 8 : 7
+      const service = timetable(path.length, speed, data.calls[index])
+      const n = Math.min(7, Math.ceil(path.length / 4900))
+      const middle = path.at(path.length / 2)
+      const seed = generator(30271 * routes.length)()
+      for (let i = 0; i < n; i++)
+        routes.push({
+          id: 'sim:' + base + ':' + dir + ':' + i,
+          service,
+          mode,
+          path,
+          label,
+          to,
+          name,
+          middle,
+          offset: service.duration * (seed + i / n),
+        })
+    }
+    return routes
+  }
+  function simulateArea() {
+    const view = cameraState()
+    planned ??= simulation()
+    const range = Math.max(1300, view.d * 1.65)
+    for (const { id, mode, path, label, to, name, service, middle, offset } of planned) {
+      if (Math.hypot(middle.x - view.x, middle.z - view.z) > range + path.length / 2) continue
+      const { d, stop, speed } = service.at(offset + clock)
+      let p = along(path, d, 0)
+      if (Math.hypot(p.x - view.x, p.z - view.z) > range || (view.d >= OVERVIEW_DISTANCE && !atlas.onLand(p)))
+        continue
+      if (mode === 'bus') {
+        p = busPose(path, d, 1, p)
+        if (!p) continue
+      }
+      if (view.d < OVERVIEW_DISTANCE) {
+        if (mode === 'bus') draw.place('bus', p, p.angle)
+        else
+          for (let j = 0; j < (mode === 'metro' ? 3 : 2) && d >= j * 16; j++) {
+            const car = along(path, d - j * 16)
+            car.scale = 0.78
+            draw.place((mode === 'metro' ? 'spr' : 'valley') + (j ? '' : 'Front'), car, car.angle)
+          }
+      }
+      targets.set(id, {
+        ...p,
+        kind: 'bus',
+        mode,
+        short: name + ' ' + label,
+        title: name + ' ' + label + ' · ' + to,
+        speed,
+        source: 'Simulatie · ' + (stop != null ? 'halte ' + data.sites[stop][3] : 'GTFS-lijnroute'),
+      })
+    }
+  }
   const central = tracks.map((t, i) => stationDistance(t, stations[i]))
   const hoevelaken = tracks.map((t) => t.project(4786, -1392).distance)
   const demo = [
@@ -42,13 +132,6 @@ export function motion(scene, data, state, cameraState, local, atlas) {
     ['spr', 1, 1, 3560],
     ['valley', 0, -1, 3300],
   ]
-  const coaches = lines.flatMap((line, i) =>
-    Array.from({ length: Math.ceil(line.length / 166) }, (_, j) => ({
-      line,
-      offset: line.project(-934, 115).distance + j * 166 - i * 41,
-      speed: 5.7 + i,
-    })),
-  )
   let wallTime = Date.now()
   let clock = 0,
     liveTrains = new Map(),
@@ -75,7 +158,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       source,
       coaches: [],
     })
-    if (cameraState().d > 6100) return
+    if (cameraState().d > OVERVIEW_DISTANCE) return
     for (let i = 0; i < count; i++) {
       const s = d + ((count - 1) / 2 - i) * 20.25 * sign
       if (s < 0 || s > route.length) continue
@@ -170,14 +253,8 @@ export function motion(scene, data, state, cameraState, local, atlas) {
   function buses(dt) {
     if (lastOV !== state.ov) {
       lastOV = state.ov
-      busesLive.update((lastOV || []).filter(coreBus), clock, state.auto)
-      if (lastOV && !regionalBuses)
-        regionalBuses = busNetwork({ ...data, roads: [], lines: data.loadBuses() })
-      regionalBuses?.update(
-        (lastOV || []).filter((p) => !coreBus(p)),
-        clock,
-        state.auto,
-      )
+      if (lastOV && !regionalBuses) regionalBuses = busNetwork({ ...data, lines: linesNL() })
+      regionalBuses?.update(lastOV || [], clock, state.auto)
     }
     if (state.ov) {
       const visit = (id, p, b) => {
@@ -185,9 +262,13 @@ export function motion(scene, data, state, cameraState, local, atlas) {
         const name = mode === 'metro' ? 'Metro' : mode === 'tram' ? 'Tram' : 'Bus'
         if (Math.hypot(p.x - cameraState().x, p.z - cameraState().z) > Math.max(1700, cameraState().d * 2.7))
           return
-        if (cameraState().d < 6100) {
-          if (mode === 'bus') draw.place('bus', streetLevel(p), p.angle)
-          else
+        if (cameraState().d >= OVERVIEW_DISTANCE && !atlas.onLand(p)) return
+        if (cameraState().d < OVERVIEW_DISTANCE) {
+          if (mode === 'bus') {
+            p = busPose(b.path, b.draw, b.sign, p)
+            if (!p) return
+            draw.place('bus', p, p.angle)
+          } else
             for (let j = 0; j < (mode === 'metro' ? 3 : 2); j++) {
               const coach = along(b.path, b.draw - j * 16 * b.sign, 0, 3.8, b.sign)
               coach.scale = 0.78
@@ -204,30 +285,18 @@ export function motion(scene, data, state, cameraState, local, atlas) {
           source:
             (state.auto ? 'OVapi' : 'Momentopname') +
             ' · ' +
-            (b.route ? 'lijnroute' : 'weg benaderd') +
+            (b.stop != null && Math.abs(b.draw - b.goal) < 2
+              ? 'halte ' + data.sites[b.stop][3]
+              : b.route
+                ? 'lijnroute'
+                : 'weg benaderd') +
             ' · ' +
             (b.stamp ??= new Date(b.time).toLocaleTimeString('nl-NL')),
         })
       }
-      busesLive.step(clock, dt, visit)
       regionalBuses?.step(clock, dt, visit, cameraState())
     } else {
-      for (let i = 0; i < 5; i++) {
-        const x = -100 + i * 9
-        const p = {
-          x: -995 + x * Math.cos(0.058) + 97 * Math.sin(0.058),
-          y: 0.2,
-          z: 97 * Math.cos(0.058) - x * Math.sin(0.058),
-        }
-        draw.place('bus', p, -1.178)
-        targets.set('stand' + i, { ...p, kind: 'bus', title: 'Bus', source: 'Simulatie · standplaats' })
-      }
-      coaches.forEach(({ line, offset, speed }, i) => {
-        const p = along(line, wrap(offset + clock * speed, line.length), 1.1, 3.8)
-        streetLevel(p)
-        draw.place('bus', p, p.angle)
-        targets.set('bus' + i, { ...p, kind: 'bus', title: 'Bus', speed, source: 'Simulatie · Amersfoort' })
-      })
+      simulateArea()
     }
   }
   return {
@@ -239,6 +308,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       draw.begin()
       atlas.traffic(draw, cameraState(), clock, targets)
       if (state.train) trains(dt)
+      signs(cameraState(), state.bus)
       if (state.bus) buses(dt)
       highways(cameraState(), dt, draw, targets)
       local.traffic(draw, cameraState(), state, clock, targets)

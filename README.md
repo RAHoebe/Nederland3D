@@ -5,7 +5,7 @@ Verken Nederland in de browser, vanaf de snelwegen en het spoor tot aan de balko
 ## Openen
 
 - **Uit GitHub** — download de huidige branch `main`, pak het geheel uit en open **Nederland3D.html**. Laat de map `kaart` ernaast staan. De browser leest de benodigde kaartdelen lokaal. De [eerste release](https://github.com/RAHoebe/Nederland3D/releases/tag/v1.0.0) is de eerdere versie rond Amersfoort en Hoevelaken.
-- **Los HTML-bestand** — open de volledig gebundelde versie rechtstreeks in een recente desktopbrowser met hardwareversnelling. Het bestand is circa 321 MB. Je kunt dit zelf maken met `npm ci` en `node build.mjs --inline`. Het resultaat heet `Nederland3D-offline.html`.
+- **Los HTML-bestand** — open de volledig gebundelde versie rechtstreeks in een recente desktopbrowser met hardwareversnelling. Het bestand is circa 333 MB. Je kunt dit zelf maken met `npm ci` en `node build.mjs --inline`. Het resultaat heet `Nederland3D-offline.html`.
 - **Livegegevens** — installeer de optionele extensie hieronder. De losse HTML en de versie met kaartmap gebruiken dezelfde extensie. De offline versie kan dus ook livegegevens weergeven.
 
 ## Wegwijs
@@ -14,7 +14,9 @@ Sleep om te verplaatsen, draai en kantel met de rechtermuisknop en zoom met het 
 
 Met de knop met twee pijlen linksonder vergroot je het OV en de vliegtuigen bij uitzoomen. Met de schuif ernaast kies je de vergroting van 1× tot 4×. Onder **Databronnen → Voertuiglabels** schakel je de aanduidingen voor treinen en voor bus, tram en metro onafhankelijk in. Beide staan bij het openen uit. Overlappende labels worden beperkt.
 
-**Verkennen → Parken en buurten** bevat onder meer Bospark Ede, een chalet aan de vijver, de appartementen aan de Bekensteinselaan, PLUS, de Stadsring, Park Randenbroek en Elisabeth Groen. Zoek ook op bijvoorbeeld Mauritskazerne, Kasteel De Haar, Martinitoren of Euromast. Typ een stationsnaam om het stationsgebied te kiezen. Zoek op **Bisschopsweg** voor het straatbeeld met de oude bakstenen gevel, stalen balkons en de terugliggende dakverdieping. Via **Bekensteinselaan** zie je hetzelfde pand schuin van boven.
+**Verkennen** toont de huidige plaats en suggesties in de buurt. **Station**, **Centrum**, **Snelweg** en **Regio** gaan mee met je locatie. Ook na een wissel naar **Nederland** kun je terug naar dezelfde omgeving. Versleep de kaart of kies een zoekresultaat om het vertrekpunt te wijzigen.
+
+Zoeken werkt landelijk, ook zonder internet. Probeer **Utrecht Neude bushalte**, **Domplein Utrecht**, **chalet aan de vijver**, **binnentuinen**, **Bisschopsweg**, een A-weg of coördinaten. De lokale index bevat ruim 570.000 namen uit OpenStreetMap, naast de locaties en haltes van de kaart. Huisnummers en postcodes kun je aanvullend opzoeken met **Zoek adres of postcode online bij PDOK**. Alleen die knop stuurt je zoekterm naar de [PDOK Locatieserver](https://www.pdok.nl/pdok-locatieserver).
 
 ## Extensie en databronnen
 
@@ -23,7 +25,9 @@ Met de knop met twee pijlen linksonder vergroot je het OV en de vliegtuigen bij 
 3. Open de schuifregelaars rechtsboven. Vink de gewenste bronnen aan. De knop **Volg aangevinkte bronnen** start de verbinding. Tijdens het volgen heet de knop **Simuleer alles**. De browser onthoudt deze voorkeur per bestand waar lokale opslag beschikbaar is. Bij de eerste start met extensie zijn OVapi, NDW en NS geselecteerd.
 4. Voor NS heb je een eigen sleutel uit het [NS API-portaal](https://apiportal.ns.nl/) nodig met toegang tot voertuigposities en vertrek- en aankomstborden. Kies **NS-sleutel beheren in extensie**. Vul de sleutel in of kies een lokaal tekstbestand met `NS_API_KEY=...`. De extensie controleert de waarde en bewaart alleen de NS-sleutel in `chrome.storage.local`, afgeschermd voor contentscripts, zonder extra versleuteling. Gebruik een vertrouwd profiel. Verwijder de sleutel met **Sleutel wissen**. Bewaar sleutelbestanden buiten de repository. De kaart ontvangt geen sleutel.
 
-De andere verbindingen gebruiken openbare gegevens. De kaart toont per bron de status, het aantal meldingen en waar mogelijk de meettijd. Aantallen zijn totalen uit de bron. Alleen bruikbare posities binnen het zicht worden getekend. Bij uitval schakelt de betreffende laag waar mogelijk over op simulatie. De simulatie van stadsverkeer en openbaar vervoer is het uitgebreidst rond Amersfoort.
+De andere verbindingen gebruiken openbare gegevens. De kaart toont per bron de status, het aantal meldingen en waar mogelijk de meettijd. Aantallen zijn totalen uit de bron. Alleen bruikbare posities binnen het zicht worden getekend.
+
+Bij een storing blijft de laatste bruikbare meting kort beschikbaar, gemarkeerd als **verouderd**. De kaart bewaart per bron één verwerkte meting in het geheugen en, waar toegestaan, in de lokale browseropslag (IndexedDB). De grenzen zijn 2 minuten voor NS en OVapi, 6 minuten voor NDW, 65 seconden voor OpenSky en 15 minuten voor Open Waters. Daarna schakelt de laag waar mogelijk over op simulatie. Andere bronnen kunnen blijven werken. De kaart probeert het automatisch opnieuw en wacht bij herhaalde storingen van OVapi geleidelijk langer. **Simuleer alles** stopt de liveverbindingen.
 
 ### Spoor en openbaar vervoer
 
@@ -33,11 +37,13 @@ Van de 1.230 aan kaartsporen gekoppelde stopplaatsen hebben 237 ook een overeenk
 
 [OVapi voertuigposities](https://gtfs.ovapi.nl/nl/vehiclePositions.pb) worden per minuut vernieuwd. De kaart gebruikt de GTFS-ritcode of een lijnvariant met passende richting en ligging. Ontbrekende vormgegevens, omleidingen en de tijd tussen twee metingen kunnen afwijkingen veroorzaken. Tram en metro gebruiken eigen routes en vereenvoudigde modellen op basis van het treinmaterieel.
 
+Op straatniveau volgen bussen de rijbaan in de passende richting. Bij te grote twijfel over de aansluiting verdwijnt een bus tijdelijk. Op grotere afstand gebruikt de kaart de lijnvorm. Blauw-gele halteborden verschijnen bij inzoomen als de buslaag aanstaat. Een gemelde stilstand wordt waar mogelijk aan de halte van de rit gekoppeld. In simulatie volgen bussen geselecteerde lijnvarianten en staan ze per halte acht seconden stil. Het tempo en aantal ritten zijn illustratief.
+
 ### Verkeer, landschap en bebouwing
 
 De [snelheden en intensiteiten van NDW](https://opendata.ndw.nu/snelheden_en_intensiteiten_meetgegevens.xml.gz) worden iedere minuut bijgewerkt. De [meetlocaties](https://opendata.ndw.nu/snelheden_en_intensiteiten_configuratie_meetlocaties.xml.gz) zijn op rijrichting, afstand en wegnummer gekoppeld aan 45 A-wegen. Het paneel toont voorbeelden in de buurt. De snelheid per meetpunt is het gemiddelde van de geldige rijstrooksnelheden gewogen naar [verkeersintensiteit](https://docs.ndw.nu/handleidingen/DEXTER/intensiteiten-en-snelheden/). De autootjes verbeelden snelheid en drukte. Op aansluitende wegdelen rijden ze door, ook bij het invoegen. Bij ontbrekende metingen wordt gesimuleerd. Het wegennet kan bij een overgang naar een lokale weg ophouden.
 
-De 143 kaartbestanden bevatten samen 39.339 vakken met 7.800.731 gebouwvormen, plus onder meer wegen, parken, velden, parkeerterreinen en bos. Dichtbij komen gevels, bomen en tuinen in beeld. De kaart schat de tuinruimte tot aan buurpanden en wegen. Op bekende parkeerterreinen passen vakken binnen de contour. Gemiddeld is de helft bezet. Bij uitzoomen blijven vereenvoudigde gebouwen zichtbaar tot de landelijke overzichtsschaal het overneemt.
+De 143 kaartbestanden bevatten samen 39.339 vakken met 7.800.731 gebouwvormen, plus onder meer wegen, parken, velden, parkeerterreinen en bos. Dichtbij komen gevels, bomen en tuinen in beeld. De kaart gebruikt waar beschikbaar perceelvormen voor tuinen. Daarbuiten schat ze de ruimte tot aan buurpanden en wegen. De groene invulling van woonblokken is gestileerd. Op bekende parkeerterreinen passen vakken binnen de contour. Gemiddeld is de helft bezet. Bij uitzoomen blijven vereenvoudigde gebouwen zichtbaar tot de landelijke overzichtsschaal het overneemt.
 
 De erfgoedlijst bevat 4.919 locaties uit kaartgegevens, waaronder 49 kazernelocaties. Kastelen, landhuizen, musea, kerken, molens en kazernes gebruiken herbruikbare bouwdelen. De selectie en de herkenning van bouwtypen zijn deels automatisch. Lokale details zijn onder meer gebaseerd op [de parkplattegrond van Bospark Ede](https://www.topparken.nl/vakantieparken/bospark-ede/plattegrond), de [BAG](https://api.pdok.nl/kadaster/bag/ogc/v2/), [BRK](https://api.pdok.nl/kadaster/brk-kadastrale-kaart/ogc/v1/) en luchtfoto’s via PDOK, [Park Randenbroek](https://monumentenregister.cultureelerfgoed.nl/complexen/529188) en [de gemeente Amersfoort](https://www.amersfoort.nl/ro-online/NL.IMRO.0307.BP00081-0201/t_NL.IMRO.0307.BP00081-0201.html). De gevels, tuinmeubels, beplanting en andere details zijn artistieke invullingen. De luchtfoto’s zelf zitten niet in de bundel.
 
@@ -47,7 +53,7 @@ De instellingen bevatten schakelaars voor fietsers en wandelaars, schepen, extra
 
 - [Open Waters AIS](https://openwaters.io/ais/) levert via de [vessel-API](https://openwaters.io/api/ais/) elke minuut een regionale momentopname van schepen die in het afgelopen kwartier zijn gezien. De kaart toont de door Open Waters meegestuurde bronvermeldingen in het paneel. Afgemeerde schepen kunnen naar een nabijgelegen ligplaats worden verplaatst. De casco’s zijn generiek. Een sloep of een schip op een vaste ligplaats zonder meetgegevens blijft een decoratief model.
 - [The OpenSky Network](https://opensky-network.org/) levert bij ingeschakelde vluchtgegevens elke 30 seconden posities voor de omgeving. Het [anonieme quotum](https://openskynetwork.github.io/opensky-api/rest.html) is beperkt. De app rekent tussen berichten kort door op basis van koers en grondsnelheid. Het getal in de instellingen betreft de ruimere regio. Alleen een toestel boven het kaartvlak is te volgen. De getoonde hoogtemaat is die van de meting, de verticale afstand van het 3D-model is verkleind.
-- Beide bronnen gebruiken de extensie zonder persoonlijke sleutel en verversen alleen als de pagina zichtbaar is. Bij uitval staat er **simulatie** bij de betreffende bron. Controleer voor ander dan persoonlijk gebruik de gebruiksvoorwaarden van de gegevensleveranciers.
+- Beide bronnen gebruiken de extensie zonder persoonlijke sleutel en verversen alleen als de pagina zichtbaar is. Controleer voor ander dan persoonlijk gebruik de gebruiksvoorwaarden van de gegevensleveranciers.
 
 ## Data en ontwikkeling
 
@@ -76,9 +82,9 @@ Aanvullende referenties voor de binnenstad zijn de [Sint-Joriskerk](https://gild
 
 ### Kaartlagen opnieuw opbouwen
 
-De afgeleide [buslijnen](data/buslijnen.json) komen uit [OVapi GTFS Nederland](https://gtfs.ovapi.nl/nl/gtfs-nl.zip), versie 9778 vanaf 16 december 2026. De lijnvormen vallen onder [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), de gebruikte rit- en routevelden onder CC0 volgens het bestand met licenties van de uitgever. De bundel bevat 135 lokale lijnvarianten en 5.313 ritcodes. Voor [Nederland](data/ov.json.gz) zijn 10.901 lijnvarianten en 432.980 ritcodes uit dezelfde bron opgenomen. Deze koppelingen kunnen bij de volgende dienstregeling wijzigen.
+De afgeleide [buslijnen](data/buslijnen.json) komen uit [OVapi GTFS Nederland](https://gtfs.ovapi.nl/nl/gtfs-nl.zip), versie 9778 vanaf 16 december 2026. De lijnvormen vallen onder [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), de gebruikte rit- en routevelden onder CC0 volgens het bestand met licenties van de uitgever. De bundel bevat 135 lokale lijnvarianten en 5.313 ritcodes. Voor [Nederland](data/ov.json.gz) zijn 10.901 lijnvarianten en 432.980 ritcodes uit dezelfde bron opgenomen. Voor 8.300 busvarianten zijn er 148.174 verwijzingen naar 42.061 halteposities uit dezelfde dienstregeling. Deze koppelingen kunnen bij de volgende dienstregeling wijzigen.
 
-Voor het bijwerken van deze lagen zijn Python 3, Shapely 2, requests en osmium nodig. Pak het GTFS-archief eerst uit. Gebruik voor de overige lagen de bij de basiskaart passende versie van het Utrechtse extract. Het tweede script verrijkt de bestaande kaart en verwijdert onder meer eerder gegenereerde bomen op sportvelden en sporen.
+Voor het bijwerken van deze lagen zijn Python 3, Shapely 2, requests, SciPy en osmium nodig. Pak het GTFS-archief eerst uit. Gebruik voor de overige lagen de bij de basiskaart passende versie van het Utrechtse extract. Het tweede script verrijkt de bestaande kaart en verwijdert onder meer eerder gegenereerde bomen op sportvelden en sporen.
 
 ```sh
 python tools/buslijnen.py /pad/naar/uitgepakte-gtfs
@@ -94,6 +100,9 @@ python tools/regio.py /pad/naar/netherlands-latest.osm.pbf /pad/naar/tijdelijk
 python tools/tiles.py /pad/naar/tijdelijk lines houses join
 python tools/perrons.py /pad/naar/netherlands-latest.osm.pbf
 python tools/buslijnen.py /pad/naar/uitgepakte-gtfs --nl
+python tools/bushaltes.py /pad/naar/uitgepakte-gtfs
+python tools/buswegen.py /pad/naar/tijdelijk/features.ndjson
+python tools/zoekindex.py /pad/naar/netherlands-latest.osm.pbf
 python tools/haltes.py /pad/naar/uitgepakte-gtfs/stops.txt /pad/naar/tijdelijk/stations.json
 python tools/stationsporen.py /pad/naar/tijdelijk/details.ndjson
 python tools/meters.py /pad/naar/tijdelijk/meetlocaties.xml.gz

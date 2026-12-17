@@ -119,6 +119,7 @@ async function buses(file, region = false) {
       z,
       time,
       direction: trip[6],
+      stopId: vehicle[7] instanceof Uint8Array ? utf.decode(vehicle[7]) : null,
       stopped: vehicle[4] === 1,
       speed: pos[5],
       bearing: pos[3],

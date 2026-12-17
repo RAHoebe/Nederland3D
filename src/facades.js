@@ -50,6 +50,7 @@ officeMaterial.onBeforeCompile = (shader) => {
         `
       #include <color_fragment>
       float lamp=0.;
+      vec3 footprint=fwidth(localPos);
       if(abs(sideN.y)<.3){
         bool useX=abs(sideN.z)>.5;
         float len=useX?dimensions.x:dimensions.z;
@@ -67,6 +68,7 @@ officeMaterial.onBeforeCompile = (shader) => {
         vec2 inside=dist-border;
         float edge=min(inside.x,inside.y);
         float room=randomCell(floor(address)+floor(building*8.));
+        float pixel=max(.045,max(useX?footprint.x:footprint.z,footprint.y));
         vec3 wall=masonry(diffuseColor.rgb,uv,1.+panel);
         if(metal>.5)wall=vec3(.083,.121,.154);
         if(alt<.52)wall*=.53;
@@ -75,11 +77,11 @@ officeMaterial.onBeforeCompile = (shader) => {
           float refl=smoothstep(.13,.96,fract(address.y));
           wall=mix(vec3(.026,.075,.117),vec3(.151,.291,.375),refl)*(.74+room*.44);
           if(fract(address.y)>.62+room*.29) wall=mix(wall,vec3(.51,.525,.44),.52);
-          lamp=step(.63,room)*(.21+.41*room)*smoothstep(0.,max(.075,fwidth(uv.x)),edge);
-          if(abs(fract(address.x)-.5)*unitSize.x<.045 || abs(fract(address.y)-.64)*unitSize.y<.032){
-            wall=vec3(.15,.193,.206);
-            lamp=0.;
-          }
+          lamp=step(.63,room)*(.21+.41*room)*smoothstep(0.,pixel,edge);
+          float bar=min(abs(fract(address.x)-.5)*unitSize.x-.045,abs(fract(address.y)-.64)*unitSize.y-.032);
+          float frame=(1.-smoothstep(-pixel*.5,pixel*.5,bar))*(1.-smoothstep(.085,.45,pixel));
+          wall=mix(wall,vec3(.15,.193,.206),frame);
+          lamp*=1.-frame;
           wall*=smoothstep(-.075,.12,edge);
         }
         diffuseColor.rgb=wall;

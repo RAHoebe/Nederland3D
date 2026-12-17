@@ -171,13 +171,13 @@ export class Batch {
   constructor() {
     this.items = new Map()
   }
-  add(type, color, x, y, z, w, h, d, angle = 0, material = matte) {
+  add(type, color, x, y, z, w, h, d, angle = 0, material = matte, roll = 0) {
     const key = type + material.id
     if (!this.items.has(key)) this.items.set(key, { type, material, matrices: [], colors: [] })
     const data = this.items.get(key)
     transform.position.set(x, y, z)
     transform.scale.set(w, h, d)
-    transform.rotation.set(0, -angle, 0)
+    transform.rotation.set(0, -angle, roll, 'YXZ')
     transform.updateMatrix()
     data.matrices.push(...transform.matrix.elements)
     colour.set(color)

@@ -1,9 +1,12 @@
+import { OVERVIEW_DISTANCE } from './mapScale.js'
+import { normal, localList, coordinates, pdok, roadNear } from './explore.js'
 import { localMap, inCore, inRegion } from './region.js'
 import { national, catalog, nearest, cameraFor, settlementAt } from './atlas.js'
 import { attractions, heritage } from './attractions.js'
 import { routeLabels } from './symbols.js'
 import { radar } from './radar.js'
 import * as T from 'three'
+import busWays from '../data/buswegen.json'
 import inventory from '../data/amersfoort-gebouwen.json'
 import { gunzipSync, strFromU8 } from 'fflate'
 import { skyDome, grain } from './environment.js'
@@ -48,7 +51,8 @@ function icon(button, name) {
 }
 document.querySelectorAll('[data-icon]').forEach((button) => icon(button, button.dataset.icon))
 const canvas = el('view')
-let catalogNL,
+let busStops,
+  catalogNL,
   nearby,
   lastArea,
   lastCheck = 0
@@ -71,8 +75,6 @@ const viewpoints = {
     ['Gracht', [-8, -132, 79, 0.45, 0.32]],
   ],
   motorway: [['Spoorviaduct', [2510, -1825, 104, 1.02, 0.3]]],
-  hoevelaken: [['Halte', [4825, -1383, 93, 1.03, 0.29]]],
-  overview: [['Amersfoort', [-345, -218, 1290, -0.8, 0.51]]],
 }
 let activeView = 'station',
   detailIndex = 0
@@ -117,6 +119,7 @@ scene.fog = new T.FogExp2(0xc8deed, 0.0011)
 scene.background = new T.Color(0xc8deed)
 
 function focus(id) {
+  if (id) resetArea()
   if (id && goal.tilt < 0) {
     goal.tilt = 0.28
     goal.fov = 42
@@ -124,50 +127,68 @@ function focus(id) {
   selected = id
   el('info').hidden = !id
 }
-function regionalPresets() {
-  const city = settlementAt(catalogNL, view.x, view.z)
-  const amf = inCore(view.x, view.z) || city[1] === 'Amersfoort'
-  const center = amf ? presets.city : cameraFor(city)
-  const station =
-    catalogNL.stations.find(
-      (s) => s[1] === city[1] + ' Centraal' && Math.hypot(view.x - s[2], view.z - s[3]) < 2500,
-    ) || nearest(catalogNL.stations, view.x, view.z)
-  const road = nearest(catalogNL.roads, view.x, view.z)
-  const a = road[4]
+// All shortcuts share the current location until the user pans or chooses a new place.
+function regionalPresets({ x, z } = goal) {
+  const city = settlementAt(catalogNL, x, z)
+  const station = nearest(catalogNL.stations, x, z)
+  const [road] = roadNear(catalogNL.roads, x, z)
   const views = {
     station:
-      station[4] === 'AMF' || (amf && view.x < 600 && view.z > -1280)
+      station[4] === 'AMF'
         ? presets.station
         : station[4] === 'HVL'
           ? presets.hoevelaken
           : [station[2], station[3], 435, -0.6, 0.66],
-    city: center,
-    motorway: amf ? presets.motorway : [road[2], road[3], 176, -a - 0.82, 0.4],
-    hoevelaken: [0, 0, Math.max(145000, (141000 / innerWidth) * innerHeight), 0, 1.02],
-    overview: [-6700, 6000, Math.max(523000, (370000 / innerWidth) * innerHeight), 0, 1.03],
+    city: city[1] === 'Amersfoort' ? presets.city : cameraFor(city),
+    motorway: [road.u, road.v, 176, -road.angle - 0.82, 0.4],
+    region: [x, z, Math.max(38500, (31000 * innerHeight) / innerWidth), 0, 1.02],
+    overview: [-6700, 6000, Math.max(523000, (370000 * innerHeight) / innerWidth), 0, 1.03],
   }
   const snapshots = {
-    station: amf ? viewpoints.station : [['Stationsomgeving', [station[2], station[3], 860, 0.57, 0.79]]],
-    city: amf
-      ? viewpoints.city
-      : attractions.filter((p) => p.city === city[1]).map((p) => [p.name, p.camera]),
-    motorway: amf ? viewpoints.motorway : [[road[1], [road[2], road[3], 390, -a + 0.78, 0.77]]],
-    hoevelaken: [
-      ['Amersfoort en Hoevelaken', presets.overview],
-      ['Station Hoevelaken', presets.hoevelaken],
-      ...viewpoints.hoevelaken,
+    station:
+      station[4] === 'AMF'
+        ? viewpoints.station
+        : [
+            ['Stationsomgeving', [station[2], station[3], 860, 0.57, 0.79]],
+            ['Sporen', [station[2], station[3], 154, -1.2, 0.43]],
+          ],
+    city:
+      city[1] === 'Amersfoort'
+        ? viewpoints.city
+        : attractions
+            .filter((p) => p.city === city[1] && p.camera !== views.city)
+            .map((p) => [p.name, p.camera]),
+    motorway: [[road.ref + ' · omgeving', [road.u, road.v, 515, -road.angle + 0.78, 0.77]]],
+    region: [
+      [city[1] + ' · omgeving', [x, z, 8500, 0.19, 0.95]],
+      ['Ruime regio', [x, z, 78000, -0.12, 1.06]],
     ],
-    overview: [['Midden-Nederland', views.hoevelaken]],
+    overview: [['Regio ' + city[1], views.region]],
   }
   if (!snapshots.city.length) snapshots.city.push([city[1], [city[2], city[3], 1070, 0.45, 0.67]])
-  return { views, snapshots }
+  const names = {
+    station: station[1],
+    city: city[1],
+    motorway: road.ref,
+    region: 'Regio ' + city[1],
+    overview: 'Nederland',
+  }
+  for (const [id, name] of Object.entries(names)) el(id).title = name
+  return { views, snapshots, names }
 }
 let activeOptions
+function resetArea() {
+  activeOptions = null
+  detailIndex = 0
+  for (const button of el('views').children) {
+    button.setAttribute('aria-pressed', 'false')
+    button.removeAttribute('title')
+  }
+}
 function chooseLocation(name, cam) {
   focus(null)
   activeView = 'city'
-  activeOptions = null
-  detailIndex = 0
+  resetArea()
   goal = cameraState(cam)
   if (innerWidth < 680 && goal.d < 6000 && goal.tilt >= 0) goal.d *= 1.34
   el('locate').querySelector('span').textContent = name
@@ -175,11 +196,12 @@ function chooseLocation(name, cam) {
   el('photo').setAttribute('aria-label', 'Ander standpunt')
   for (const button of el('views').children) button.setAttribute('aria-pressed', 'false')
 }
-function jump(id, index = 0, cycle = false) {
+function jump(id, index = 0) {
   el('locate').querySelector('span').textContent = 'Verkennen'
   activeView = id
   detailIndex = index
-  if (!cycle || !activeOptions) activeOptions = regionalPresets()
+  if (!activeOptions) activeOptions = regionalPresets()
+  el('locate').querySelector('span').textContent = activeOptions.names[id]
   const options = activeOptions.snapshots[id]
   const next = options[index]?.[0] || 'Terug naar overzicht'
   el('photo').title = 'Ander standpunt · ' + next
@@ -193,162 +215,192 @@ function jump(id, index = 0, cycle = false) {
 function placePicker() {
   const dialog = el('places'),
     search = el('filter')
-  const compare = (s) =>
-    s
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]/g, '')
-  const cloister = (p) => p.type === 'cloister' || p.type === 'convent'
-  const locations = (filter) =>
-    inventory.places
-      .filter(filter)
-      .map((p) => [
-        p.name,
-        p.camera || [p.x, p.z, Math.max(58, p.length * 2.15, p.width * 2.5), -0.58 - p.angle, 0.48],
-      ])
-  const alphabetical = (a, b) => a[0].localeCompare(b[0], 'nl')
-  const locationsNL = catalogNL.regional
+  const extra = [
+    ['Bospark Ede', [19312, 9530, 635, -0.42, 0.73]],
+    ['Bospark Ede · chalet aan de vijver', [19187.6, 9410, 19, 0.044, 0.123, 2.19, 40]],
+    ['Bekensteinselaan · appartementen', [108, 378, 62, 0.14, 0.33, 6.7]],
+    ['Bisschopsweg · straatbeeld', [106.9, 383.1, 29, 0.12, -0.134, 6.55, 61]],
+    ['PLUS · Arnhemseweg', [-95, 238, 45, 1.48, 0.71, 5.5]],
+    ['Bankgebouw · Stadsring', [11, 201, 125, 2.77, 0.57, 9]],
+    ['Park Randenbroek', [711, 535, 189, 0.32, 0.49]],
+    ['Elisabeth Groen', [880, 1040, 480, 0.31, 0.64]],
+
+    ['Bospark Ede · vijvertuin', [19186, 9410, 37, -0.21, 0.66, 1.63]],
+    ['Bekensteinselaan · binnentuinen', [49, 364, 128, 0.47, 0.86, 2]],
+    ['A28 bij Amersfoort', presets.motorway],
+    ['Amersfoort en omgeving', presets.overview],
+    ...viewpoints.city,
+    ...viewpoints.station,
+    ...viewpoints.motorway,
+    ...inventory.examples,
+    ...inventory.extra,
+    ...inventory.places.map((p) => [
+      p.name,
+      p.camera || [p.x, p.z, Math.max(58, p.length * 2.15, p.width * 2.5), -0.58 - p.angle, 0.48],
+    ]),
+  ]
+  const sites = [
+    ...extra,
+    ...attractions.map((p) => [p.name + ' · ' + p.city, p.camera]),
+    ...heritage.map((p) => [p.name + ' · ' + p.city, p.camera]),
+  ]
+  const towns = catalogNL.settlements
+    .filter((p) => inRegion(p[2], p[3]))
     .map((p) => [p[1], p[1] === 'Amersfoort' ? presets.city : cameraFor(p)])
-    .sort(alphabetical)
-  const stops = [
-    ...new Map(
-      catalogNL.stations.map((p) => [
-        p[1],
-        [
-          p[1] + ' · station',
-          p[1] === 'Amersfoort Centraal'
-            ? presets.station
-            : p[1] === 'Hoevelaken'
-              ? presets.hoevelaken
-              : [p[2], p[3], inRegion(p[2], p[3]) ? 440 : 1850, -0.52, 0.68],
-        ],
-      ]),
-    ).values(),
-  ].sort(alphabetical)
-  const others = catalogNL.towns
-    .filter((p) => !inRegion(p[2], p[3]))
-    .map((p) => [p[1], cameraFor(p)])
-    .sort(alphabetical)
-  const lists = [
-    [
-      'Snel naar',
-      [
-        ['Amersfoort Centraal', presets.station],
-        ['Utrecht', cameraFor(catalogNL.regional.find((p) => p[1] === 'Utrecht'))],
-        ['A28 bij Amersfoort', presets.motorway],
-        ['Hoevelaken', presets.hoevelaken],
-        ['Amsterdam', cameraFor(catalogNL.regional.find((p) => p[1] === 'Amsterdam'))],
-        ['Amersfoort en omgeving', presets.overview],
-      ],
-    ],
-    [
-      'Parken en buurten',
-      [
-        ['Bospark Ede', [19312, 9530, 635, -0.42, 0.73]],
-        ['Bospark Ede · chalet aan de vijver', [19188, 9409, 35, -0.18, 0.52, 1.7]],
-        ['Bekensteinselaan · appartementen', [108, 378, 62, 0.14, 0.33, 6.7]],
-        ['Bisschopsweg · straatbeeld', [106.9, 383.1, 29, 0.12, -0.134, 6.55, 61]],
-        ['PLUS · Arnhemseweg', [-95, 238, 45, 1.48, 0.71, 5.5]],
-        ['Bankgebouw · Stadsring', [11, 201, 125, 2.77, 0.57, 9]],
-        ['Park Randenbroek', [711, 535, 189, 0.32, 0.49]],
-        ['Elisabeth Groen', [880, 1040, 480, 0.31, 0.64]],
-      ],
-    ],
-    ['Kenmerkende gebouwen', attractions.map((p) => [p.name + ' · ' + p.city, p.camera])],
-    [
-      'Grote steden',
-      locationsNL.filter((p) =>
-        [
-          'Rotterdam',
-          'Groningen',
-          'Arnhem',
-          'Den Haag',
-          'Maastricht',
-          'Eindhoven',
-          'Delft',
-          'Leiden',
-          'Haarlem',
-          'Zwolle',
-          'Nijmegen',
-          'Leeuwarden',
-          'Alkmaar',
-          'Breda',
-          'Middelburg',
-          'Enschede',
-        ].includes(p[0]),
-      ),
-    ],
-    [
-      inventory.city,
-      [
-        ...locations((p) => p.featured),
-        ['Onze Lieve Vrouwetoren', presets.city],
-        ...viewpoints.city,
-        ['Stationsplein', viewpoints.station[0][1]],
-      ],
-    ],
-    ['Kloosters', locations((p) => !p.featured && cloister(p))],
-    ['Wonen en werken', inventory.examples],
-    ['Stad en sport', inventory.extra],
-    [
-      'Kerken en kapellen',
-      locations((p) => !p.featured && !cloister(p)).sort(([a], [b]) => a.localeCompare(b, 'nl')),
-    ],
-  ]
-  const villages = catalogNL.villages.map((p) => [p[1], cameraFor(p)]).sort(alphabetical)
-  const sights = heritage.map((p) => [p.name + ' · ' + p.city, p.camera]).sort(alphabetical)
-  const searchable = [
-    ['Erfgoed en landschap', sights],
-    ['Stations', stops],
-    ['Steden en plaatsen', locationsNL],
-    ['Dorpen', villages],
-    ['Landelijk netwerk', others],
-  ]
-  function display() {
-    const filter = compare(search.value)
-    const result = el('options')
-    result.replaceChildren()
-    const groups = filter ? [...lists, ...searchable] : [...lists]
-    if (filter) {
-      const exact = groups.flatMap(([, list]) => list.filter(([name]) => compare(name) === filter))
-      if (exact.length) groups.unshift(['Gevonden', exact.slice(0, 1)])
-    }
-    const around = settlementAt(catalogNL, view.x, view.z)
-    if (!filter) {
-      const area = heritage
-        .filter((p) => Math.hypot(p.x - view.x, p.z - view.z) < 15000)
-        .sort((a, b) => Math.hypot(a.x - view.x, a.z - view.z) - Math.hypot(b.x - view.x, b.z - view.z))
-        .slice(0, 12)
-      groups.splice(3, 0, ['In de omgeving', area.map((p) => [p.name + ' · ' + p.city, p.camera])])
-      groups.push(['Kazernes', sights.filter(([name]) => name.toLowerCase().includes('kazerne'))])
-      const current = attractions.filter((p) => p.city === around[1]).map((p) => [p.name, p.camera])
-      if (current.length) {
-        groups[2] = [groups[2][0], groups[2][1].filter(([, cam]) => !current.some((p) => p[1] === cam))]
-        groups.splice(1, 0, ['In ' + around[1], current])
-      } else if (inCore(view.x, view.z)) groups.splice(1, 0, ...groups.splice(5, 5))
-    }
-    for (const [category, list] of groups) {
-      const section = document.createElement('section')
-      const title = document.createElement('h3')
-      title.textContent = category
-      section.append(title)
-      for (const [name, cam] of list) {
-        if (!compare(category + ' ' + name).includes(filter)) continue
-        if (section.childElementCount > 55) break
-        const btn = document.createElement('button')
-        btn.textContent = name
-        btn.onclick = () => {
-          dialog.close()
-          chooseLocation(name, cam)
-        }
-        section.append(btn)
+  const stations = catalogNL.stations.map((p) => [
+    p[1] + ' · station',
+    p[4] === 'AMF' ? presets.station : p[4] === 'HVL' ? presets.hoevelaken : [p[2], p[3], 440, -0.52, 0.68],
+  ])
+  const stops = busStops
+    .filter(([x, z]) => inRegion(x, z))
+    .map(([x, z, a, name]) => [name + ' · bushalte', [x, z, 46, -a - 0.78, 0.645, 1.9]])
+  const index = [...towns, ...stations, ...sites, ...stops].map((row) => [normal(row[0]), row])
+  const more = el('moreResults'),
+    online = el('onlineResults'),
+    lookup = el('lookup')
+  let timer,
+    worker,
+    request = 0,
+    controller
+  function section(host, heading, rows) {
+    if (!rows.length) return
+    const node = document.createElement('section')
+    const title = document.createElement('h3')
+    title.textContent = heading
+    node.append(title)
+    for (const [name, cam] of rows) {
+      const btn = document.createElement('button')
+      btn.textContent = name
+      btn.onclick = () => {
+        dialog.close()
+        chooseLocation(name, cam)
       }
-      if (section.children.length > 1) result.append(section)
+      node.append(btn)
     }
-    if (!result.childElementCount) result.textContent = 'Geen plaats, station of gebouw gevonden.'
+    host.append(node)
+  }
+  function otherResults(query) {
+    if (!worker) {
+      const url = URL.createObjectURL(new Blob([el('searchWorker').textContent], { type: 'text/javascript' }))
+      worker = new Worker(url)
+      URL.revokeObjectURL(url)
+      worker.onmessage = ({ data }) => {
+        if (data.request !== request) return
+        more.replaceChildren()
+        section(more, 'Straten, haltes en andere plekken', data.rows)
+        if (!data.rows.length && !el('options').childElementCount)
+          more.textContent = 'Geen lokale resultaten. Probeer een andere naam of zoek online bij PDOK.'
+      }
+      worker.onerror = () => {
+        more.textContent = 'Extra zoekindex niet beschikbaar.'
+      }
+      worker.postMessage({ source: el('gazetteer').textContent })
+      el('gazetteer').remove()
+    }
+    worker.postMessage({ query, x: view.x, z: view.z, request })
+  }
+  function cancel() {
+    clearTimeout(timer)
+    controller?.abort()
+    request++
+  }
+  dialog.onclose = cancel
+  lookup.onclick = async () => {
+    controller?.abort()
+    const own = (controller = new AbortController())
+    const timeout = setTimeout(() => own.abort(), 7500)
+    online.textContent = 'Zoeken bij PDOK…'
+    try {
+      const rows = await pdok(search.value.trim(), own.signal)
+      if (controller !== own) return
+      online.textContent = rows.length ? '' : 'Geen adres gevonden.'
+      section(online, 'PDOK · adressen en plaatsen', rows)
+    } catch {
+      if (controller === own)
+        online.textContent = 'PDOK is niet bereikbaar. Lokaal zoeken blijft beschikbaar.'
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+  function display() {
+    cancel()
+    controller = null
+    const query = search.value.trim(),
+      term = normal(query),
+      host = el('options')
+    for (const el of [more, online, host]) el.replaceChildren()
+    const { x, z } = view
+    const location = settlementAt(catalogNL, x, z)
+    lookup.hidden = term.length < 2
+    if (!term) {
+      el('placesTitle').textContent = 'Verken ' + location[1]
+      const local = (list, n, r) => localList(list, x, z, n, r)
+      const nearby = local(
+        towns.filter(([name]) => name !== location[1]),
+        7,
+        12000,
+      )
+      section(host, 'Hier in de buurt', [
+        ['Centrum · ' + location[1], location[1] === 'Amersfoort' ? presets.city : cameraFor(location)],
+        ...local(stations, 3, 8500),
+      ])
+      section(host, 'Om te bekijken', local(sites, 10, 6500))
+      section(
+        host,
+        'Bushaltes in de buurt',
+        local(stops, 8, 1800).filter(([name], i, list) => list.findIndex((r) => r[0] === name) === i),
+      )
+      section(host, 'Omliggende plaatsen', nearby)
+      return
+    }
+    el('placesTitle').textContent = 'Zoek in Nederland'
+    const coords = query.match(/^(\d+\.\d+)[,;\s]+(\d+\.\d+)$/)
+    if (coords) section(host, 'Coördinaten', coordinates(+coords[1], +coords[2]))
+    if (/^a\d+$/.test(term))
+      section(
+        host,
+        'Snelweg',
+        roadNear(catalogNL.roads, x, z, term).map(({ ref, u, v, angle }) => [
+          ref + ' · bij ' + settlementAt(catalogNL, u, v)[1],
+          [u, v, 250, -angle - 0.82, 0.4],
+        ]),
+      )
+    const hits = index.filter(
+      ([key]) =>
+        key.includes(term) ||
+        (key.endsWith('bushalte') &&
+          ((term.startsWith('bushalte') && key.includes(term.slice(8))) ||
+            (term.endsWith('bushalte') && key.includes(term.slice(0, -8))))),
+    )
+    const rank = (k) => (k === term ? 0 : k.startsWith(term) ? 1 : 2)
+    hits.sort(
+      ([a, [, p]], [b, [, q]]) =>
+        rank(a) - rank(b) ||
+        a.length - b.length ||
+        Math.hypot(x - p[0], z - p[1]) - Math.hypot(x - q[0], z - q[1]),
+    )
+    const seen = new Set(),
+      rows = []
+    for (const [key, row] of hits) {
+      const id = key + Math.round(row[1][0] / 200) + ',' + Math.round(row[1][1] / 200)
+      if (seen.has(id)) continue
+      seen.add(id)
+      rows.push(row)
+      if (rows.length === 24) break
+    }
+    section(host, 'Plaatsen, stations en gebouwen', rows)
+    if (term.length >= 3 && !coords) {
+      more.textContent = 'Lokale kaart doorzoeken…'
+      timer = setTimeout(() => otherResults(query), 165)
+    } else if (!host.childElementCount) more.textContent = 'Typ verder om ook straten en haltes te vinden.'
   }
   search.oninput = display
+  search.onkeydown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      dialog.querySelector('section button')?.click()
+    }
+  }
   el('locate').onclick = () => {
     search.value = ''
     display()
@@ -360,10 +412,15 @@ function placePicker() {
 }
 function controls() {
   placePicker()
-  for (const button of el('views').children) button.onclick = () => jump(button.id)
+  for (const button of el('views').children)
+    button.onclick = () => {
+      const repeat =
+        button.id !== 'overview' && activeOptions && button.getAttribute('aria-pressed') === 'true'
+      jump(button.id, repeat ? (detailIndex + 1) % (activeOptions.snapshots[button.id].length + 1) : 0)
+    }
   el('photo').onclick = () => {
     if (!activeOptions) activeOptions = regionalPresets()
-    jump(activeView, (detailIndex + 1) % (activeOptions.snapshots[activeView].length + 1), true)
+    jump(activeView, (detailIndex + 1) % (activeOptions.snapshots[activeView].length + 1))
   }
   el('dismiss').onclick = () => focus(null)
   el('settings').onclick = () => el('panel').showModal()
@@ -420,7 +477,7 @@ function zoom(factor) {
   if (goal.tilt < 0 && factor > 1) goal.tilt = 0.18
   if (goal.d * factor > 75) goal.fov = 42
   if (factor < 1 && goal.tilt >= 0) goal.height = Math.min(goal.height, goal.d * 0.15)
-  goal.d = clamp(goal.d * factor, 21, Math.max(510000, (380000 / innerWidth) * innerHeight))
+  goal.d = clamp(goal.d * factor, 12, Math.max(510000, (380000 / innerWidth) * innerHeight))
   if (goal.d > 3500) goal.tilt = Math.max(goal.tilt, Math.min(1.02, 0.64 + goal.d / 41000))
 }
 function mapControls(moving) {
@@ -462,6 +519,10 @@ function mapControls(moving) {
       goal.tilt = clamp(goal.tilt + dy * 0.006, goal.fov > 55 ? -0.16 : 0.12, 1.47)
     } else {
       focus(null)
+      if (dragged) {
+        resetArea()
+        el('locate').querySelector('span').textContent = 'Verkennen'
+      }
       if (goal.tilt >= 0) goal.height = 3
       const u = (dx * goal.d * 0.8) / innerHeight,
         v = (dy * goal.d * 0.8) / innerHeight / Math.max(0.18, Math.sin(goal.tilt))
@@ -540,9 +601,17 @@ function start() {
   const data = JSON.parse(
     strFromU8(gunzipSync(Uint8Array.from(atob(el('data').textContent), (c) => c.charCodeAt(0)))),
   )
+  data.roads.push(...busWays)
   data.lines = JSON.parse(
     strFromU8(gunzipSync(Uint8Array.from(atob(el('busData').textContent), (c) => c.charCodeAt(0)))),
   )
+  const haltData = el('bushaltes')
+  const [sites, calls] = JSON.parse(
+    strFromU8(gunzipSync(Uint8Array.from(atob(haltData.textContent), (c) => c.charCodeAt(0)))),
+  )
+  haltData.remove()
+  data.calls = calls
+  busStops = data.sites = sites
   data.loadBuses = () => {
     const source = el('busRegion')
     const rows = JSON.parse(
@@ -581,6 +650,7 @@ function start() {
   controls()
   mapControls(moving)
   jump('station')
+  el('locate').querySelector('span').textContent = 'Verkennen'
   view = { ...goal }
   let previous = performance.now(),
     lastShadow = 0,
@@ -589,12 +659,16 @@ function start() {
   function frame(now) {
     const dt = clamp((now - previous) / 1000, 0, 0.2)
     previous = now
-    const live =
-      state.boats !== null ||
-      state.flights !== null ||
-      state.trains !== null ||
-      (state.auto && (state.ov !== null || state.ndw !== null))
-    const status = live ? 'Live en simulatie' : 'Simulatie'
+    const live = ['trains', 'ov', 'ndw', 'flights', 'boats'].some(
+      (name) => state[name] && !state.backup?.has(name),
+    )
+    const status = state.backup?.size
+      ? live
+        ? 'Live en laatste meting'
+        : 'Laatste meting'
+      : live
+        ? 'Live en simulatie'
+        : 'Simulatie'
     if (el('status').textContent !== status) el('status').textContent = status
     el('status').classList.toggle('active', live)
     moving.step(dt)
@@ -607,7 +681,8 @@ function start() {
         goal.x = p.x
         goal.z = p.z
         el('title').textContent = p.title
-        el('subtitle').textContent = p.source
+        const feed = { train: 'trains', bus: 'ov', boat: 'boats', flight: 'flights' }[p.kind]
+        el('subtitle').textContent = (state.backup?.has(feed) ? 'Laatste meting · ' : '') + p.source
       }
     }
     const blend = 1 - Math.exp(-dt * 6.5)
@@ -654,24 +729,15 @@ function start() {
     if (now - lastCheck > 220 || !lastArea) {
       lastCheck = now
       nearby = settlementAt(catalogNL, x, z)
-      const area =
-        d > 195000
-          ? 'Nederland'
-          : d > 47000
-            ? Math.hypot(x, z) < 13000
-              ? 'Midden-Nederland'
-              : nearby[1]
-            : inCore(x, z) && x < 3980
-              ? 'Amersfoort'
-              : nearby[1]
+      const area = d > 195000 ? 'Nederland' : nearby[1]
       const level =
         d > 195000
           ? 'Snelwegen en spoor'
-          : d > 47000
+          : d > 30000
             ? 'Regio'
             : !inRegion(x, z)
               ? 'Landelijk netwerk'
-              : d > 6100
+              : d >= OVERVIEW_DISTANCE
                 ? 'Overzicht'
                 : '3D'
       if (lastArea !== area + level) {

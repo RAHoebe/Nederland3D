@@ -1,0 +1,137 @@
+import { clamp } from './geometry.js'
+import { along } from './buses.js'
+
+// Index only motor roads, including service lanes and station bus bays.
+export function roadLanes(roads) {
+  const grid = new Map()
+  const key = (x, z) => Math.floor(x / 32) * 100000 + Math.floor(z / 32)
+  for (const [w, pts] of roads) {
+    if (w < 3.6) continue
+    for (let i = 1; i < pts.length; i++) {
+      const [x, z] = pts[i - 1],
+        [u, v] = pts[i]
+      const length = Math.hypot(u - x, v - z)
+      if (length < 0.1) continue
+      const segment = { x, z, w, c: (u - x) / length, s: (v - z) / length, length }
+      for (let j = Math.floor((Math.min(x, u) - 18) / 32); j <= Math.floor((Math.max(x, u) + 18) / 32); j++)
+        for (
+          let k = Math.floor((Math.min(z, v) - 18) / 32);
+          k <= Math.floor((Math.max(z, v) + 18) / 32);
+          k++
+        ) {
+          const cell = j * 100000 + k
+          if (!grid.has(cell)) grid.set(cell, [])
+          grid.get(cell).push(segment)
+        }
+    }
+  }
+  return (p, best = null) => {
+    const dx = Math.cos(p.angle),
+      dz = Math.sin(p.angle)
+    for (const { x, z, w, c, s, length } of grid.get(key(p.x, p.z)) || []) {
+      const dot = dx * c + dz * s
+      if (Math.abs(dot) < 0.48) continue
+      const t = clamp((p.x - x) * c + (p.z - z) * s, 0, length)
+      const u = x + t * c,
+        v = z + t * s
+      const error = (p.x - u) ** 2 + (p.z - v) ** 2
+      const score = error + 64 * (1 - Math.abs(dot))
+      if (score >= (best?.score ?? 256)) continue
+      const sign = dot > 0 ? 1 : -1
+      best = { score, x: u, z: v, c: c * sign, s: s * sign, w }
+    }
+    return best
+  }
+}
+export function lanePoint(p, road, sign = false) {
+  if (!road) return null
+  const { x, z, c, s, w } = road
+  const side = sign ? w / 2 + 0.63 : w >= 5.4 ? Math.min(w / 4, w / 2 - 1.38) : 0
+  return {
+    ...p,
+    y: p.y ?? 0.15,
+    express: w === 13.8,
+    x: x - s * side,
+    z: z + c * side,
+    angle: Math.atan2(s, c),
+  }
+}
+// Project adjacent samples before interpolation, so a change of nearest street
+// segment never shifts a bus instantaneously. Heading comes from both axles.
+export function onRoad(path, d, sign, lookup) {
+  const at = (t) => {
+    const p = along(path, clamp(t, 0, path.length), 0, 3.8, sign)
+    return lanePoint(p, lookup(p))
+  }
+  const i = Math.floor(d / 3) * 3
+  const f = (d - i) / Math.max(0.001, Math.min(3, path.length - i))
+  const a = at(i),
+    b = at(i + 3)
+  if (!a || !b || Math.hypot(b.x - a.x, b.z - a.z) > 8) return null
+  const u = at(i - 3) ?? a,
+    v = at(i + 6) ?? b
+  const dx = (b.x - u.x) * (1 - f) + (v.x - a.x) * f
+  const dz = (b.z - u.z) * (1 - f) + (v.z - a.z) * f
+  const angle = Math.hypot(dx, dz) > 1 ? Math.atan2(dz * sign, dx * sign) : a.angle
+  const p = {
+    x: a.x + (b.x - a.x) * f,
+    z: a.z + (b.z - a.z) * f,
+    angle,
+    y: 0.18,
+    express: a.express || b.express,
+  }
+  // Keep the interpolated centre inside the road strip at tight turns.
+  const road = lookup(p)
+  if (!road) return null
+  const lateral = (p.z - road.z) * road.c - (p.x - road.x) * road.s
+  const limit = Math.max(0.2, road.w / 2 - 1.28)
+  const adjust = clamp(lateral, -limit, limit) - lateral
+  if (Math.abs(adjust) < 1.6) {
+    p.x -= adjust * road.s
+    p.z += adjust * road.c
+  }
+  // With ambiguous parallel roads and sharp bends, never cross open ground.
+  const final = adjust ? lookup(p) : road
+  if (!final || Math.hypot(p.x - final.x, p.z - final.z) > final.w * 0.5) return null
+  return p
+}
+
+// Constant cruise with three-second acceleration/braking ramps. No change of
+// speed at the start/end of a dwell. Distances are along the GTFS shape.
+export function timetable(length, speed, calls = []) {
+  let t = 0,
+    d = 0
+  const phases = []
+  for (const [end, stop] of [...calls, [length, null]]) {
+    const len = end - d
+    if (len > 0) {
+      const ramp = Math.min(3, len / speed),
+        duration = len / speed + ramp
+      phases.push({ from: t, to: t + duration, d, ramp, duration, len })
+      t += duration
+    }
+    if (stop != null) {
+      phases.push({ from: t, to: t + 8, d: end, stop })
+      t += 8
+    }
+    d = end
+  }
+  return {
+    duration: t,
+    at(time) {
+      const sec = time % t
+      const segment = phases.find((p) => p.to > sec) ?? phases.at(-1)
+      if (segment.stop != null) return { d: segment.d, stop: segment.stop, speed: 0 }
+      const { d, ramp, duration, len } = segment
+      const elapsed = sec - segment.from,
+        remaining = duration - elapsed
+      const dist =
+        elapsed < ramp
+          ? (speed * elapsed ** 2) / (2 * ramp)
+          : remaining < ramp
+            ? len - (speed * remaining ** 2) / (2 * ramp)
+            : speed * (elapsed - ramp / 2)
+      return { d: d + dist, speed: speed * Math.min(1, elapsed / ramp, remaining / ramp) }
+    },
+  }
+}

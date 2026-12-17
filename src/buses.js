@@ -16,7 +16,8 @@ export function along(path, d, offset = 0, half = 3, sign = 1) {
 }
 
 export function busNetwork(data) {
-  const routes = data.lines.routes.map(([base, dir, label, to, parts, type]) => ({
+  const routes = data.lines.routes.map(([base, dir, label, to, parts, type], index) => ({
+    calls: data.calls?.[index],
     mode: type === 0 ? 'tram' : type === 1 ? 'metro' : 'bus',
     base,
     dir,
@@ -38,6 +39,10 @@ export function busNetwork(data) {
       const path = new Path(p)
       return { path, ...path.at(path.length / 2), r: path.length * 0.5 + 36 }
     })
+  // Never extrapolate past the next stop between two vehicle reports.
+  function predictionEnd(match) {
+    return match.route?.calls?.find(([d]) => d > match.distance + 0.5)?.[0] ?? match.path.length
+  }
   let fleet = new Map()
   function match(row, old) {
     const code = row.id.substring(row.id.indexOf(':') + 1)
@@ -58,7 +63,7 @@ export function busNetwork(data) {
       const cost = route === exact ? 0 : String(row.direction) === route.dir ? 4 : 11
       for (const path of route.paths) consider(path, route, cost)
     }
-    if (!best || best.error > 29) {
+    if (!best || best.error > 20) {
       best = null
       if (row.x < -2210 || row.x > 5350 || row.z < -3870 || row.z > 1700) return null
       for (const road of roads)
@@ -83,7 +88,7 @@ export function busNetwork(data) {
         ) {
           old.extended = true
           const extra = Math.min(35, old.cruise * 12)
-          old.goal = clamp(old.goal + old.sign * extra, 0, old.path.length)
+          old.goal = clamp(old.goal + old.sign * extra, 0, predictionEnd(old))
           old.clock = clock
           old.duration = 29
           old.cruise = Math.max(0, ((old.goal - old.draw) * old.sign) / 29)
@@ -93,6 +98,18 @@ export function busNetwork(data) {
       }
       const m = match(row, old)
       if (!m) continue
+      let stop
+      if (row.stopped && m.route?.mode === 'bus' && m.route.calls?.length) {
+        const calls = m.route.calls
+        const matched = calls.filter(([, id]) => data.sites[id][4] === row.stopId)
+        const closest = (matched.length ? matched : calls).reduce((a, b) =>
+          Math.abs(a[0] - m.distance) < Math.abs(b[0] - m.distance) ? a : b,
+        )
+        if (Math.abs(closest[0] - m.distance) < (matched.length ? 80 : 23)) {
+          m.distance = closest[0]
+          stop = closest[1]
+        }
+      }
       const same = m.path === old?.path
       const delta = same ? m.distance - old.measurement : 0
       const interval = same ? (row.time - old.time) / 1000 : 0
@@ -101,16 +118,18 @@ export function busNetwork(data) {
       const speed = row.stopped ? 0 : clamp(observed ?? row.speed ?? (m.route ? 5 : 0), 0, 23)
       // Use the last drawn position as the start of the next interval. Stay a
       // sample behind where possible, limit projection when a fix is missed.
-      const continueRun = same && Math.abs(old.draw - m.distance) < 1250
+      const continueRun =
+        same && Math.abs(old.draw - m.distance) < 1250 && !(stop != null && old.draw > m.distance)
       const draw = continueRun ? old.draw : m.distance
       const gap = (m.distance - draw) * sign
-      const horizon = clamp(interval || 60, 14, 60)
+      const horizon = row.stopped ? clamp(Math.abs(gap) / 8, 1, 16) : clamp(interval || 60, 14, 60)
       const moving = active && speed > 0.15
       const ahead = moving ? Math.min(speed * (interval ? 5 : 24), 120) : 0
-      const goal = clamp(m.distance + sign * ahead, 0, m.path.length)
+      const goal = clamp(m.distance + sign * ahead, 0, predictionEnd(m))
       const duration = gap > 3 || moving ? horizon : 1
       next.set(row.id, {
         ...m,
+        stop,
         sign,
         sourceX: row.x,
         sourceZ: row.z,
@@ -134,7 +153,10 @@ export function busNetwork(data) {
       const distanceDeadline = Math.max(1, b.duration - (now - b.clock))
       const target = Math.min(24, b.cruise * 1.25, remaining / distanceDeadline, Math.sqrt(4.4 * remaining))
       b.velocity += clamp(target - b.velocity, -3.6 * dt, 2.4 * dt)
-      b.draw += b.sign * Math.min(remaining, b.velocity * dt)
+      if (remaining < 0.015) {
+        if ((b.goal - b.draw) * b.sign >= 0) b.draw = b.goal
+        b.velocity = 0
+      } else b.draw += b.sign * Math.min(remaining, b.velocity * dt)
       if (view && (Math.abs(view.x - b.sourceX) > range || Math.abs(view.z - b.sourceZ) > range)) continue
       const p = along(b.path, b.draw, b.route?.mode !== 'bus' ? 0 : b.route?.label ? 1.18 : 0.82, 3.8, b.sign)
       if (b.angle != null) {

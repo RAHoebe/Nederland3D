@@ -1,4 +1,7 @@
+import { OVERVIEW_DISTANCE, BACKDROP_DISTANCE } from './mapScale.js'
 import * as T from 'three'
+import { inside } from './grounds.js'
+import { networkLines } from './networkLines.js'
 import { skyline } from './horizon.js'
 import { Path, clamp } from './geometry.js'
 import { inCore, inRegion } from './region.js'
@@ -52,10 +55,10 @@ export const cameraFor = ([kind, name, x, z]) => {
   ]
 }
 // The overview is painted locally from the same OSM network as the 3D scene.
-function overview(data, x0, z0, span) {
+function overview(data, x0, z0, span, localLines) {
   const c = document.createElement('canvas')
   const large = span >= 300000
-  c.width = c.height = large ? 3584 : 2304
+  c.width = c.height = large ? 3840 : 3072
   const ctx = c.getContext('2d')
   ctx.scale(c.width / span, c.height / span)
   ctx.translate(span / 2 - x0, span / 2 - z0)
@@ -103,33 +106,18 @@ function overview(data, x0, z0, span) {
     ctx.strokeStyle = '#f8efd9'
     ctx.stroke()
   }
-  ctx.lineJoin = ctx.lineCap = 'round'
-  for (const [type, color, width] of [
-    [41, '#77b8c2', 165],
-    [21, '#f1cb85', 198],
-    [20, '#fff6d8', 735],
-    [20, '#d26028', 423],
-    [40, '#192e48', 293],
-    [40, '#fff7e2', 95],
-  ]) {
+  if (span < 135000 && localLines) {
+    ctx.lineJoin = ctx.lineCap = 'round'
+    ctx.lineWidth = Math.max(9, span / 2800)
+    ctx.strokeStyle = '#fbf1d8'
     ctx.beginPath()
-    ctx.strokeStyle = color
-    ctx.lineWidth = type === 41 ? Math.max(55, width * scale) : width * scale
-    if (type === 40 && width === 95) ctx.setLineDash([290 * scale, 300 * scale])
-    for (const [k, , pts] of data.routes) if (k === type && visible(pts)) line(pts)
+    for (const p of localLines) {
+      if (p.x1 > x0 + span / 2 || p.x2 < x0 - span / 2 || p.z1 > z0 + span / 2 || p.z2 < z0 - span / 2)
+        continue
+      line(p.points)
+    }
     ctx.stroke()
   }
-  for (const [k, , x, z] of data.places)
-    if (k === 'station') {
-      ctx.fillStyle = '#2d5264'
-      ctx.beginPath()
-      ctx.arc(x, z, 325 * scale, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = 'white'
-      ctx.beginPath()
-      ctx.arc(x, z, 172 * scale, 0, Math.PI * 2)
-      ctx.fill()
-    }
   const map = new T.CanvasTexture(c)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
@@ -137,6 +125,8 @@ function overview(data, x0, z0, span) {
   mesh.rotation.x = -Math.PI * 0.5
   mesh.position.set(x0, -0.8, z0)
   mesh.userData.span = span
+  mesh.material.depthWrite = false
+  mesh.renderOrder = -85
   return mesh
 }
 function gridKey(x, z) {
@@ -240,6 +230,8 @@ export function national(scene, data, places, state, onLocation) {
   base.rotation.x = -Math.PI * 0.5
   base.position.y = -0.12
   base.receiveShadow = true
+  base.material.depthWrite = false
+  base.renderOrder = -80
   scene.add(base)
 
   const daylight = new T.Color()
@@ -248,6 +240,8 @@ export function national(scene, data, places, state, onLocation) {
     new T.MeshBasicMaterial({ color: 0x77b8c2, fog: false }),
   )
   ocean.position.y = -400
+  ocean.renderOrder = -95
+  ocean.material.depthWrite = false
   ocean.rotation.x = -Math.PI * 0.5
   scene.add(ocean)
   const keyCities = [
@@ -275,16 +269,42 @@ export function national(scene, data, places, state, onLocation) {
   const labels = [...places.towns].sort((a, b) => order(a) - order(b)).map((place) => ({ place }))
   const project = new T.Vector3()
   const cityscape = skyline(scene)
+  const lines = networkLines(scene, data)
+  let localLines
+  function busRoads(routes) {
+    const used = new Set()
+    localLines = []
+    for (const [base, dir, , , parts, type] of routes) {
+      if (type !== 3 || used.has(base + dir)) continue
+      used.add(base + dir)
+      for (const points of parts) {
+        let x1 = Infinity,
+          x2 = -Infinity,
+          z1 = Infinity,
+          z2 = -Infinity
+        for (const [x, z] of points) {
+          x1 = Math.min(x, x1)
+          x2 = Math.max(x, x2)
+          z1 = Math.min(z, z1)
+          z2 = Math.max(z, z2)
+        }
+        localLines.push({ points, x1, x2, z1, z2 })
+      }
+    }
+  }
   let atlas,
     prior,
     live = [],
     sampleTime = 0
   function update(view, camera, night) {
     const { x, z, d } = view
-    const far = d >= 6100
-    const span = d > 92000 ? 395000 : Math.max(16000, 2 ** Math.ceil(Math.log2(d * 2.7)))
+    const far = d >= OVERVIEW_DISTANCE
+    const span =
+      d > 92000
+        ? 395000
+        : Math.max(16384, 2 ** Math.ceil(Math.log2(d * Math.max(2.15, (innerWidth / innerHeight) * 1.3))))
     if (
-      d > 2250 &&
+      d > BACKDROP_DISTANCE &&
       (!atlas ||
         atlas.userData.span !== span ||
         (span < 300000 && distance(atlas.position.x, atlas.position.z, x, z) > span * 0.19))
@@ -295,19 +315,20 @@ export function national(scene, data, places, state, onLocation) {
         atlas.material.map.dispose()
         atlas.material.dispose()
       }
-      atlas = overview(data, span >= 300000 ? -8000 : x, span >= 300000 ? 3000 : z, span)
+      atlas = overview(data, span >= 300000 ? -8000 : x, span >= 300000 ? 3000 : z, span, localLines)
       scene.add(atlas)
     }
     cityscape(x, z, d)
+    lines(d, night)
     stationRails.visible = !far
     if (atlas) {
-      atlas.visible = d > 2250
+      atlas.visible = d > BACKDROP_DISTANCE
       atlas.material.color.setHex(night ? 0x6982a1 : 0xffffff)
     }
 
     ocean.visible = far
     ocean.material.color.setHex(0x77b8c2).multiply(atlas?.material.color || daylight)
-    base.visible = d <= 2250
+    base.visible = d <= BACKDROP_DISTANCE
     const used = []
     for (const item of labels) {
       const [, name, px, pz] = item.place
@@ -351,7 +372,7 @@ export function national(scene, data, places, state, onLocation) {
   let priorBoard,
     lastBoardSample = 0
   function traffic(draw, view, clock, targets) {
-    const far = view.d >= 6100,
+    const far = view.d >= OVERVIEW_DISTANCE,
       now = Date.now()
     if (
       prior !== state.trains ||
@@ -454,5 +475,18 @@ export function national(scene, data, places, state, onLocation) {
       }
     }
   }
-  return { update, traffic, items }
+  // Border routes extend into Belgium and Germany, outside the rendered land.
+  const cells = new Map()
+  function onLand({ x, z }) {
+    const col = Math.floor(x / 500),
+      row = Math.floor(z / 500),
+      key = col * 10000 + row
+    if (!cells.has(key))
+      cells.set(
+        key,
+        data.coast.some(([ring]) => inside(col * 500 + 250, row * 500 + 250, ring)),
+      )
+    return cells.get(key)
+  }
+  return { update, traffic, items, busRoads, onLand }
 }

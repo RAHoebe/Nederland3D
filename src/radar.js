@@ -1,3 +1,4 @@
+import { reserve } from './reserve.js'
 const byId = (id) => document.getElementById(id)
 const point = (lon, lat) => ({ x: (lon - 5.387) * 68430, z: (52.154 - lat) * 111270 })
 const velocity = (bearing, speed) => {
@@ -59,22 +60,20 @@ export function radar(state) {
     const toggle = byId(feed + 'Live'),
       msg = byId(feed + 'Status')
     let timer, timeout
-    function result(rows) {
-      clearTimeout(timeout)
-      state[feed] = rows
-      msg.textContent =
-        names[feed] +
-        ' · ' +
-        (rows
-          ? rows.length +
-            (feed === 'flights' ? ' in het luchtruim · ' : ' in de regio · ') +
-            new Date().toLocaleTimeString('nl-NL')
-          : 'tijdelijk niet beschikbaar · simulatie')
-    }
+    const saved = reserve(state, feed, (time, stale, credit) => {
+      const text = !time
+        ? 'tijdelijk niet beschikbaar · simulatie'
+        : (stale
+            ? 'laatste meting · verouderd · '
+            : state[feed].length + (feed === 'flights' ? ' in het luchtruim · ' : ' in de regio · ')) +
+          new Date(time).toLocaleTimeString('nl-NL')
+      msg.textContent = names[feed] + ' · ' + text
+      if (feed === 'boats') byId('attribution').textContent = credit || ''
+    })
     function update() {
       if (document.hidden) return
       window.postMessage({ type: 'nederland3d-request', feed }, '*')
-      timeout = setTimeout(() => result(null), 22000)
+      timeout = setTimeout(() => saved.fail(), 22000)
     }
     window.addEventListener('message', (e) => {
       if (
@@ -85,20 +84,22 @@ export function radar(state) {
         e.data.feed !== feed
       )
         return
+      clearTimeout(timeout)
       try {
         const data = JSON.parse(
           new TextDecoder().decode(Uint8Array.from(atob(e.data.result), (c) => c.charCodeAt(0))),
         )
-        result(feeds[feed](data, Date.now()))
-        if (feed === 'boats')
-          byId('attribution').textContent = [...new Set(Object.values(data.attribution || {}))].join(' · ')
+        const rows = feeds[feed](data, Date.now())
+        const credit = feed === 'boats' ? [...new Set(Object.values(data.attribution || {}))].join(' · ') : ''
+        if (!saved.success(rows, Math.max(...rows.map((p) => p.time)), credit)) saved.fail()
       } catch {
-        result(null)
+        saved.fail()
       }
     })
     state[feed + 'Refresh'] = () => {
       clearTimeout(timeout)
       clearInterval(timer)
+      saved.stop()
       if (!state.auto || !toggle.checked) {
         state[feed] = null
         msg.textContent = names[feed] + ' · simulatie'
@@ -111,6 +112,7 @@ export function radar(state) {
         return
       }
       msg.textContent = names[feed] + ' · ophalen…'
+      saved.start()
       update()
       timer = setInterval(update, refresh[feed])
     }

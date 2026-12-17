@@ -775,3 +775,28 @@ body:has(#info:not([hidden])) #location {
     gap: 4px;
   }
 }
+#lookup {
+  color: var(--teal, #08766e);
+  font-size: 13px;
+  margin-block: 4px;
+  background: #e4f2ee;
+  height: auto;
+  padding: 10px 15px;
+}
+#lookup[hidden] {
+  display: none;
+}
+#places section button {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#moreResults,
+#onlineResults {
+  font-size: 13px;
+  margin: 6px 0;
+}
+@media (max-width: 510px) {
+  #places section {
+    grid-template-columns: 1fr;
+  }
+}

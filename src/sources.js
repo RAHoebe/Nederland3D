@@ -1,3 +1,4 @@
+import { reserve } from './reserve.js'
 const byId = (id) => document.getElementById(id)
 const minute = 60000
 const stamp = (ms) => new Date(ms).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
@@ -79,7 +80,27 @@ export function sources(state, view) {
   const status = (feed, msg) => (byId(feed + 'Status').textContent = labels[feed] + ' · ' + msg)
   const setBoard = (text) => (byId('boardStatus').textContent = text)
   const ns = (text) => (byId('railStatus').textContent = text)
-  const latest = { ov: 0, ndw: 0 }
+  const saved = {}
+  for (const feed of ['ov', 'ndw', 'trains'])
+    saved[feed] = reserve(state, feed, (time, stale) => {
+      const text = !time
+        ? 'tijdelijk niet beschikbaar · simulatie'
+        : stale
+          ? 'laatste meting ' + stamp(time) + ' · verouderd'
+          : state[feed].length +
+            { trains: ' posities', ov: ' meldingen', ndw: ' meetpunten' }[feed] +
+            ' · ' +
+            stamp(time)
+      if (feed === 'trains') {
+        ns('NS · ' + text)
+        if (!time) {
+          state.platforms = state.valley = null
+          state.boards = new Map()
+          setBoard('')
+        }
+      } else status(feed, text)
+      if (feed === 'ndw') updateReport()
+    })
   const cache = new Map()
   function updateReport() {
     const report = byId('roadReport')
@@ -165,13 +186,21 @@ export function sources(state, view) {
       const data = await extensionRequest('trains', controller.signal)
       if (token !== attempt) return
       if (!Array.isArray(data.treinen)) throw new Error()
-      state.trains = data.treinen
-      ns('NS · ' + state.trains.length + ' posities · ' + new Date().toLocaleTimeString('nl-NL'))
+      const rows = data.treinen
+        .filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lng) && r.treinNummer != null)
+        .map(({ treinNummer, lat, lng, richting, snelheid, type }) => ({
+          treinNummer,
+          lat,
+          lng,
+          richting,
+          snelheid,
+          type,
+        }))
+      if (!saved.trains.success(rows, Date.now())) throw Error()
       boards(token)
     } catch {
       if (token !== attempt) return
-      state.trains = null
-      ns('NS tijdelijk niet beschikbaar · simulatie')
+      saved.trains.fail()
     }
     schedule('trains', () => positions(token), 20000)
   }
@@ -179,6 +208,7 @@ export function sources(state, view) {
     controller?.abort()
     attempt++
     clearTimeout(timers.trains)
+    saved.trains.stop()
     cache.clear()
     state.trains = state.platforms = state.valley = null
     state.boards = new Map()
@@ -194,22 +224,18 @@ export function sources(state, view) {
     }
     controller = new AbortController()
     ns('NS · ophalen…')
+    saved.trains.start()
     positions(attempt)
   }
-  const validity = { ov: 120000, ndw: 360000 }
+
   const serial = { ov: 0, ndw: 0 },
-    firstRetry = { ov: true, ndw: true }
+    missed = { ov: 0, ndw: 0 }
   function fail(feed) {
-    if (state[feed] && Date.now() - latest[feed] < validity[feed]) {
-      status(feed, 'laatste meting ' + stamp(latest[feed]))
-      return
-    }
-    state[feed] = null
-    if (feed === 'ndw') updateReport()
-    status(feed, 'tijdelijk niet beschikbaar · simulatie')
-    if (firstRetry[feed] && state.auto && check(feed)) {
-      firstRetry[feed] = false
-      schedule(feed, () => ask(feed), 30000)
+    saved[feed].fail()
+    if (state.auto && check(feed)) {
+      // Back off after a failed poll, including provider rate limiting.
+      const delay = Math.min(5 * minute, minute * 2 ** Math.min(3, missed[feed]++))
+      schedule(feed, () => ask(feed), delay)
     }
   }
   function receive({ data: { request, feed, result, error } }) {
@@ -219,15 +245,12 @@ export function sources(state, view) {
       return
     }
     const time = feed === 'ov' ? result.time : Math.max(...result.map((r) => r.time))
-    if (!time || Date.now() - time > validity[feed] || time > Date.now() + minute) {
+    const rows = feed === 'ov' ? result.rows : result.filter((r) => r.time >= time - 4 * minute)
+    if (!saved[feed].success(rows, time)) {
       fail(feed)
       return
     }
-    firstRetry[feed] = true
-    latest[feed] = time
-    state[feed] = feed === 'ov' ? result.rows : result.filter((r) => r.time >= time - 4 * minute)
-    if (feed === 'ndw') updateReport()
-    status(feed, state[feed].length + (feed === 'ov' ? ' meldingen' : ' meetpunten') + ' · ' + stamp(time))
+    missed[feed] = 0
   }
   let initialized = false
   function ask(feed) {
@@ -236,13 +259,17 @@ export function sources(state, view) {
     pendingFeeds.delete(feed)
     if (!state.auto || !check(feed)) {
       serial[feed]++
-      state[feed] = null
+      missed[feed] = 0
+      saved[feed].stop()
       if (feed === 'ndw') updateReport()
       status(feed, 'simulatie')
       return
     }
     if (!document.hidden) {
-      if (!state[feed]) status(feed, 'ophalen…')
+      if (!state[feed]) {
+        status(feed, 'ophalen…')
+        saved[feed].start()
+      }
       pendingFeeds.add(feed)
       window.postMessage({ type: 'nederland3d-request', feed }, '*')
       schedule(feed + 'Timeout', () => fail(feed), 26000)

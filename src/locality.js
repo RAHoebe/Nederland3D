@@ -1,3 +1,4 @@
+import { woodChalet, pondFence } from './chalet.js'
 import { appartementen } from './appartementen.js'
 import * as T from 'three'
 import { generator, painted, windowGlass, Path } from './geometry.js'
@@ -61,6 +62,8 @@ function surfaces(host) {
     g.computeVertexNormals()
     const result = new T.Mesh(g, new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true }))
     result.receiveShadow = true
+    result.material.depthWrite = false
+    result.renderOrder = -48
     host.add(result)
   }
   return { add, finish }
@@ -78,8 +81,9 @@ function tree(b, x, z, h, kind) {
   b.add('boom' + kind, 0xffffff, x, 0, z, h * 0.58, h, h * 0.58, x, painted)
 }
 function gardenCabin(b, x, z, w, d, a, seed, feature) {
-  const roof = feature ? 0x3a424c : [0x46525c, 0x64605d, 0x975e43, 0x385459][Math.floor(seed() * 4)]
-  const wall = feature ? 0xebdfc3 : [0xe5d7b6, 0xb9c7bc, 0xc5ac87, 0x7d9283, 0x867261][Math.floor(seed() * 5)]
+  if (feature) return woodChalet(b, x, z, w, d, a)
+  const roof = [0x46525c, 0x64605d, 0x975e43, 0x385459][Math.floor(seed() * 4)]
+  const wall = [0xe5d7b6, 0xb9c7bc, 0xc5ac87, 0x7d9283, 0x867261][Math.floor(seed() * 5)]
   const block = boxAt(b, x, z, a)
   block(0x665c54, 0, 0.24, 0, w + 0.18, 0.48, d + 0.13)
   block(wall, 0, 1.56, 0, w, 2.52, d)
@@ -93,7 +97,6 @@ function gardenCabin(b, x, z, w, d, a, seed, feature) {
       const u = j * w * 0.272
       block(0xf9eed6, u, 1.62, v, w * 0.24, 2.15, 0.12)
       block(0x355766, u, 1.63, v + 0.074 * sign, w * 0.216, 1.91, 0.068, windowGlass)
-      if (feature) block(0xeee9df, u, 1.63, v + 0.13 * sign, 0.072, 1.91, 0.06)
     }
     for (let j = -1; j <= 1; j++) {
       const v = d * j * 0.28
@@ -102,24 +105,6 @@ function gardenCabin(b, x, z, w, d, a, seed, feature) {
     }
   }
   block(0xc0ad8e, 0, 0.174, d * 0.5 + 1.27, w * 0.93, 0.24, 2.5)
-  if (!feature) return
-  for (let i = -16; i <= 16; i++)
-    for (const s of [-1, 1]) block(0x2a333b, s * (w * 0.5 + 0.02), 1.56, (i * d) / 33, 0.052, 2.44, 0.037)
-  for (let i = -19; i <= 19; i++) {
-    const dx = (i * (w + 0.45)) / 40
-    block(0x636b71, dx, 2.875 + ridge * (1 - Math.abs(dx) / (w * 0.5 + 0.3)), 0, 0.041, 0.045, d + 0.58)
-  }
-  for (const s of [-1, 1]) {
-    block(0xe4ddca, s * (w * 0.5 - 0.06), 1.53, d * 0.5, 0.16, 2.67, 0.17)
-    block(0x35444a, s * w * 0.42, 1.53, d * 0.5 + 0.2, 0.08, 2.7, 0.1)
-  }
-  block(0x5c6358, 0, 2.71, d * 0.5 + 0.7, w * 0.83, 0.14, 1.32)
-  for (let i = 0; i < 15; i++) block(0xceb997, 0, 0.316, d * 0.5 + 0.14 + i * 0.154, w * 0.89, 0.024, 0.135)
-  block(0x825c3a, 1.03, 0.82, d * 0.5 + 1.46, 1.43, 0.14, 0.8)
-  for (const s of [-1, 1]) {
-    block(0x513931, 1.03 + s * 0.49, 0.56, d * 0.5 + 1.46, 0.12, 0.58, 0.54)
-    block(0xf7edd5, 1.03, 0.63, d * 0.5 + 1.46 + s * 0.77, 1.32, 0.15, 0.41)
-  }
 }
 export function holidayPark(part) {
   const seed = generator(329)
@@ -186,12 +171,7 @@ export function holidayPark(part) {
   }
   for (let i = 0; i < 13; i++)
     b.box(0xd0b997, 19192 + 0.31 * i, 0.139, 9403 + 0.92 * i, 1.04, 0.07, 0.87, -0.33)
-  // A little timber landing, flowerbeds and a path to the terrace by the water.
-  const deck = boxAt(b, 19185, 9417.7, 0.2)
-  for (let i = -9; i <= 9; i++) deck(i % 3 === 0 ? 0xb28762 : 0xcfa778, i * 0.21, 0.245, 0, 0.2, 0.16, 1.93)
-  for (const i of [-1, 1]) for (const j of [-1, 1]) deck(0x7d5842, i * 1.94, 0.26, j * 0.86, 0.16, 0.59, 0.16)
-  for (let i = 0; i < 5; i++)
-    b.box(0xe4cba7, 19186.3 + i * 0.55, 0.18, 9416.12 - i * 0.29, 0.51, 0.092, 0.48, -0.4)
+  pondFence(b, 19185, 9423)
   for (let i = 0; i < 23; i++) {
     const x = 19189.9 + i * 0.21,
       z = 9416.9 - i * 0.11 + Math.sin(i * 0.27) * 0.62
@@ -266,11 +246,60 @@ function avenue(data, part) {
   ids.add(1351)
   data.footprints = data.footprints.filter(([id]) => id !== 1351)
   appartementen(part(108, 375).basic)
+  // The actual parcel lines include long, narrow terraced gardens. Vegetation
+  // follows the free end of the plot, away from the centroid of its house.
+  const yards = surfaces(part(80, 370).group)
+  const seed = generator(871)
+  const houses = blocks.filter(([x, z, , , , , house]) => house && Math.hypot(x - 108, z - 375) < 140)
   for (const p of plots.amf) {
-    const [x, z, w, d] = shape(p)
+    const [x, z, w, d, a] = shape(p)
     if (Math.hypot(x - 108, z - 375) > 100 || w > 35 || d > 52) continue
-    fence(part(x, z).basic, p, 0.68, 0.25, 0x59784b)
+    const b = part(x, z).basic
+    fence(b, p, 0.68, 0.25, 0x59784b)
+    if (w < 2.8 || w > 14 || d < 12 || d < w * 1.6) continue
+    const home = houses.find(([u, v]) => inside(u, v, p))
+    if (!home) continue
+    yards.add(p, 0.08, [0x81b956, 0x90be59, 0x74af55, 0x9ac865][Math.floor(seed() * 4)])
+    const along = (home[1] - z) * Math.cos(a) - (home[0] - x) * Math.sin(a)
+    const side = along < 0 ? 1 : -1
+    const at = boxAt(b, x, z, a)
+    const point = (u, v) => [x + u * Math.cos(a) - v * Math.sin(a), z + u * Math.sin(a) + v * Math.cos(a)]
+    const rear = side * (d / 2 - 2.1)
+    if (Math.abs(along) + d / 2 - home[3] / 2 < 5 || !inside(...point(0, rear), p)) continue
+    const l = Math.min(1.9, w * 0.47)
+    at(0xc9af94, 0, 0.119, along + side * (home[3] / 2 + 1.23), w * 0.78, 0.068, 2.4)
+    if (seed() < 0.36) {
+      at(0x986842, 0, 1.08, rear, l, 2.06, 2.12)
+      at(0x455959, 0, 2.17, rear, l + 0.16, 0.17, 2.32)
+    } else {
+      const [u, v] = point(0, rear)
+      tree(b, u, v, 3.8 + seed() * 2.9, seed() < 0.17 ? 2 : 0)
+    }
+    const walk = Math.abs(along) + d / 2 - home[3] / 2 - 4.8
+    if (walk > 3) {
+      const offset = (seed() < 0.5 ? 1 : -1) * w * 0.32
+      at(0xc9bd99, offset, 0.111, rear - side * (walk / 2 + 1.1), 0.54, 0.063, walk)
+      if (walk > 6) at(0x578538, -offset, 0.36, rear - side * (walk / 2 + 1.1), 0.69, 0.67, walk * 0.54)
+    }
+    const flowers = Math.floor(seed() * 5)
+    for (let i = 0; i < 5; i++) {
+      const v = rear - side * (2 + i * 1.15 + seed() * 0.4)
+      if (Math.abs(v - along) < home[3] * 0.5 + 2) break
+      const [px, pz] = point((seed() - 0.5) * w * 0.55, v)
+      if (inside(px, pz, p))
+        b.add(
+          'ball',
+          i === flowers ? 0xf8b08a : i % 2 ? 0x659443 : 0x418044,
+          px,
+          0.54,
+          pz,
+          1.23,
+          0.7 + seed(),
+          1.15,
+        )
+    }
   }
+  yards.finish()
   const storefront = part(-102, 233).basic
   const plus = boxAt(storefront, -104, 234, -1.167)
   plus(0xb65f42, 0, 5.8, 0, 24.76, 11.38, 21.28, officeMaterial)

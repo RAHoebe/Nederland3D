@@ -3,6 +3,7 @@ Run with Python 3 + Shapely 2. Supply the directory with the extracted GTFS tabl
 """
 
 from collections import defaultdict
+import math
 import csv
 import json
 import gzip
@@ -41,6 +42,22 @@ with table("shapes") as stream:
             continue
         points[sid].append((int(seq), (float(lon) - 5.387) * 68430, (52.154 - float(lat)) * 111270))
 
+def remove_spikes(part):
+    # A misplaced point between two adjacent stops can add several hundred
+    # metres of travel back and forth across a block. Keep short turning loops.
+    out = []
+    for point in part:
+        while len(out) >= 2:
+            a, b = out[-2:]
+            gap = math.dist(a, point)
+            detour = min(math.dist(a, b), math.dist(b, point))
+            if gap > 90 or detour < max(62, gap * 1.65):
+                break
+            out.pop()
+        out.append(point)
+    return out
+
+
 geometry, routes, trips = {}, {}, {}
 with table("trips") as stream:
     for route, _, _, code, label, _, _, direction, _, sid, *_ in csv.reader(stream):
@@ -68,7 +85,7 @@ with table("trips") as stream:
             for part in pieces:
                 if len(part) < 2:
                     continue
-                line = LineString(part)
+                line = LineString(remove_spikes(part) if lines[route][1] in ("3", "700") else part)
                 if line.length > 65:
                     geometry[sid].append(
                         [
