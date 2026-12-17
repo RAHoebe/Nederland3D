@@ -55,10 +55,14 @@
 <dialog id="panel" aria-labelledby="heading">
   <div class="row"><h2 id="heading">Databronnen</h2><button id="close" data-icon="close" aria-label="Sluiten"></button></div>
   <p>Kies voor elke bron of je actuele gegevens wilt gebruiken.</p>
+  <div class="columns"><div>
   <section>
     <h3>Treinen · NS en Valleilijn</h3>
     <p id="railStatus" role="status">Simulatie met Intercity, Sprinter en RS34.</p>
     <div id="tripBox" hidden><p id="trip"></p><button id="findTrip" hidden>Volg RS34</button></div>
+    <p id="nsHelp">Een eenmalige sleutel blijft in dit tabblad. Voor automatisch verbinden gebruik je de browserextensie.</p>
+    <button hidden id="manageNS">NS-sleutel beheren in extensie ↗</button>
+    <button hidden id="resumeNS">Opnieuw verbinden</button>
     <form id="connect" autocomplete="off">
       <input id="key" type="password" placeholder="Eigen NS API-sleutel" aria-label="Eigen NS API-sleutel" required autocomplete="off" maxlength="160">
       <button class="primary">Verbinden</button>
@@ -66,20 +70,7 @@
     <button id="readNS">NS-sleutel uit lokaal bestand</button>
     <input id="nsFile" hidden type="file" accept=".txt">
     <button id="disconnect" hidden>Verbinding stoppen</button>
-    <p>Je sleutel gaat rechtstreeks naar NS en blijft alleen in dit tabblad. Voor de RS34 schatten we de positie tussen Amersfoort en Hoevelaken uit stationstijden. <a target="_blank" rel="noopener" href="https://apiportal.ns.nl/">NS API-portaal ↗</a></p>
-  </section>
-  <section>
-    <h3>Bussen en A28</h3>
-    <p id="ovStatus" role="status">Bussen · simulatie</p>
-    <p id="ndwStatus" role="status">Auto’s · simulatie</p>
-    <div id="roadReport" hidden></div>
-    <button id="extension" class="primary">Automatisch bijwerken</button>
-    <label class="remember"><input id="remember" type="checkbox">Bij openen automatisch verbinden met OVapi en NDW</label>
-    <p id="helper">Met de meegeleverde browserextensie kun je actuele OV- en NDW-gegevens laden. Geef de extensie toegang tot bestands-URL’s.</p>
-    <div class="row"><button id="pickBus">Open OV-bestand</button><button id="pickRoad">Open NDW-bestand</button></div>
-    <input id="file" type="file" hidden>
-    <p>Voor een momentopname download je <a href="https://gtfs.ovapi.nl/nl/vehiclePositions.pb" target="_blank" rel="noopener">OVapi (.pb)</a> of <a href="https://opendata.ndw.nu/snelheden_en_intensiteiten_meetgegevens.xml.gz" target="_blank" rel="noopener">NDW (.xml.gz)</a> en open je het bestand hierboven. De autootjes verbeelden snelheid en drukte per rijrichting.</p>
-    <button id="resetFeeds" hidden>Bussen en A28 weer simuleren</button>
+    <p>Voor de RS34 schatten we de positie tussen Amersfoort en Hoevelaken uit stationstijden. <a target="_blank" rel="noopener" href="https://apiportal.ns.nl/">NS API-portaal ↗</a></p>
   </section>
   <section>
     <h3>Op straat, op het water en in de lucht</h3>
@@ -99,11 +90,26 @@
     <p id="locateHint"></p>
     <p><a target="_blank" rel="noopener" href="https://openwaters.io/ais/">Open Waters AIS</a> · <a target="_blank" rel="noopener" href="https://opensky-network.org/">The OpenSky Network</a> · <a target="_blank" rel="noopener" href="https://gtfs.ovapi.nl/nl/">Buslijnen © OVapi, ODbL</a></p>
   </section>
+  </div><div>
   <section>
-    <h3>Bediening</h3>
-    <p>Sleep om de kaart te verplaatsen. Draai en kantel met de rechtermuisknop of met twee vingers. Zoom met het muiswiel of knijp met twee vingers. Klik op een voertuig om het te volgen.</p>
-    <p>Gestileerde kaart van Amersfoort en omgeving op basis van OpenStreetMap via Geofabrik. Hoogtes op basis van de <a href="https://www.pdok.nl/-/mijlpaal-3d-basisvoorziening-publiceert-gebouwen-en-terreinen-met-hoogtesituatie-2025" target="_blank" rel="noopener">3D Basisvoorziening 2025 van het Kadaster</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Gebouwen en voertuigmodellen zijn vereenvoudigd.</p>
+    <h3>Bussen en A28</h3>
+    <p id="ovStatus" role="status">Bussen · simulatie</p>
+    <p id="ndwStatus" role="status">Auto’s · simulatie</p>
+    <div id="roadReport" hidden></div>
+    <button id="extension" class="primary">Automatisch bijwerken</button>
+    <label class="remember"><input id="remember" type="checkbox">Bij openen automatisch verbinden met OVapi en NDW</label>
+    <p id="helper">Met de meegeleverde browserextensie kun je actuele OV- en NDW-gegevens laden. Geef de extensie toegang tot bestands-URL’s.</p>
+    <details><summary>Bestanden handmatig openen</summary><div class="row"><button id="pickBus">Open OV-bestand</button><button id="pickRoad">Open NDW-bestand</button></div>
+    <input id="file" type="file" hidden>
+    <p>Voor een momentopname download je <a href="https://gtfs.ovapi.nl/nl/vehiclePositions.pb" target="_blank" rel="noopener">OVapi (.pb)</a> of <a href="https://opendata.ndw.nu/snelheden_en_intensiteiten_meetgegevens.xml.gz" target="_blank" rel="noopener">NDW (.xml.gz)</a> en open je het bestand hierboven. De autootjes verbeelden snelheid en drukte per rijrichting.</p></details>
+    <button id="resetFeeds" hidden>Bussen en A28 weer simuleren</button>
   </section>
+  <section>
+    <details><summary>Bediening en kaartbronnen</summary>
+    <p>Sleep om de kaart te verplaatsen. Draai en kantel met de rechtermuisknop of met twee vingers. Zoom met het muiswiel of knijp met twee vingers. Klik op een voertuig om het te volgen.</p>
+    <p>Gestileerde kaart van Amersfoort en omgeving op basis van OpenStreetMap via Geofabrik. Hoogtes op basis van de <a href="https://www.pdok.nl/-/mijlpaal-3d-basisvoorziening-publiceert-gebouwen-en-terreinen-met-hoogtesituatie-2025" target="_blank" rel="noopener">3D Basisvoorziening 2025 van het Kadaster</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Gebouwen en voertuigmodellen zijn vereenvoudigd.</p></details>
+  </section>
+  </div></div>
 </dialog>
 <script id="models" type="application/octet-stream">MODEL_DATA</script>
 <script id="busData" type="application/octet-stream">BUS_DATA</script>

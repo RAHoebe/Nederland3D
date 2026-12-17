@@ -1,3 +1,4 @@
+importScripts('treinen.js')
 const sources = {
   boats: 'https://ais.openwaters.io/v1/vessels?bbox=52.139,5.355,52.189,5.465&max_age=15m',
   flights: 'https://opensky-network.org/api/states/all?lamin=52.02&lomin=5.16&lamax=52.31&lomax=5.64',

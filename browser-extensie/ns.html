@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="nl"><meta charset="utf-8">
+<title>Nederland3D · NS-sleutel</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4e9;color:#16333a;font:16px/1.5 system-ui}
+main{width:min(920px,94%);margin:8vh auto;padding:32px;background:white;border-radius:26px;box-shadow:0 12px 40px #07342915}
+h1{font-size:26px;margin:0}h2{font-size:18px}p{font-size:14px}article{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:26px}
+input,button{font:inherit;font-size:14px;padding:12px;border:1px solid #add0c5;border-radius:12px;max-width:100%}input{width:100%;margin-bottom:10px}
+button{color:white;background:#08726c;cursor:pointer;font-weight:650}#forget{background:#e8f4ef;color:#143934}
+#status{color:#05746c;font-weight:bold}
+</style>
+<main><h1>Nederland3D · Treinen</h1>
+<p id="status" role="status">Status controleren…</p>
+<article><section><h2>NS-sleutel bewaren</h2>
+<p>Kies je lokale bestand of voer alleen je eigen NS-sleutel in. De extensie controleert de sleutel bij NS voordat ze deze bewaart.</p>
+<input id="file" type="file" accept=".txt" aria-label="NS-sleutel uit bestand">
+<form autocomplete="off"><input required type="password" maxlength="160" id="key" autocomplete="off" placeholder="Eigen NS API-sleutel" aria-label="Eigen NS API-sleutel"><button>Controleren en bewaren</button></form></section>
+<section><h2>Alleen in dit browserprofiel</h2>
+<p>Bij het openen van Nederland3D.html maakt de extensie voortaan automatisch verbinding. De kaart krijgt alleen de treinposities en stationsgegevens.</p>
+<p>De extensie bewaart uitsluitend de NS-sleutel in lokale extensieopslag, zonder synchronisatie of extra versleuteling. Gebruik dit op een vertrouwd apparaat.</p>
+<button id="forget" hidden>Sleutel wissen</button></section></article></main>
+<script type="module" src="ns.js"></script></html>

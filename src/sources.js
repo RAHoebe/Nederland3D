@@ -2,16 +2,29 @@ const byId = (id) => document.getElementById(id)
 const minute = 60000
 const stamp = (ms) => new Date(ms).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
 const endpoint = 'https://gateway.apiportal.ns.nl/'
-export function readNSKey(text) {
-  const section = text
-    .replace(/^\uFEFF/, '')
-    .split(/^\s*\[NS\]\s*$/im)[1]
-    ?.split(/^\s*\[/m)[0]
-  return (
-    section?.match(/^\s*API key\s*[:=]\s*([^\s]+)\s*$/im)?.[1] ||
-    text.match(/^\s*NS_API_KEY\s*[:=]\s*([^\s]+)\s*$/im)?.[1] ||
-    ''
-  )
+import { readNSKey } from '../browser-extensie/read-key.js'
+export { readNSKey }
+import { platformBoard } from './rail.js'
+
+const pending = new Map()
+let serialNS = 0
+function extensionRequest(rail, signal) {
+  return new Promise((resolve, reject) => {
+    const id = ++serialNS
+    const cancel = () => {
+      pending.delete(id)
+      reject(new Error('timeout'))
+    }
+    const timeout = AbortSignal.any([signal, AbortSignal.timeout(16000)])
+    timeout.addEventListener('abort', cancel, { once: true })
+    pending.set(id, (data) => {
+      timeout.removeEventListener('abort', cancel)
+      pending.delete(id)
+      if (!data || data.error) reject(new Error(data?.error || 'offline'))
+      else resolve(data)
+    })
+    window.postMessage({ type: 'nederland3d-rail', rail, id }, '*')
+  })
 }
 export function valleyTrips(boards) {
   const trips = []
@@ -35,14 +48,23 @@ export function valleyTrips(boards) {
       const start = Date.parse(dep.actualDateTime || dep.plannedDateTime)
       const end = Date.parse(arr.actualDateTime || arr.plannedDateTime)
       if (!(end > start && end - start < 30 * minute)) continue
-      trips.push({ id: dep.product.number, start, end, forward, route: dep.direction })
+      trips.push({
+        id: dep.product.number,
+        start,
+        end,
+        forward,
+        route: dep.direction,
+        track: (forward ? dep : arr).actualTrack || (forward ? dep : arr).plannedTrack,
+        hvl: (forward ? arr : dep).actualTrack || (forward ? arr : dep).plannedTrack,
+      })
     }
   }
   return trips
 }
 
 export function sources(state) {
-  let key = '',
+  let saved = false,
+    key = '',
     session = 0,
     controller,
     trainTimer,
@@ -53,7 +75,8 @@ export function sources(state) {
   const railLabel = () => {
     byId('railStatus').textContent = [nsInfo, rsInfo].filter(Boolean).join(' · ')
   }
-  const request = async (path) => {
+  const request = async (path, feed) => {
+    if (saved) return extensionRequest(feed, controller.signal)
     const response = await fetch(endpoint + path, {
       headers: { 'Ocp-Apim-Subscription-Key': key },
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(14000)]),
@@ -72,7 +95,9 @@ export function sources(state) {
     clearTimeout(boardTimer)
     byId('readNS').hidden = byId('connect').hidden = false
     byId('disconnect').hidden = true
-    state.trains = state.valley = null
+    saved = false
+    state.platforms = state.trains = state.valley = null
+    byId('resumeNS').hidden = !hasSaved
     nsInfo = 'Treinsimulatie actief.'
     rsInfo = ''
     railLabel()
@@ -87,21 +112,23 @@ export function sources(state) {
           'arrivals?station=HVL',
           'departures?station=HVL',
           'arrivals?station=AMF',
-        ].map(async (path) => {
+        ].map(async (path, i) => {
           const response = await request(
             'reisinformatie-api/api/v2/' + path + '&maxJourneys=50&dateTime=' + since,
+            ['depAMF', 'arrHVL', 'depHVL', 'arrAMF'][i],
           )
           return response.departures || response.arrivals
         }),
       )
       if (token !== session) return
+      state.platforms = platformBoard(tables[0], tables[3])
       state.valley = valleyTrips(tables)
       rsInfo = state.valley.length
         ? 'RS34 · ' + state.valley.length + ' ritten gekoppeld om ' + stamp(Date.now())
         : 'Geen gekoppelde RS34-ritten'
     } catch {
       if (token !== session) return
-      state.valley = null
+      state.platforms = state.valley = null
       rsInfo = 'RS34-borden niet beschikbaar'
     }
     railLabel()
@@ -110,7 +137,7 @@ export function sources(state) {
   async function trains(token, first = false) {
     if (token !== session) return
     try {
-      const data = await request('virtual-train-api/api/vehicle')
+      const data = await request('virtual-train-api/api/vehicle', 'trains')
       if (token !== session) return
       if (!Array.isArray(data.treinen)) throw new Error()
       state.trains = data.treinen
@@ -132,11 +159,13 @@ export function sources(state) {
     railLabel()
     if (token === session) trainTimer = setTimeout(() => trains(token), 20000)
   }
-  function connectNS(value) {
+  function connectNS(value, viaExtension = false) {
     if (byId('connect').hidden) return
     key = value.trim()
     byId('key').value = ''
-    if (!key) return
+    saved = viaExtension
+    if (!key && !saved) return
+    byId('resumeNS').hidden = true
     controller = new AbortController()
     nsInfo = 'Verbinden met NS…'
     railLabel()
@@ -144,6 +173,21 @@ export function sources(state) {
     byId('disconnect').hidden = false
     trains(++session, true)
   }
+  let hasSaved = false
+  byId('resumeNS').onclick = () => connectNS('', true)
+  window.addEventListener('message', (event) => {
+    if (event.source !== window) return
+    const data = event.data
+    if (data?.type === 'nederland3d-rail-result') pending.get(data.id)?.(data.result)
+    if (data?.type !== 'nederland3d-rail-state') return
+    byId('manageNS').hidden = false
+    hasSaved = data.available
+    if (saved) stop()
+    if (hasSaved && !key) connectNS('', true)
+    byId('nsHelp').textContent = hasSaved
+      ? 'NS-sleutel lokaal bewaard in de extensie. Na verversen verbind je automatisch.'
+      : 'Je kunt de NS-sleutel voor volgende bezoeken lokaal bewaren via de extensie.'
+  })
   byId('connect').onsubmit = (event) => {
     event.preventDefault()
     connectNS(byId('key').value)

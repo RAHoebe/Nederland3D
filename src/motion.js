@@ -1,3 +1,5 @@
+import { streetLevel } from './crossings.js'
+import { trainPositions, advanceTrain, stationDistance, valleyRoute, lineFor } from './rail.js'
 import { busNetwork, along } from './buses.js'
 import { streetLife } from './streetlife.js'
 import { Path, clamp, generator } from './geometry.js'
@@ -7,44 +9,6 @@ import { vehicles } from './vehicles.js'
 const wrap = (d, length) => ((d % length) + length) % length
 const random = generator(8745)
 const names = { ic: 'Intercity', spr: 'Sprinter', valley: 'RS34 · Valleilijn' }
-const stationX = -947
-
-function trainPositions(rows, tracks, old, clock) {
-  const next = new Map()
-  for (const row of rows) {
-    const x = (row.lng - 5.387) * 68430,
-      z = (52.154 - row.lat) * 111270
-    if (!(x > -2190 && x < 5330 && z > -3850 && z < 1680)) continue
-    const id = String(row.treinNummer)
-    const previous = old.get(id)
-    const heading = ((row.richting - 90) * Math.PI) / 180
-    let best
-    for (const track of tracks) {
-      const match = track.project(x, z)
-      const alignment = Math.cos(heading - track.at(match.distance).angle)
-      const score = match.error + (previous && previous.track !== track ? 5 : 0)
-      if (!best || score < best.score)
-        best = { track, score, distance: match.distance, sign: alignment < 0 ? -1 : 1 }
-    }
-    if (!best || best.score > 85) continue
-    if (previous && previous.x === x && previous.z === z && previous.speed === row.snelheid) {
-      next.set(id, previous)
-      continue
-    }
-    const now = previous && previous.track === best.track ? previous.draw : best.distance
-    next.set(id, {
-      ...best,
-      x,
-      z,
-      speed: Math.max(0, +row.snelheid || 0),
-      clock,
-      draw: now,
-      type: row.type === 'SPR' ? 'spr' : 'ic',
-    })
-  }
-  return next
-}
-
 function streams(data) {
   return data.a28.map((points, i) => {
     const path = new Path(points)
@@ -65,22 +29,31 @@ function streams(data) {
 
 export function motion(scene, data, state, cameraState) {
   const draw = vehicles(scene, cameraState)
-  const tracks = data.train.map((p) => new Path(p))
+  const stations = ['4b', '2', '5a', '7', '1', '6', '4a']
+  const tracks = [
+    lineFor('4', 13682),
+    lineFor('2', 3297),
+    lineFor('5', 13741, -2640),
+    lineFor('7', 3287, -2649),
+    lineFor('1', 3297, -2645),
+    lineFor('6', 13741, -2640),
+    lineFor('4', 3287),
+  ]
   const lines = data.bus.map((p) => new Path(p))
   const busesLive = busNetwork(data)
   const freeways = streams(data)
-  const central = tracks.map((t) => t.project(stationX, 40).distance)
-  const hoevelaken = tracks.map((t) => t.project(4825, -1384).distance)
+  const central = tracks.map((t, i) => stationDistance(t, stations[i]))
+  const hoevelaken = tracks.map((t) => t.project(4786, -1392).distance)
   const demo = [
-    ['ic', 2, 1, -113],
+    ['ic', 2, -1, 0],
     ['spr', 3, -1, 96],
     ['ic', 1, 1, -431],
     ['valley', 0, 1, 4],
-    ['spr', 2, 1, 1120],
+    ['spr', 4, 1, 1120],
     ['ic', 3, -1, 2120],
-    ['ic', 2, -1, 4520],
+    ['ic', 5, -1, 4520],
     ['spr', 1, 1, 3560],
-    ['valley', 2, -1, 6600],
+    ['valley', 0, -1, 3300],
   ]
   const coaches = lines.flatMap((line, i) =>
     Array.from({ length: Math.ceil(line.length / 166) }, (_, j) => ({
@@ -93,6 +66,7 @@ export function motion(scene, data, state, cameraState) {
   let clock = 0,
     liveTrains = new Map(),
     lastNS,
+    lastBoard,
     lastOV,
     lastNDW
   const targets = new Map()
@@ -121,13 +95,14 @@ export function motion(scene, data, state, cameraState) {
     }
   }
   function trains(dt) {
-    if (lastNS !== state.trains) {
+    if (lastNS !== state.trains || lastBoard !== state.platforms) {
+      lastBoard = state.platforms
       lastNS = state.trains
-      liveTrains = trainPositions(lastNS || [], tracks, liveTrains, clock)
+      liveTrains = trainPositions(lastNS || [], liveTrains, clock, lastBoard, wallTime)
     }
     if (!state.trains) {
       demo.forEach(([type, i, sign, offset], index) => {
-        const route = tracks[i]
+        const route = type === 'valley' && sign < 0 ? lineFor('4', 13741) : tracks[i]
         let d
         if (type === 'valley') {
           const length = hoevelaken[i] - central[i]
@@ -154,23 +129,20 @@ export function motion(scene, data, state, cameraState) {
             ? sign > 0
               ? 'Simulatie · via Barneveld naar Ede-Wageningen'
               : 'Simulatie · naar Amersfoort Centraal'
-            : 'Simulatie · Amersfoort Centraal',
+            : 'Simulatie · Amersfoort Centraal · spoor ' + stations[i],
         )
       })
       return
     }
     for (const [id, t] of liveTrains) {
-      const desired = t.distance + ((t.sign * t.speed) / 3.6) * clamp(clock - t.clock, 0, 25)
-      const error = desired - t.draw
-      if (Math.abs(error) > 600) t.draw = desired
-      else if (error * t.sign > 0 || !t.speed) t.draw += clamp(error, -45 * dt, 45 * dt)
+      advanceTrain(t, dt, clock, wallTime)
       train(
         'ns' + id,
         state.valley?.some((trip) => String(trip.id) === id) ? 'valley' : t.type,
         t.track,
         t.draw,
         t.sign,
-        'NS · trein ' + id + ' · positie op spoor benaderd',
+        'NS · trein ' + id + (t.stop ? ' · Amersfoort spoor ' + t.stop.ref : ' · spoor geschat'),
       )
     }
     const now = wallTime
@@ -178,21 +150,27 @@ export function motion(scene, data, state, cameraState) {
     for (const trip of state.valley || []) {
       if (liveTrains.has(String(trip.id)) || now < trip.start - 55000 || now > trip.end + 35000) continue
       const fraction = clamp((now - trip.start) / (trip.end - trip.start), 0, 1)
-      const i = trip.forward ? 0 : 2
-      const length = hoevelaken[i] - central[i]
+      const { path, from, to, ref } = valleyRoute(trip)
+      const length = to - from
       const progress = length * (fraction - (Math.sin(fraction * Math.PI * 2) * 0.38) / (Math.PI * 2))
       const previous = valleyProgress.get(trip.id) ?? progress
       const current = clamp(progress, previous, previous + dt * 39)
       active.add(trip.id)
       valleyProgress.set(trip.id, current)
-      const distance = trip.forward ? central[i] + current : hoevelaken[i] - current
+      const distance = trip.forward ? from + current : to - current
       train(
         'rs' + trip.id,
         'valley',
-        tracks[i],
+        path,
         distance,
         trip.forward ? 1 : -1,
-        'Geschat · ' + trip.id + (/^Ede/.test(trip.route) ? ' via Barneveld' : '') + ' naar ' + trip.route,
+        'Geschat · ' +
+          trip.id +
+          (/^Ede/.test(trip.route) ? ' via Barneveld' : '') +
+          ' naar ' +
+          trip.route +
+          ' · Amersfoort ' +
+          ref,
       )
     }
     for (const id of valleyProgress.keys()) if (!active.has(id)) valleyProgress.delete(id)
@@ -204,7 +182,7 @@ export function motion(scene, data, state, cameraState) {
     }
     if (state.ov) {
       busesLive.step(clock, dt, (id, p, b) => {
-        draw.place('bus', p, p.angle)
+        draw.place('bus', streetLevel(p), p.angle)
         targets.set(id, {
           ...p,
           kind: 'bus',
@@ -231,7 +209,7 @@ export function motion(scene, data, state, cameraState) {
       }
       coaches.forEach(({ line, offset, speed }, i) => {
         const p = along(line, wrap(offset + clock * speed, line.length), 1.1, 3.8)
-        p.y = 0.19
+        streetLevel(p)
         draw.place('bus', p, p.angle)
         targets.set('bus' + i, { ...p, kind: 'bus', title: 'Bus', speed, source: 'Simulatie · Amersfoort' })
       })

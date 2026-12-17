@@ -1,3 +1,4 @@
+import { portals } from './crossings.js'
 import * as T from 'three'
 import { Batch, Path, generator, shade, clamp, windowGlass, painted } from './geometry.js'
 import { officeMaterial } from './facades.js'
@@ -325,6 +326,7 @@ export function buildWorld(scene, data, inventory) {
   const sites = buildPlaces(scene, inventory)
   landscape(scene, data)
   landmarks(scene)
+  portals(scene)
   const tiles = new Map()
   function getTile(x, z) {
     const tx = Math.floor(x / 160) * 160 + 80,

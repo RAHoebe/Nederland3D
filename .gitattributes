@@ -4,3 +4,4 @@ data/amersfoort.json linguist-generated=true -diff
 models/modellen.json linguist-generated=true -diff
 models/*.blend binary
 data/buslijnen.json linguist-generated=true -diff
+data/sporen.json linguist-generated=true -diff

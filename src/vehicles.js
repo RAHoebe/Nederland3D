@@ -71,7 +71,7 @@ export function vehicles(scene, cameraState) {
         joint.scale(scale.set(Math.hypot(x1 - x0, y1 - y0) + 0.034, w, w))
         joint.setPosition((x0 + x1) / 2, (y0 + y1) / 2, sign * (bike ? 0.177 : 0.119))
         transform.multiplyMatrices(pose, joint)
-        instance('legs', limbGeo, limbMaterial, 4096)
+        instance('legs', limbGeo, limbMaterial, 16384)
       }
       segment(hipX, hipY, kneeX, kneeY, 0.156)
       segment(kneeX, kneeY, x, y, 0.129)
@@ -102,7 +102,7 @@ export function vehicles(scene, cameraState) {
       if (person || bike) legs(bike, phase)
       const { x: l, y: h, z: w } = dimensions(name)
       const train = /^(ic|spr|valley)/.test(name)
-      const shadowHeight = air ? 0.26 : train ? 0.38 : Math.max(0.187, p.y + 0.012)
+      const shadowHeight = air ? 0.26 : train ? 0.38 : p.y + 0.012
       const dx = air ? 20 : Math.min(1.3, h * 0.37)
       transform.copy(pose)
       transform.scale(scale.set(l * 1.14 + 0.27, 1, w * 1.31 + 0.3))

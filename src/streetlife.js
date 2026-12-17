@@ -1,4 +1,5 @@
 import { Path, clamp, generator } from './geometry.js'
+import { streetLevel } from './crossings.js'
 import { along } from './buses.js'
 
 const wrap = (x, n) => x - n * Math.floor(x / n)
@@ -14,12 +15,14 @@ export function streetLife(data, state, draw, camera, targets) {
       walk = type === 'winkel' || type === 'voet',
       cycle = type === 'fiets'
     const spacing = { auto: 560, fiets: 320, voet: 285, winkel: 8.5 }[type]
-    const count = Math.floor(route.length / spacing + rand())
+    const middle = route.at(route.length / 2)
+    const count = Math.floor((route.length * 4) / spacing + rand())
     for (let i = 0; i < count; i++) {
       const sign = walk && rand() < 0.48 ? -1 : 1
       const speed = (walk ? 1.05 : cycle ? 3.7 : 6.4) * (1 + rand() * 0.45)
       people.push({
         route,
+        middle,
         type,
         sign,
         speed,
@@ -85,6 +88,12 @@ export function streetLife(data, state, draw, camera, targets) {
         cycle = item.type === 'fiets'
       if (car ? !state.car : !state.people || view.d > 1000) continue
       const { route, sign } = item
+      const reach = route.length * 0.5 + (car ? Math.max(860, view.d * 1.6) : 620)
+      if (Math.abs(view.x - item.middle.x) > reach || Math.abs(view.z - item.middle.z) > reach) {
+        item.d = wrap(item.d + item.speed * dt, route.length)
+        item.last = null
+        continue
+      }
       const radius = margin[item.type]
       const to = item.d + item.speed * dt
       const d = wrap(to, route.length)
@@ -130,6 +139,7 @@ export function streetLife(data, state, draw, camera, targets) {
           }
         return overlap ? 2 : danger ? 1 : 0
       }
+      streetLevel(p)
       const danger = clearance(p)
       if (!danger) {
         item.d = d

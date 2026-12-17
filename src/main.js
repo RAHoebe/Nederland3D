@@ -60,6 +60,7 @@ const viewpoints = {
   ],
   city: [
     ['Koppelpoort', [-121, -553, 86, -2.32, 0.27]],
+    ['Spoortunnel Stadsring', [-338, -393, 136, 0.58, 0.64]],
     ['Gracht', [-8, -132, 79, 0.45, 0.32]],
   ],
   motorway: [['Spoorviaduct', [2510, -1825, 104, 1.02, 0.3]]],
@@ -355,7 +356,8 @@ function tripControl(moving) {
       ' → ' +
       (trip.forward ? 'Hoevelaken' : 'Amersfoort') +
       ' ' +
-      time(trip.end)
+      time(trip.end) +
+      (trip.track ? ' · Amersfoort spoor ' + trip.track : '')
     : 'Geen RS34-rit gevonden op de actuele stationsborden.'
   if (el('trip').textContent !== label) el('trip').textContent = label
   const target = trip && ['rs' + trip.id, 'ns' + trip.id].find((id) => moving.targets.has(id))

@@ -42,9 +42,20 @@ export function landmarks(scene) {
     [30.8, 17.9],
     [57.8, 6.7],
   ]) {
-    b.box(0x9b8974, -38, 0.73, z, 372, 1.02, w, -0.002)
-    b.box(0xe5d6b8, -38, 1.28, z, 372, 0.13, w)
-    for (const sign of [-1, 1]) b.box(cream, -38, 1.38, z + sign * (w / 2 - 0.56), 383, 0.06, 0.34)
+    if (z === 57.8) {
+      // The outside edge follows the curve of track 1.
+      for (let x = -232; x < 124; x += 2) {
+        const edge = 68.5 - Math.max(-65, x) * 0.078
+        const width = edge - 54.5
+        b.box(0x9b8974, x, 0.73, 54.5 + width / 2, 2.1, 1.02, width)
+        b.box(0xe5d6b8, x, 1.28, 54.5 + width / 2, 2.1, 0.13, width)
+        for (const v of [55, edge - 0.5]) b.box(cream, x, 1.38, v, 2.1, 0.06, 0.33)
+      }
+    } else {
+      b.box(0x9b8974, -38, 0.73, z, 372, 1.02, w, -0.002)
+      b.box(0xe5d6b8, -38, 1.28, z, 372, 0.13, w)
+      for (const sign of [-1, 1]) b.box(cream, -38, 1.38, z + sign * (w / 2 - 0.56), 383, 0.06, 0.34)
+    }
     for (let x = -207; x < 137; x += 22) {
       b.box(steel, x, 3.8, z, 0.41, 5, 0.41)
       b.box(steel, x, 6.1, z, 0.46, 0.35, Math.min(w - 1, 9))
@@ -60,13 +71,35 @@ export function landmarks(scene) {
       for (let i = -23; i <= 24; i += 5) b.box(0xbed0ca, x + i, 7.23, z, 0.19, 0.16, roof)
     }
   }
+  // Track 5b extends further east, around the bend towards the Stadsring.
+  for (let i = 0; i < 32; i++) {
+    const u = i * 4,
+      x = 150 + u,
+      z = 30.8 - u * 0.114 - u * u * 0.00079
+    b.box(0xdacdb7, x, 0.74, z, 4.36, 1.27, Math.max(7, 16 - u * 0.064), -0.114 - 0.00158 * u)
+  }
+  for (const [text, x, z] of [
+    ['1', -80, 59],
+    ['2', -60, 55.8],
+    ['4a', -105, 37],
+    ['4b', 136, 36],
+    ['5a', -57, 24],
+    ['5b', 244, 9],
+    ['6', -61, 10],
+    ['7', -88, 3],
+  ]) {
+    b.box(steel, x, 2.52, z, 0.17, 2.48, 0.17)
+    b.box(0x144b86, x, 4.15, z, 3.8, 1.76, 0.18)
+    board(station, text, x, 4.15, z + 0.1, 3.8, 1.76)
+    board(station, text, x, 4.15, z - 0.1, 3.8, 1.76).rotation.y = Math.PI
+  }
   for (const z of [-3, 17.4, 45.6, 64.4]) {
     for (let x = -214; x <= 120; x += 46) {
       b.box(0x607282, x, 7.8, z, 0.18, 0.18, 46, Math.PI / 2)
     }
   }
   for (let x = -218; x < 156; x += 46) {
-    for (const z of [-19, 31, 65]) b.box(0x607282, x, 4.6, z, 0.4, 9, 0.4)
+    for (const z of [-19, 31, 58]) b.box(0x607282, x, 4.6, z, 0.4, 9, 0.4)
     b.box(0x5b6b76, x, 9, 30, 0.4, 0.42, 80)
     for (const z of [-3, 17.4, 45.6, 64.4]) b.box(0x394756, x, 8.35, z, 0.12, 1.3, 0.12)
   }
@@ -252,7 +285,7 @@ export function landmarks(scene) {
 
   k.finish(gate)
   // Small platforms at Hoevelaken.
-  for (const z of [-1394, -1375]) {
+  for (const z of [-1394, -1380]) {
     city.box(cream, 4825, 0.78, z, 160, 1.35, 5, 0.115)
     city.box(steel, 4825, 5, z, 28, 0.54, 4.8, 0.115)
     for (const x of [-10, 10]) city.box(steel, 4825 + x, 3, z + x * 0.115, 0.32, 4, 0.32)
