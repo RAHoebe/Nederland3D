@@ -11,8 +11,13 @@ const el = (id) => document.getElementById(id)
 function vessel() {
   const g = new T.Group(),
     b = new Batch()
-  b.box(0x133855, 0, 0.91, 0, 26, 1.97, 8)
-  b.box(0xb02f24, 0, 0.31, 0, 26.12, 0.42, 8.14)
+  for (let i = 0; i < 6; i++) {
+    const w = 7.95 - i * i * 0.23
+    b.box(0x153950, 10.6 + i * 0.57, 0.98, 0, 0.62, 1.81, w)
+    b.box(0xb02f24, 10.6 + i * 0.57, 0.34, 0, 0.63, 0.4, w + 0.08)
+  }
+  b.box(0x133855, -1.13, 0.91, 0, 23, 1.97, 8)
+  b.box(0xb02f24, -1.13, 0.31, 0, 23.12, 0.42, 8.14)
   b.box(0xfaf0d6, 0, 2.4, 0, 20, 1.36, 7.53)
   b.box(0x26485a, 0, 3.54, 0, 19.87, 1.23, 7.4)
   for (let i = -9; i <= 9; i += 2) b.box(0xfbf7db, i, 3.6, 0, 0.25, 1.34, 7.56)
@@ -22,6 +27,11 @@ function vessel() {
   b.box(0xe8862e, -6.8, 5.48, 0, 2.51, 2.56, 2.41)
   b.box(0x253342, -6.8, 6.82, 0, 2.59, 0.48, 2.48)
   for (const s of [-1, 1]) b.box(0x74d6db, -15, 0.134, s * 3.68, 6, 0.06, 0.27, -s * 0.2)
+  for (const s of [-1, 1]) {
+    for (let i = -9; i < 10; i += 1.2) b.box(0x104462, i, 2.52, s * 3.77, 0.86, 0.49, 0.11)
+    b.box(0xfcf1df, 0, 4.87, s * 3.83, 20, 0.1, 0.1)
+    for (let i = -9; i < 10; i += 2) b.box(0xfaf3dd, i, 4.56, s * 3.83, 0.07, 0.63, 0.08)
+  }
   b.finish(g, false)
   return g
 }
@@ -82,7 +92,14 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
       path,
       calls,
       title,
-      size: ferry && ['TESO', 'DOK', 'WPD'].includes(id[1]) ? 3.9 : 1,
+      size:
+        ferry && id[1] === 'TESO'
+          ? 4.65
+          : ferry && ['DOEKSEN', 'WPD'].includes(id[1])
+            ? /snel|-S$/i.test(id[2])
+              ? 1.54
+              : 3.05
+            : 1,
     }
     trips.set(pattern, trip)
     return trip
@@ -271,7 +288,7 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
     )
   }
   function step(view, dt) {
-    group.visible = state.ferries && view.d < 2800
+    group.visible = state.ferries && view.d < 6500
     let used = 0
     const now = Date.now()
     if (now >= nextRefresh) {
@@ -292,7 +309,7 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
       nextRefresh = now + 10000
     }
     const reports = []
-    if (view.d < 2800 && state.ferries)
+    if (view.d < 6500 && state.ferries)
       for (const p of moving.targets.values()) {
         if (p.kind === 'boat' && p.live) reports.push(p)
       }
@@ -303,7 +320,7 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
         p = trip.path.at(Math.max(inset, Math.min(trip.path.length - inset, d)))
       if (id !== 'ride' && Math.hypot(view.x - p.x, view.z - p.z) > Math.max(1200, view.d * 1.7)) return
       if (id !== 'ride') {
-        if (view.d >= 2800 || state.ride?.path === trip.path) return
+        if (view.d >= 6500 || state.ride?.path === trip.path) return
         // Prefer a reported IJ ferry on this crossing to a second timetable
         // estimate. Elsewhere at least leave room around all live hulls.
         if (
@@ -315,7 +332,7 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
         )
           return
       }
-      if (view.d < 2800) {
+      if (view.d < 6500) {
         if (!ships[used]) {
           ships[used] = vessel()
           scene.add(ships[used])

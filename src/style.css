@@ -974,3 +974,94 @@ body:has(#info:not([hidden])) #location {
     bottom: 14px;
   }
 }
+
+#garmin {
+  left: var(--pad);
+  top: calc(var(--pad) + 77px);
+  display: grid;
+  grid-template-columns: auto auto 34px;
+  gap: 3px;
+  padding: 5px;
+  border-radius: 16px;
+  font-size: 13px;
+  max-width: calc(100vw - 2 * var(--pad));
+}
+#garmin button,
+#garmin select {
+  height: 35px;
+  min-width: 0;
+  padding: 0 8px;
+  gap: 5px;
+}
+#garmin select {
+  font: inherit;
+  font-weight: 800;
+  border: 0;
+  border-radius: 10px;
+  background: #e6f1ed;
+  color: var(--ink);
+  max-width: 182px;
+}
+#garmin #density[aria-pressed='true'],
+#gPlay {
+  background: var(--sea);
+  color: white;
+}
+#gOptions {
+  font-size: 19px;
+}
+#gNote,
+#gKeyScale,
+#gRide {
+  grid-column: 1/-1;
+  max-width: 310px;
+  padding: 4px 7px;
+}
+#gKeyScale,
+#gRide {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+#gKeyScale i {
+  flex: 1;
+  height: 8px;
+  border-radius: 6px;
+}
+#gRide {
+  flex-wrap: wrap;
+}
+#gProgress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--sea);
+}
+#gKm {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+body:has(#journey:not([hidden])) #garmin {
+  display: none;
+}
+@media (max-width: 680px) {
+  #garmin {
+    top: 124px;
+    font-size: 12px;
+  }
+  #garmin select {
+    max-width: 123px;
+  }
+  #garmin button,
+  #garmin select {
+    height: 31px;
+    padding: 0 5px;
+  }
+}
+@media (max-height: 550px) {
+  #garmin {
+    top: 72px;
+    left: auto;
+    right: var(--pad);
+  }
+}

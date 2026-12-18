@@ -79,7 +79,7 @@ export function streetLife(data, state, draw, camera, targets, local) {
   const busPositions = []
   function crowd(dt, clock) {
     const view = camera()
-    if (view.d > 1600 || view.x < -5000 || view.x > 8200 || view.z < -6800 || view.z > 4500) return
+    if (view.d > 3050 || view.x < -5000 || view.x > 8200 || view.z < -6800 || view.z > 4500) return
     busPositions.length = 0
     for (const t of targets.values())
       if (t.kind === 'bus' && Math.abs(t.x - view.x) < 2700 && Math.abs(t.z - view.z) < 2700)
@@ -89,7 +89,7 @@ export function streetLife(data, state, draw, camera, targets, local) {
     for (const item of people) {
       const car = item.type === 'auto',
         cycle = item.type === 'fiets'
-      if (car ? !state.car : !state.people || view.d > 1000) continue
+      if (car ? !state.car : !state.people || view.d > 2200) continue
       const { route, sign } = item
       const reach = route.length * 0.5 + (car ? Math.max(860, view.d * 1.6) : 620)
       if (Math.abs(view.x - item.middle.x) > reach || Math.abs(view.z - item.middle.z) > reach) {
@@ -274,7 +274,7 @@ export function streetLife(data, state, draw, camera, targets, local) {
         const p = { x, z, y: 0.117, scale: 0.76 }
         if (!occupied.some((o) => distance(p, o) < 26)) draw.place('schip', p, angle + Math.PI / 2)
       }
-    if (eye.d < 2800 && state.water && state.launches)
+    if (eye.d < 6100 && state.water && state.launches)
       launches.forEach(({ path, offset, speed, name, model }, i) => {
         const d = wrap(clock * speed + offset, path.length)
         const p = along(path, d, 0, 2.1)

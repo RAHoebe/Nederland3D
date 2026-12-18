@@ -18,8 +18,49 @@ function hull(type, far = false) {
   const accent = [0x00648d, 0xc8482f, 0x0b7e76, 0x154754, 0x914531][type]
   const L = sailing ? 9.3 : 6.7,
     W = sailing ? 2.95 : 2.33
-  b.add(far ? 'box' : 'ball', accent, 0, 0.07, 0, L, 1.61, W)
-  b.add(far ? 'box' : 'ball', 0xfff9df, 0, 0.45, 0, L * 0.95, 0.97, W)
+  // A continuous sheer line and pointed bow are identical in both detail levels.
+  const sides = [
+    [-0.48, 0.29],
+    [-0.31, 0.45],
+    [0.03, 0.5],
+    [0.29, 0.4],
+    [0.44, 0.21],
+    [0.54, 0],
+  ]
+  const rim = [
+    ...sides,
+    ...sides
+      .slice(0, -1)
+      .reverse()
+      .map(([u, w]) => [u, -w]),
+  ]
+  const vertices = [],
+    shades = []
+  const point = ([u, w], h, f) => [u * f * L, h + Math.max(0, u - 0.25) * 0.46, w * f * W]
+  function face(color, ...p) {
+    const c = new T.Color(color)
+    for (const v of p) {
+      vertices.push(...v)
+      shades.push(c.r, c.g, c.b)
+    }
+  }
+  for (const [i, p] of rim.entries()) {
+    const q = rim[(i + 1) % rim.length]
+    for (const [a, b, f, g, col] of [
+      [-0.24, 0.54, 0.79, 1, accent],
+      [0.54, 0.81, 1, 1.015, 0xfff9df],
+    ]) {
+      const low = point(p, a, f),
+        hi = point(q, b, g)
+      face(col, low, point(q, a, f), hi, low, hi, point(p, b, g))
+    }
+    face(0xfff9df, [0, 0.81, 0], point(p, 0.81, 1.015), point(q, 0.81, 1.015))
+  }
+  const shell = new T.BufferGeometry()
+  shell.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+  shell.setAttribute('color', new T.Float32BufferAttribute(shades, 3))
+  shell.computeVertexNormals()
+  parts.push(shell)
   b.box(0xc4935a, -0.25, 0.84, 0, L * 0.71, 0.16, W * 0.68)
   b.box(0xeee7d7, -0.32, 1, 0, L * 0.36, 0.34, W * 0.59)
   for (const side of [-1, 1]) {
@@ -56,7 +97,7 @@ function hull(type, far = false) {
           (1 - t) * (u * (dir === 1 ? 0.06 : 1.05) + Math.sin(Math.PI * u) * 0.43),
         ]
       }
-      const strips = far ? 1 : 4
+      const strips = 3
       for (let j = 0; j < 12; j++)
         for (let i = 0; i < strips; i++) {
           const color = new T.Color(
@@ -132,11 +173,11 @@ export function fleet(data, models) {
     group,
     leisure: true,
     update(view, t) {
-      group.visible = view.d < 2800
+      group.visible = view.d < 6100
       if (!group.visible) return
       pools ??= kinds.map((rows, i) => {
         if (!rows.length) return
-        const mesh = new T.InstancedMesh(hull(i, view.d > 450), paint, rows.length)
+        const mesh = new T.InstancedMesh(hull(i, view.d > 850), paint, rows.length)
         mesh.frustumCulled = false
         mesh.userData.sharedMaterial = true
         mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -147,7 +188,8 @@ export function fleet(data, models) {
       const range = Math.max(254, view.d * 1.52)
       for (const [id, pool] of pools.entries()) {
         if (!pool) continue
-        pool.geometry = hull(id, view.d > 450)
+        // Hysteresis keeps passengers stable at the detail threshold.
+        if (view.d < 760 || view.d > 940) pool.geometry = hull(id, view.d > 850)
         pool.count = 0
         const size = id < 3 ? fit(1.86, 2.33, 1.89) : fit(1.4, 1.7, 1.38)
         for (const row of kinds[id]) {
@@ -174,6 +216,7 @@ export function fleet(data, models) {
             z = row.z + Math.sin(a) * dx + Math.cos(a) * dz
             angle = a + Math.atan2(r * Math.cos(v), -len * Math.sin(v))
           }
+          f *= Math.min(1, (6100 - view.d) / 480)
           if (f < 0.08 || Math.hypot(view.x - x, view.z - z) > range) continue
           matrix.position.set(x, elevationAt(x, z) + 0.123, z)
           matrix.rotation.set(id < 3 ? 0.058 * Math.sin(t * 0.68 + row.phase) : 0, -angle, 0, 'YXZ')

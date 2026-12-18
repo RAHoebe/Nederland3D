@@ -1,6 +1,7 @@
 """Pack local landscape geometry and simulation corridors into independent tiles."""
 
 from vrijebasis import *
+from omgeving import extend
 from shapely.ops import nearest_points
 
 cells.update(json.loads(gzip.decompress((root / "streek.json.gz").read_bytes())))
@@ -192,6 +193,9 @@ for l in (region / "cells.json").open("rb"):
             spans.append(line)
 for t in cells.values():
     t.pop("eiland", None)
+
+
+extend()
 
 
 def encode(t):

@@ -20,6 +20,15 @@
   <svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="14" fill="#08766e"/><path d="M6 22 17 11l8 7 5-4 7 7-11 10-10-6-5 3z" fill="#aff190"/><path d="M6 22v6l10 6 10-3-10-6-5 3z" fill="#ffb747"/><path d="m6 22 10 5 10-6 10 3" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="27" cy="10" r="4" fill="#ffb448"/></svg>
   <div><h1>Nederland<span>3D</span></h1><div id="status">Simulatie</div></div>
 </header>
+<div class="float" id="garmin" aria-label="Garmin Connect">
+  <button id="density" aria-pressed="false" title="Garmin · toon vaak afgelegde routes"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="5" cy="17" r="2.5"/><circle cx="19" cy="7" r="2.5"/><path d="M7.5 17H16a3 3 0 0 0 0-6H8a3 3 0 1 1 0-6h3"/></svg>Track density</button>
+  <button id="gLoad" title="Laad mijn laatste tien activiteiten">Garmin ▾</button>
+  <select id="tracks" hidden aria-label="Laatste tien Garmin-tracks"></select>
+  <button id="gOptions" title="Garmin instellen in de extensie" aria-label="Garmin instellen">⚙</button>
+  <div id="gRide" hidden><button id="gPlay">▶ Volg</button><select id="gSpeed" aria-label="Afspeelsnelheid"><option value="1">1×</option><option value="3" selected>3×</option><option value="6">6×</option><option value="12">12×</option></select><button id="gStop" aria-label="Volgen stoppen" title="Volgen stoppen">■</button><output id="gKm"></output><progress id="gProgress" max="1" value="0"></progress></div>
+  <div id="gKeyScale" hidden><span>1</span><i></i><span>100+ ritten</span></div>
+  <div id="gNote" hidden role="status"></div>
+</div>
 <nav class="float" id="views" aria-label="Camerastand">
   <button id="station" data-icon="train" aria-pressed="true">Station</button>
   <button id="city" data-icon="city">Centrum</button>
@@ -91,7 +100,7 @@
       <label class="remember"><input type="checkbox" checked id="wind">Windturbines</label>
 <label id="windPanel"><span id="windStatus">Wind uit 225° · simulatie</span><select id="windAngle" aria-label="Gesimuleerde wind uit richting"><option value="0.0">N · 0.0°</option><option value="22.5">NNO · 22.5°</option><option value="45.0">NO · 45.0°</option><option value="67.5">ONO · 67.5°</option><option value="90.0">O · 90.0°</option><option value="112.5">OZO · 112.5°</option><option value="135.0">ZO · 135.0°</option><option value="157.5">ZZO · 157.5°</option><option value="180.0">Z · 180.0°</option><option value="202.5">ZZW · 202.5°</option><option value="225.0" selected>ZW · 225.0°</option><option value="247.5">WZW · 247.5°</option><option value="270.0">W · 270.0°</option><option value="292.5">WNW · 292.5°</option><option value="315.0">NW · 315.0°</option><option value="337.5">NNW · 337.5°</option></select></label>
       <label class="remember"><input type="checkbox" checked id="waves">Bewegend water</label>
-      <label class="remember"><input type="checkbox" checked id="ferries">Veerdiensten · dienstregeling</label>
+      <label class="remember"><input type="checkbox" checked id="ferries">Veren · dienstregeling en simulatie</label>
       <label class="remember"><input type="checkbox" checked id="traffic">Vertraging op de snelweg</label>
       <h3>Voertuiglabels</h3>
       <label class="remember"><input type="checkbox" id="trainLabels">Treinen</label>

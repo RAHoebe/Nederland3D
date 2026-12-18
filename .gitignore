@@ -8,3 +8,14 @@ __pycache__/
 *.blend[0-9]*
 
 Nederland3D-offline.html
+
+# Personal activities never belong in the repository.
+*.fit
+*.tcx
+*.gpx
+*.sqlite*
+*garmin*.json*
+*garmin*.db*
+*garmin*.gz
+*garmin*.zip
+*garmin*cache*

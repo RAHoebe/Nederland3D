@@ -1,5 +1,6 @@
 import { loadCamps } from './camping.js'
 import { surroundings } from './nature.js'
+import { activities } from './activities.js'
 import { journeys } from './journey.js'
 import { favorites } from './favorites.js'
 import { townData, tours } from './oldTowns.js'
@@ -88,10 +89,11 @@ const viewpoints = {
   ],
   motorway: [['Spoorviaduct', [2510, -1825, 104, 1.02, 0.3]]],
 }
-let activeView = 'station',
+let activeView = 'city',
   detailIndex = 0
 const cameraState = ([x, z, d, yaw, tilt, height = 3, fov = 42]) => ({ x, z, d, yaw, tilt, height, fov })
-let view = cameraState(presets.station),
+const startCamera = [0, -160, innerWidth < 680 ? 4160 : 3670, -0.13, 1.18]
+let view = cameraState(startCamera),
   goal = { ...view },
   selected = null
 const state = {
@@ -135,6 +137,7 @@ scene.fog = new T.FogExp2(0xc8deed, 0.0011)
 scene.background = new T.Color(0xc8deed)
 
 function focus(id) {
+  state.activity?.pause()
   if (id) resetArea()
   if (id && goal.tilt < 0) {
     goal.tilt = 0.28
@@ -264,6 +267,16 @@ function placePicker() {
     ['BCA Barneveld', [12534, -1343, 295, -0.38, 0.9, 4]],
     ['Koopman Car Terminal', [-39512, -28090, 542, -0.33, 1.08, 4]],
     ['Rijnbrug Rhenen', [12954, 22431, 343, 1.31, 0.24, 10]],
+    ['Vrijthof Maastricht', [20638, 145211, 251, -0.23, 0.81]],
+    ['Julianatoren · attracties', [36186, -8114, 195, -0.36, 0.81]],
+    ['Chemelot Geleen', [27488, 130210, 491, -0.51, 0.47]],
+    ['Grebbeberg · lage blik', [14580, 22506, 823, -0.02, 0.13, 1]],
+    ['Pont Wijk bij Duurstede', [-2903, 21032, 187, 0.24, 0.63]],
+    ['Naarden · vestingpaden', [-15522, -15459, 208, -0.27, 1.08]],
+    ['Fietsenrekken Vrijthof', [20582, 145147, 47, -0.35, 0.44]],
+    ['Tankpark Pernis', [-71500, 29500, 870, 0.3, 0.73]],
+    ['Kazerne Amersfoort', [-2740, 797, 108, -0.55, 0.56]],
+    ['Hoogovens IJmuiden', [-53509, -35715, 720, 0.34, 0.51]],
     ['Grebbeberg Rhenen', [14580, 22416, 1180, -0.16, 0.29, 5]],
     ['Kasteel Cortenbach', [37456, 141234, 115, 1, 0.65, 2]],
     ['Kasteel Warmelo', [79408, -4722, 118, -0.84, 0.77, 2]],
@@ -691,6 +704,7 @@ function controls(local) {
   })
 }
 function zoom(factor) {
+  state.activity?.pause()
   if (goal.tilt < 0 && factor > 1) goal.tilt = 0.18
   if (goal.d * factor > 75) goal.fov = 42
   if (factor < 1 && goal.tilt >= 0) goal.height = Math.min(goal.height, goal.d * 0.15)
@@ -707,6 +721,7 @@ function mapControls(moving) {
     zoom(Math.exp(e.deltaY * 0.0011))
   }
   canvas.onpointerdown = (e) => {
+    state.activity?.pause()
     canvas.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId, e)
     pressed = e
@@ -901,8 +916,22 @@ function start() {
     goal.d = 127
   })
   controls(local)
+  state.activity = activities(
+    scene,
+    (name, cam, immediate) => {
+      chooseLocation(name, cam)
+      if (immediate) view = { ...goal }
+    },
+    (point) => {
+      Object.assign(goal, point)
+      view.x = point.x
+      view.z = point.z
+      view.yaw = goal.yaw + Math.atan2(Math.sin(view.yaw - goal.yaw), Math.cos(view.yaw - goal.yaw))
+    },
+  )
   mapControls(moving)
-  jump('station')
+  chooseLocation('Amersfoort', startCamera)
+  goal.d = startCamera[2]
   el('locate').querySelector('span').textContent = 'Verkennen'
   favorites(
     state,

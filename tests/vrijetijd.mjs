@@ -56,7 +56,8 @@ test('01 · Meer weidedieren, met dezelfde dieren dichtbij en op afstand', () =>
     for (const [d, visible] of [
       [100, n],
       [300, 1],
-      [1900, 0],
+      [1900, 1],
+      [2250, 0],
     ]) {
       for (const obj of wildlife) obj.update(view(310, 43, d), 8)
       const showing = wildlife.filter((o) => o.group.visible)

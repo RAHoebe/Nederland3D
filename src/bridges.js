@@ -82,7 +82,10 @@ export function bridgeLevel(x, z, angle, rail = false) {
 }
 export function underDeck(x, z, u, v, rail = false) {
   const at = bridgeLevel((x + u) / 2, (z + v) / 2, Math.atan2(v - z, u - x), rail)
-  return at && at.d > 0.15 && at.d < at.span.n - 0.15 && at.span.n + 3 >= Math.hypot(u - x, v - z)
+  if (!at || at.d <= 0.15 || at.d >= at.span.n - 0.15) return false
+  // Only remove an actual deck segment, never an adjacent approach or footpath.
+  const margin = at.span.foot ? 1.18 : Math.min(3.2, at.span.width * 0.46)
+  return at.span.path.project(x, z).error <= margin && at.span.path.project(u, v).error <= margin
 }
 export function drawBridges(key, group, distant = false) {
   const batch = new Batch()

@@ -1,3 +1,4 @@
+import { pavement, streetObjects, shuttles } from './publicSpace.js'
 import { fleet } from './flotilla.js'
 import { landmarksForPark } from './parkBuildings.js'
 import { visitors } from './visitors.js'
@@ -6,7 +7,7 @@ import { districtData, underDeck, drawBridges } from './bridges.js'
 import { gardenPlans, finishGardens, available } from './plots.js'
 import { outsideData, localLines, joinWays, estates, grove, thicket, carStock } from './countryside.js'
 import { recreation, tractor } from './recreation.js'
-import { parkRides, reserveTrack } from './rides.js'
+import { parkRides, reserveTrack, parkPaths } from './rides.js'
 import { extraData } from './facilities.js'
 import { mergeSurvey, storefronts, farmBuildings } from './landuse.js'
 import { pitchMask } from './sport.js'
@@ -34,8 +35,32 @@ import { attractions, heritage } from './attractions.js'
 
 export const inCore = (x, z) => x > -2180 && x < 5320 && z > -3840 && z < 1670
 export const inRegion = (x, z) => x > -145000 && x < 129000 && z > -161000 && z < 162000
-const terrain = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+const depth = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide })
+const terrain = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, depthWrite: false })
 const landMaterial = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, depthWrite: false })
+// Fine joints on civic squares fade below pixel resolution.
+const paving = landMaterial.clone()
+paving.onBeforeCompile = (shader) => {
+  shader.vertexShader =
+    'varying vec2 tileXZ;\n' +
+    shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n tileXZ=position.xz;')
+  shader.fragmentShader =
+    'varying vec2 tileXZ;\n' +
+    shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `
+ #include <color_fragment>
+ vec2 grid=tileXZ*vec2(1.7,2.4);
+ vec2 feather=max(fwidth(grid),vec2(.001));
+ grid.x+=mod(floor(grid.y),2.)*.5;
+ vec2 line=abs(fract(grid+.5)-.5);
+ vec2 joints=1.-smoothstep(vec2(.01),.025+feather,line);
+ float closeUp=1.-smoothstep(.17,.65,max(feather.x,feather.y));
+ diffuseColor.rgb*=1.-.19*closeUp*max(joints.x,joints.y);
+ `,
+    )
+}
+landscapeMaterial(paving, false)
 landscapeMaterial(terrain)
 landscapeMaterial(landMaterial)
 const shades = [
@@ -69,10 +94,9 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false, lines
   // local vegetation, water and parking without touching the 3D depth buffer.
   const env = landscape(tx + ',' + tz)
   const fills = new Map(),
-    roads = []
+    roads = Array.from({ length: 6 }, () => [])
   const positions = [],
     colors = [],
-    indices = roads,
     tone = new T.Color()
   function vertex(x, y, z) {
     positions.push(x, y, z)
@@ -80,6 +104,13 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false, lines
   }
   const relief = groundRelief(tx, tz, distant)
   if (relief) {
+    // Occlude the far slope before drawing the ordered surface layers. Allow
+    // a small tolerance for the independently tessellated road/field meshes.
+    const solid = new T.Mesh(relief, depth)
+    solid.userData.land = solid.userData.sharedMaterial = true
+    solid.renderOrder = -78
+    solid.position.y = distant ? -5.0 : -1.7
+    group.add(solid)
     const land = new T.Mesh(relief, landMaterial)
     land.userData.land = true
     land.renderOrder = -74
@@ -105,6 +136,8 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false, lines
     .map(([, p]) => p)
     .concat(polygons.map((p) => p[0]))
   function strip(pts, w, h, col, offset = 0) {
+    // Fixed painter order, even when two crossing ways have identical heights.
+    const indices = roads[h < 0.1 ? 0 : h <= 0.103 ? 1 : h < 0.12 ? 2 : h < 0.145 ? 3 : h < 0.25 ? 4 : 5]
     tone.setHex(col)
     for (let i = 0; i < pts.length; i++) {
       const [x, z] = pts[i],
@@ -117,7 +150,15 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false, lines
       const width = w < 0 ? waterWidth(-w, x, z, banks) : w
       for (const side of [-0.5, 0.5]) {
         const d = offset + side * width
-        vertex(x - Math.sin(angle) * d, h, z + Math.cos(angle) * d)
+        const cap =
+          h >= 0.1 && h < 0.145 && !offset
+            ? (i === 0 ? -1 : i === pts.length - 1 ? 1 : 0) * Math.min(0.6, width * 0.29)
+            : 0
+        vertex(
+          x - Math.sin(angle) * d + Math.cos(angle) * cap,
+          h,
+          z + Math.cos(angle) * d + Math.sin(angle) * cap,
+        )
       }
     }
   }
@@ -137,7 +178,7 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false, lines
     corridors = []
   // A tile owns its own streets and houses. Only visible tiles reach the GPU.
   for (const [k, pts, holes, colorOverride, order] of features) {
-    if (distant && k > 30 && k < 40) continue
+    if (distant && k > 32 && k < 40) continue
     if (!distant && (k === 20 || k === 40)) {
       const px = pts.map((p) => p[0]),
         pz = pts.map((p) => p[1])
@@ -166,7 +207,7 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false, lines
         if (!onShore(sample.x, sample.y)) tone.setHex(0x56b6be)
       }
       if (k === 3 && env.park) tone.setHex(0x99828a)
-      if (k >= 15 && k !== 19) tone.multiplyScalar(0.94 + seed() * 0.11)
+      if (k >= 15 && k !== 19 && !colorOverride) tone.multiplyScalar(0.94 + seed() * 0.11)
       if (k === 8 || k === 7) tone.multiplyScalar(0.84 + 0.25 * seed())
       const gaps = Array.isArray(holes)
         ? holes.map((p) => p.slice(0, -1).map(([x, z]) => new T.Vector2(x, z)))
@@ -274,16 +315,17 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false, lines
     group.add(m)
     return m
   }
-  for (const broad of [true, false]) {
-    const list = [...fills.keys()].filter((k) => k < 1 === broad).sort((a, b) => a - b)
-    if (list.length)
-      layer(
-        list.flatMap((k) => fills.get(k)),
-        landMaterial,
-        broad ? -60 : -52,
-      )
+  const priorities = [...fills.keys()].sort((a, b) => a - b)
+  for (const [keys, material, order] of [
+    [priorities.filter((k) => k < 1), landMaterial, -60],
+    [priorities.filter((k) => k >= 1 && k < 13.9), landMaterial, -54],
+    [[13.9], paving, -53],
+    [priorities.filter((k) => k > 13.9), landMaterial, -52],
+  ]) {
+    const indices = keys.flatMap((k) => fills.get(k) || [])
+    if (indices.length) layer(indices, material, order)
   }
-  const mesh = layer(indices, terrain, 0)
+  const mesh = layer(roads.flat(), terrain, -40)
   const obstructs = (x, z, r = 0) =>
     corridors.some((c) => {
       const limit = r + c.margin
@@ -307,7 +349,12 @@ function release(tile) {
     if (o.isInstancedMesh) o.dispose()
     else if (o.isMesh) {
       o.geometry.dispose()
-      if (!o.userData.sharedMaterial && o.material !== terrain && o.material !== landMaterial)
+      if (
+        !o.userData.sharedMaterial &&
+        o.material !== terrain &&
+        o.material !== landMaterial &&
+        o.material !== paving
+      )
         o.material.dispose()
     }
   })
@@ -377,6 +424,11 @@ export function localMap(scene, encoded, woods = {}) {
       encoded === true ? { blocks: [], features: [], outlines: [] } : unpackCell(encoded)
     if (woods[key]) features.push(...JSON.parse(strFromU8(gunzipSync(inner(woods[key])))))
     features.push(...coastalTerrain(key))
+    const district = districtData(key)
+    const wildlife = []
+    fleet(district, wildlife)
+    shuttles(district, wildlife)
+    pavement(district, features)
     const env = landscape(key)
     const local = distant ? {} : extraData(key)
     const outside = distant ? {} : outsideData(key),
@@ -384,6 +436,7 @@ export function localMap(scene, encoded, woods = {}) {
     for (const ring of outside.d || []) features.push([1, ring])
     if (local.g) features.push(...localSurfaces(local.g))
     if (env.marsh) features.push(...env.marsh)
+    if (!distant) parkPaths(outside.rides, features, key)
     if (!distant)
       joinWays(
         features,
@@ -405,8 +458,11 @@ export function localMap(scene, encoded, woods = {}) {
       distant,
       lines,
     )
-    if (distant) drawBridges(key, group, true)
-    if (distant) return { tx, tz, group, mesh, moving, rings, piers, parts: new Map(), distant }
+    if (distant) {
+      drawBridges(key, group, true)
+      for (const model of wildlife) group.add(model.group)
+    }
+    if (distant) return { tx, tz, group, mesh, moving, rings, piers, parts: new Map(), distant, wildlife }
     const parts = new Map()
     const part = (x, z) => {
       const u = Math.floor(x / 250),
@@ -499,7 +555,6 @@ export function localMap(scene, encoded, woods = {}) {
       for (const [i, [u, v, w, d]] of blocks.entries())
         if (Math.hypot(u - x, v - z) < r * 0.62 && Math.max(w, d) < r * 2.85) skip.add(i)
     }
-    const district = districtData(key)
     landmarksForPark(district, blocks, part, skip, plan, garden)
     estates(outside, features, blocks, part, skip, traits, roofs, local)
     for (const [i, [x, z, w, d]] of blocks.entries()) {
@@ -546,8 +601,6 @@ export function localMap(scene, encoded, woods = {}) {
           t.gardens.push([b, id, left <= right ? -1 : 1, Math.min(left, right)])
       }
     }
-    const wildlife = []
-    fleet(district, wildlife)
     visitors(district, features, moving, wildlife, rings, blocks, part, seed)
     industry(
       district,
@@ -560,6 +613,7 @@ export function localMap(scene, encoded, woods = {}) {
       tz,
     )
     outdoors(group, local, part, rings, wildlife, blocks, tx, tz, obstructs, clearOfTrees)
+    streetObjects(district, features, blocks, part, wildlife, rings)
     parkRides(outside.rides, wildlife)
     recreation(
       district.vloot ? { ...outside, boat: outside.boat?.filter(([type]) => type !== 'zeil') } : outside,
@@ -729,9 +783,9 @@ export function localMap(scene, encoded, woods = {}) {
       let t = cache.get(key)
       const distant = r > 2900
       if (!t || (t.distant && r < 2450)) {
-        if (!distant && !available(u, v)) continue
-        if (!budget && !t) continue
-        if (budget) {
+        const ready = distant || available(u, v)
+        if ((!budget || !ready) && !t) continue
+        if (budget && ready) {
           if (t) release(t)
           cache.set(key, (t = load(u, v, key, distant)))
           budget -= distant ? 0.5 : 1
@@ -740,11 +794,11 @@ export function localMap(scene, encoded, woods = {}) {
       }
       t.seen = frame
       t.group.visible = true
-      if (r < (d > 1300 ? 2900 : 1850) && !t.distant) visible.push(t)
+      if (t.distant ? t.wildlife.length && r < 5700 : r < (d > 1300 ? 3320 : 2100)) visible.push(t)
       else if (t.wildlife) for (const model of t.wildlife) model.group.visible = false
       for (const s of t.parts.values()) {
         const dist = Math.hypot(x - s.x, z - s.z)
-        const close = dist < 360 && d < 740
+        const close = dist < 475 && d < 1040
         if (close && !s.detail) {
           detail(s)
           lift(s.detail)
@@ -767,6 +821,7 @@ export function localMap(scene, encoded, woods = {}) {
     for (const tile of visible)
       for (const model of tile.wildlife) {
         if (
+          (model.pont && !state.ferries) ||
           (model.leisure && (!state.launches || !state.water)) ||
           (model.traffic && !state.car) ||
           (model.visitor && !state.people) ||
@@ -775,7 +830,7 @@ export function localMap(scene, encoded, woods = {}) {
           model.group.visible = false
         else model.update(view, clock)
       }
-    if (view.d > 1800) return
+    if (view.d > 3050) return
     const buses = [...targets.values()].filter(
       (p) => p.kind === 'bus' && Math.hypot(view.x - p.x, view.z - p.z) < 1200,
     )
@@ -821,7 +876,8 @@ export function localMap(scene, encoded, woods = {}) {
                     ? 0.41
                     : 1.26),
           )
-          if (inCore(p.x, p.z) || Math.hypot(view.x - p.x, view.z - p.z) > 1050) continue
+          if (inCore(p.x, p.z) || Math.hypot(view.x - p.x, view.z - p.z) > (walk || cycle ? 1320 : 1850))
+            continue
           if (
             buses.some(
               (q) =>

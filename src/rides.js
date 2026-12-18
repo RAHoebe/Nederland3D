@@ -2,6 +2,7 @@ import * as T from 'three'
 import { Path, Batch, TAU, clamp } from './geometry.js'
 import { elevationAt } from './relief.js'
 import { animated } from './nature.js'
+import { inside } from './grounds.js'
 import { fit } from './cartoon.js'
 import { person, object, queue, colors } from './figures.js'
 
@@ -174,7 +175,7 @@ function course(root, row) {
     flume = waterTypes.includes(kind),
     slide = kind === 'water_slide',
     rail = coaster || kind === 'train' || kind === 'mini_train'
-  const { at, len, travel, duration, ground, open } = rideCurve(row)
+  const { at, len, travel, duration, ground, open } = curves.get(row) || rideCurve(row)
   const b = new Batch(),
     n = Math.ceil(len / (coaster ? 1.66 : 1.55)),
     tint = name === 'Goliath' ? 0x71bc45 : coaster ? 0xd33c22 : flume ? 0x30b9cd : 0xa09279
@@ -477,6 +478,75 @@ function tower(root, r, name) {
     platform.scale.set(...fit(1.1, 1.45, 1.1))
   }
 }
+// Attractions without a mapped rail use small, individual flat-ride models.
+function flatRide(root, r, k, name) {
+  const radius = clamp(r || 4.1, 2.5, 6.3)
+  const deck = new Batch()
+  deck.add('pillar', 0x91b4a1, 0, 0.14, 0, 2 * radius + 0.6, 0.24, 2 * radius + 0.6)
+  deck.add('pillar', 0x275674, 0, 1, 0, 0.7, 1.88, 0.7)
+  const cups = k === 'teacup' || /tollende/i.test(name),
+    bus = /vliegende bus/i.test(name),
+    fire = /brandweer/i.test(name),
+    elephant = /olifant/i.test(name)
+  if (bus) {
+    for (const s of [-1, 1]) deck.box(0x3683ad, 0, 2.7, s * 1.72, 0.41, 5.4, 0.51)
+  }
+  deck.finish(root, false)
+  const seats = []
+  const n = bus ? 1 : cups ? 5 : 6
+  for (let j = 0; j < n; j++) {
+    const col = colors[(j + name.length) % colors.length]
+    seats.push(
+      object(root, (b) => {
+        if (bus) {
+          b.box(0xfab728, 0, 0.31, 0, 5.5, 0.87, 2.3)
+          b.box(0xeda029, 0, 2.1, 0, 5.3, 0.24, 2.31)
+          for (let i = -2; i <= 2; i++)
+            for (const s of [-1, 1]) {
+              b.box(0xffcc37, i, 1.4, s * 1.04, 0.12, 1.36, 0.1)
+              person(b, i + 0.26, 0.74, s * 0.52, j + i + 3, 0, true, 0.66)
+            }
+        } else {
+          b.add(cups ? 'pillar' : 'box', fire ? red : col, 0, 0.32, 0, 1.85, 0.68, 1.49)
+          if (!cups) b.box(steel, 0, -0.07, radius * 0.37, 0.21, 0.19, radius * 0.78)
+          if (elephant) {
+            b.add('ball', 0x97aaa7, 0.75, 0.98, 0, 0.93, 0.95, 0.94)
+            for (const s of [-1, 1]) b.add('ball', 0xe8a49f, 0.65, 0.95, s * 0.52, 0.24, 0.64, 0.54)
+            b.box(0x80999e, 1.18, 0.68, 0, 0.23, 0.69, 0.25)
+          } else if (!cups) {
+            b.box(fire ? 0xf9cf2a : 0xdfede8, 0.81, 0.76, 0, 0.36, 0.4, 1.3)
+            if (/vlinder/i.test(name))
+              for (const s of [-1, 1]) b.add('ball', 0xffdc5d, 0.05, 0.67, s * 0.94, 1.41, 0.2, 1.18)
+            if (fire) {
+              b.box(0x30788d, 0.51, 1.03, 0, 0.56, 0.47, 1.41)
+              b.box(0x2566b2, 0.51, 1.37, 0, 0.27, 0.15, 0.69)
+            }
+          } else {
+            b.add('pillar', ivory, 0, 0.69, 0, 1.9, 0.12, 1.54)
+            b.add('pillar', col, 0, 0.67, 0, 1.65, 0.21, 1.32)
+          }
+          person(b, -0.29, 0.58, 0.24, j, 0, true, 0.72)
+          person(b, 0.21, 0.58, -0.26, j + 1, 0, true, 0.68)
+        }
+      }),
+    )
+  }
+  return (t) =>
+    seats.forEach((g, j) => {
+      const a = t * (bus ? 0.88 : 0.51) + (TAU * j) / n
+      if (bus) {
+        g.position.set(Math.sin(a) * 2.65, 3.37 - Math.cos(a) * 2.63, 0)
+        return
+      }
+      const d = radius * 0.73
+      g.position.set(
+        Math.cos(a) * d,
+        0.48 + (cups || fire ? 0 : (1 + Math.sin(2 * a)) * 0.69),
+        Math.sin(a) * d,
+      )
+      g.rotation.y = -a + (cups ? t * 1.32 : -Math.PI / 2)
+    })
+}
 function carousel(root, r, kind) {
   const fly = kind === 'swing_carousel' || kind === 'jet',
     radius = clamp(r || 5, 2.6, 10),
@@ -593,6 +663,116 @@ function canopy(root) {
   )
   return (t) => lines.forEach((move) => move(t))
 }
+const curves = new WeakMap()
+export function parkPaths(rows = [], features, key) {
+  if (!rows.length) return
+  // A schematic loop through Julianatoren, where the base map only has perimeter paths.
+  if (key === '36,-9') {
+    const loop = [
+      [36264, -8189],
+      [36237, -8183],
+      [36216, -8189],
+      [36198, -8174],
+      [36200, -8140],
+      [36212, -8105],
+      [36211, -8068],
+      [36198, -8032],
+      [36196, -7997],
+      [36158, -7999],
+      [36145, -8046],
+      [36147, -8077],
+      [36138, -8124],
+      [36141, -8150],
+      [36154, -8152],
+      [36155, -8129],
+      [36176, -8129],
+      [36185, -8147],
+      [36198, -8174],
+    ]
+    features.push(
+      [36, loop],
+      [
+        36,
+        [
+          [36145, -8046],
+          [36172, -8049],
+          [36211, -8068],
+        ],
+      ],
+      [
+        36,
+        [
+          [36138, -8124],
+          [36155, -8129],
+          [36176, -8129],
+          [36200, -8140],
+        ],
+      ],
+      [
+        36,
+        [
+          [36212, -8105],
+          [36246, -8101],
+          [36263, -8081],
+        ],
+      ],
+    )
+  }
+  const paths = features.filter(([k]) => k === 36 || k === 37 || k === 33).map(([, p]) => new Path(p))
+  const water = features.filter(([k]) => k === 1)
+  for (const row of rows) {
+    const [k, x, z, name, r] = row
+    let door, entry
+    if (trackTypes.includes(k)) {
+      const curve = rideCurve(row)
+      curves.set(row, curve)
+      const p = curve.at(0),
+        q = curve.at(2),
+        angle = Math.atan2(q.z - p.z, q.x - p.x),
+        l = k === 'roller_coaster' ? 11 : 6.7
+      door = [x + p.x - 4.5 * Math.sin(angle), z + p.z + 4.5 * Math.cos(angle)]
+      entry = [door[0] + l * Math.cos(angle), door[1] + l * Math.sin(angle)]
+    } else if (k === 'gate') {
+      const wide = name === 'Efteling'
+      const v = wide ? -20 : 12
+      entry = [x, z + v]
+      features.push([
+        33,
+        [
+          [x - (wide ? 13 : 7), z + v],
+          [x + (wide ? 13 : 7), z + v],
+        ],
+      ])
+    } else {
+      const offset = ['swing', 'pirate_ship', 'pendulum_ride', 'wild_swing'].includes(k)
+        ? 5
+        : k === 'big_wheel'
+          ? 4.6
+          : clamp(r || 5, 3, 10) + 3
+      door = [x, z + offset + 0.7]
+      entry = [x + 4.1, z + offset + 0.7]
+      features.push([36, [[x, z + offset - 3.1], door]])
+    }
+    let dest,
+      limit = key === '36,-9' ? 52 : 35
+    for (const path of paths) {
+      const { error, distance } = path.project(...entry)
+      if (error >= limit || error < 0.05) continue
+      const p = path.at(distance)
+      if (
+        water.some(([, ring]) =>
+          [0.12, 0.25, 0.5, 0.75, 0.9].some((f) =>
+            inside(entry[0] + (p.x - entry[0]) * f, entry[1] + (p.z - entry[1]) * f, ring),
+          ),
+        )
+      )
+        continue
+      limit = error
+      dest = [p.x, p.z]
+    }
+    if (dest) features.push([36, [entry, dest]])
+  }
+}
 export function parkRides(rows = [], models) {
   for (const row of rows) {
     const [k, x, z, name, r] = row
@@ -632,7 +812,9 @@ export function parkRides(rows = [], models) {
                   ? skydive(root)
                   : k === 'bumper_boat' || k === 'bumper_car'
                     ? bumperCars(root, r, k === 'bumper_boat')
-                    : carousel(root, r, k)
+                    : k === 'jet' || k === 'teacup'
+                      ? flatRide(root, r, k, name)
+                      : carousel(root, r, k)
           const wait = queue(root, -4, swing ? 5 : wheelRide ? 4.6 : clamp(r || 5, 3, 10) + 3, 0, 10)
           return (t) => {
             frame(t)

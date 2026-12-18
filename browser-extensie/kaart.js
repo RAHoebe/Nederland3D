@@ -1,4 +1,23 @@
 if (document.querySelector('meta[name="application-name"][content="Nederland3D"]')) {
+  // A real click is required before requesting tracks. The worker also
+  // checks that this exact local file was chosen in the extension options.
+  document.documentElement.dataset.garmin = 'local'
+  let active = false
+  async function routes() {
+    const data = await chrome.runtime.sendMessage({ garmin: 'kaart' }).catch(() => null)
+    if (data?.tracks) active = true
+    window.postMessage({ type: 'nl3d-routes', data }, '*')
+  }
+  for (const id of ['density', 'gLoad', 'gPlay'])
+    document.getElementById(id)?.addEventListener('click', (e) => {
+      if (e.isTrusted && !active) routes()
+    })
+  document.getElementById('gOptions')?.addEventListener('click', (e) => {
+    if (e.isTrusted) chrome.runtime.sendMessage({ garmin: 'open' })
+  })
+  chrome.runtime.onMessage.addListener((m) => {
+    if (m?.type === 'route-update' && active) routes()
+  })
   const inform = async () => {
     const status = await chrome.runtime.sendMessage({ rail: 'status' }).catch(() => null)
     if (status && 'available' in status)

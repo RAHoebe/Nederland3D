@@ -28,7 +28,7 @@ const leaves = [
 ]
 const colors = [0x358e9d, 0x62a146, 0xb6d95a, 0xd9d569, 0x97cf57, 0x92ca52, 0xa8c67d, 0xd6b698]
 const terrain = landscapeMaterial(
-  grain(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })),
+  grain(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, depthWrite: false })),
 )
 
 function landscape(scene, data) {
@@ -84,9 +84,12 @@ export function elevation(z) {
 function ribbons(scene, data, getTile) {
   const positions = [],
     colors = [],
-    indices = []
+    layers = new Map()
   const color = new T.Color()
   function strip(points, width, y, hex, offset = 0, raised = false) {
+    const order = (raised ? 1 : 0) + y
+    if (!layers.has(order)) layers.set(order, [])
+    const indices = layers.get(order)
     color.setHex(hex)
     let length = 0
     for (let i = 0; i < points.length; i++) {
@@ -236,9 +239,10 @@ function ribbons(scene, data, getTile) {
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  geo.setIndex(indices)
+  geo.setIndex([...layers.keys()].sort((a, b) => a - b).flatMap((k) => layers.get(k)))
   geo.computeVertexNormals()
   const mesh = new T.Mesh(geo, terrain)
+  mesh.renderOrder = -39
   mesh.receiveShadow = true
   scene.add(mesh)
 }
@@ -484,11 +488,11 @@ export function buildWorld(scene, data, inventory) {
     sites.update(x, z, dist)
     for (const tile of tiles.values()) {
       const r = Math.hypot(x - tile.x, z - tile.z)
-      const near = r < Math.max(930, Math.min(1960, dist * 1.19)) && dist < 3300
+      const near = r < Math.max(930, Math.min(2150, dist * 1.19)) && dist < 4200
       tile.group.visible = near
       tile.low.visible = !near && r < Math.max(1600, dist * 1.5)
       const close =
-        near && r < (tile.detail?.visible ? 376 : 340) && dist < (tile.detail?.visible ? 885 : 810)
+        near && r < (tile.detail?.visible ? 456 : 425) && dist < (tile.detail?.visible ? 1090 : 1010)
       tile.medium.visible = !close
       if (close && !tile.detail) detail(tile)
       if (tile.detail) tile.detail.visible = close

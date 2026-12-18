@@ -190,6 +190,8 @@ test('Loosdrecht, IJsselmeer, Randmeren and Giethoorn have local routes and the 
     model.update({ x, z, d: 950 }, 4)
     assert.notDeepEqual(first, mesh.instanceMatrix.array.slice(0, 16))
     model.update({ x, z, d: 3000 }, 5)
+    assert.equal(model.group.visible, true)
+    model.update({ x, z, d: 6100 }, 6)
     assert.equal(model.group.visible, false)
   }
 })

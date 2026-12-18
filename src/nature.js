@@ -355,12 +355,14 @@ export function walkingPose(clock, offset = 0, period = 34) {
 // Do not allocate meshes for unvisited clearings.
 export function animated(x, z, build, range = 940, radius = 92) {
   const group = new T.Group()
+  // Keep the near herd cut-off paired with the single distant herd.
+  const limit = range === 245 ? range : Math.min(3800, range * 1.7)
   group.visible = false
   let frame
   return {
     group,
     update(view, t) {
-      group.visible = view.d < range && Math.hypot(view.x - x, view.z - z) < Math.max(radius, view.d * 1.35)
+      group.visible = view.d < limit && Math.hypot(view.x - x, view.z - z) < Math.max(radius, view.d * 1.35)
       if (!group.visible) return
       frame ??= build(group)
       frame(t)

@@ -10,6 +10,8 @@ Verken Nederland in de browser, vanaf de snelwegen en het spoor tot aan de balko
 
 ## Wegwijs
 
+De kaart opent hoog boven Amersfoort in de 3D-weergave. **Verkennen** bevat ook **Naarden · vestingpaden**, **Grebbeberg · lage blik**, **Julianatoren · attracties**, **Fietsenrekken Vrijthof**, **Tankpark Pernis**, **Chemelot Geleen** en **Hoogovens IJmuiden**.
+
 Sleep om te verplaatsen, draai en kantel met de rechtermuisknop en zoom met het wiel. Op een aanraakscherm kun je knijpen, draaien en met twee vingers verticaal slepen. Onderin kies je een station, centrum, snelweg, regio of heel Nederland. Klik op een plaatsnaam of zoek met **Verkennen**. De camera rechts biedt andere standpunten. De zon of maan wisselt dag en nacht. Klik op een voertuig om mee te reizen.
 
 Met **Reliëf** linksonder versterk je het hoogteverschil van het landschap van 1× tot 4×. Probeer **Grebbeberg Rhenen** met een lage camerahoek. De stand blijft lokaal bewaard. **Cartoon** werkt onafhankelijk op bewegende figuren. Verder uitzoomen vergroot het openbaar vervoer en vliegtuigen niet meer. Onder **Databronnen → Voertuiglabels** schakel je de aanduidingen voor treinen en voor bus, tram en metro onafhankelijk in. Beide staan bij het openen uit. Overlappende labels worden beperkt.
@@ -60,7 +62,7 @@ Met **Cartoon** linksonder kies je 1× tot 4×. De kaart onthoudt de instelling.
 
 ## Extensie en databronnen
 
-1. Open in Chrome `chrome://extensions` of in Edge `edge://extensions`. Zet de ontwikkelaarsmodus aan en kies **Uitgepakte extensie laden**. Selecteer de map `browser-extensie`. Bij een bestaande installatie uit dezelfde map volstaat **Opnieuw laden** bij Nederland3D. Controleer versie 1.3.0.
+1. Open in Chrome `chrome://extensions` of in Edge `edge://extensions`. Zet de ontwikkelaarsmodus aan en kies **Uitgepakte extensie laden**. Selecteer de map `browser-extensie`. Bij een bestaande installatie uit dezelfde map volstaat **Opnieuw laden** bij Nederland3D. Controleer versie 1.4.0.
 2. Sta bij de details toegang tot bestands-URL’s toe. Open de lokale HTML opnieuw. De bestandsnaam moet beginnen met `Nederland3D` en eindigen op `.html`.
 3. Open de schuifregelaars rechtsboven. Vink de gewenste bronnen aan. De knop **Volg aangevinkte bronnen** start de verbinding. Tijdens het volgen heet de knop **Simuleer alles**. De browser onthoudt deze voorkeur per bestand waar lokale opslag beschikbaar is. Bij de eerste start met extensie zijn OVapi, NDW, Open Waters en NS geselecteerd.
 4. Voor NS heb je een eigen sleutel uit het [NS API-portaal](https://apiportal.ns.nl/) nodig met toegang tot voertuigposities en vertrek- en aankomstborden. Kies **NS-sleutel beheren in extensie**. Vul de sleutel in of kies een lokaal tekstbestand met `NS_API_KEY=...`. De extensie controleert de waarde en bewaart alleen de NS-sleutel in `chrome.storage.local`, afgeschermd voor contentscripts, zonder extra versleuteling. Gebruik een vertrouwd profiel. Verwijder de sleutel met **Sleutel wissen**. Bewaar sleutelbestanden buiten de repository. De kaart ontvangt geen sleutel.
@@ -68,6 +70,21 @@ Met **Cartoon** linksonder kies je 1× tot 4×. De kaart onthoudt de instelling.
 De andere verbindingen gebruiken openbare gegevens. De kaart toont per bron de status, het aantal meldingen en waar mogelijk de meettijd. Aantallen zijn totalen uit de bron. Alleen bruikbare posities binnen het zicht worden getekend.
 
 Bij een storing blijft de laatste bruikbare meting kort beschikbaar, gemarkeerd als **verouderd**. De kaart bewaart per bron één verwerkte meting in het geheugen en, waar toegestaan, in de lokale browseropslag (IndexedDB). De grenzen zijn 2 minuten voor NS en OVapi, 6 minuten voor NDW, 65 seconden voor OpenSky en 15 minuten voor Open Waters. Daarna schakelt de laag waar mogelijk over op simulatie. Andere bronnen kunnen blijven werken. De kaart probeert het automatisch opnieuw en wacht bij herhaalde storingen van OVapi geleidelijk langer. **Simuleer alles** stopt de liveverbindingen.
+
+### Garmin Connect
+
+1. Open je lokale kaart met de extensie en klik linksboven naast **Garmin** op het tandwiel. Controleer het volledige bestandspad. Alleen het gekozen bestand mag bij een klik de beschikbare routes opvragen. Vertrouw alleen een kaart waarvan je de herkomst kent.
+2. Kies in de extensie je lokale sleutelbestand of voer de [persoonlijke Garmin-sleutel](https://developer.garmin.com/gc-developer-program/personal/personal-api/) in. Kies **Bewaren en bijwerken**. Alleen de extensie communiceert hiervoor met Garmin. Tussen aanvragen zit minstens drie seconden.
+3. Klik op de kaart op **Garmin** en selecteer een van de laatste tien beschikbare GPS-routes. **Volg** zet de camera achter de fietser of wandelaar. Kies 1×, 3×, 6× of 12×. Je kunt pauzeren of met het vierkantje naar de hele route teruggaan. De afspeelsnelheid volgt het type activiteit en is een simulatie. Overige activiteiten krijgen een lopende figuur.
+4. Met **Track density** zie je waar je vaak komt. Elke activiteit telt per vak van tien meter één keer mee. De logaritmische kleurverdeling en de vier paletten volgen LeefRadar. De standaardkleur is oranje. In de extensie bepaal je de breedte, kleur, begindatum en het aantal recente activiteiten (standaard 100, maximaal 500). Automatisch bijwerken om de zes uur is optioneel.
+
+Eerder opgehaalde tracks blijven ook offline beschikbaar in hetzelfde browserprofiel. De extensie bewaart de sleutel en vereenvoudigde routes in een eigen lokale IndexedDB met AES-GCM. De decryptiesleutel blijft in dit profiel. Gebruik dus een vertrouwd apparaat. De kaart krijgt geen sleutel, namen, oorspronkelijke bestanden of hartslaggegevens. Alleen het deel van een track binnen het kaartbereik wordt bewaard. **Garmin ontkoppelen en tracks wissen** verwijdert de gegevens in dit profiel. Na het verplaatsen van het kaartbestand moet je de nieuwe locatie in de extensie kiezen.
+
+### Veerponten en detaillering
+
+- De grote veren varen volgens de lokale OV-dienstregeling in Nederlandse tijd, tot en met 11 december 2027. Hun posities zijn berekend. Controleer bijzondere afvaarten en wijzigingen bij [TESO](https://www.teso.nl/afvaarttijden/), [Rederij Doeksen](https://www.rederij-doeksen.nl/dienstregeling/extra-informatie) of [Wagenborg](https://www.wpd.nl/ameland/dienstregeling). Op 322 korte kaarttrajecten pendelt een gesimuleerde pont met wachttijd aan de oever. Zoek bijvoorbeeld **Pont Wijk bij Duurstede**.
+- De lokale kaartlaag bevat 6.661 bestrate vlakken en 26.798 buitenstallingen. Bezetting, voertuigtypen en activiteiten op kazerneterreinen zijn illustratief. Bij procesindustrie combineert de kaart getekende opslagvaten en leidingtracés met schematische installaties en leidingbruggen.
+- Bij [Julianatoren](https://www.julianatoren.nl/nieuws/top-5-attracties-julianatoren-apeldoorn-beste-pretpark-tips/) verschillen de modellen per attractietype. De rondgang en aansluitingen naar wachtrijen zijn benaderingen. Bij Naarden zijn de paden opnieuw ingelezen en enkele ontbrekende stukjes op het bastion aangevuld. De kaart is bedoeld voor visuele verkenning.
 
 ### Spoor en openbaar vervoer
 
@@ -222,6 +239,7 @@ python tools/buitensport.py /pad/naar/tijdelijk
 python tools/waterpret.py /pad/naar/tijdelijk
 python tools/buiten.py /pad/naar/tijdelijk
 python tools/streekbron.py /pad/naar/tijdelijk/nederland.pbf
+python tools/omgevingsbron.py /pad/naar/tijdelijk/nederland.pbf
 python tools/streek.py /pad/naar/tijdelijk
 python tools/buurt.py /pad/naar/tijdelijk
 npm run build

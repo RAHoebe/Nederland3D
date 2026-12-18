@@ -104,7 +104,7 @@ function baseElevation(x, z) {
 }
 // Base surface for open patches between land-use polygons (in particular the dunes).
 export function groundRelief(tx, tz, distant) {
-  const n = distant ? 10 : coastalLand[tx + ',' + tz] ? 50 : reliefScale > 1 ? 32 : 20
+  const n = distant ? 16 : coastalLand[tx + ',' + tz] ? 50 : reliefScale > 1 ? 64 : 32
   const geo = new T.PlaneGeometry(1000, 1000, n, n).rotateX(-Math.PI / 2)
   const p = geo.attributes.position,
     cols = [],
@@ -191,7 +191,7 @@ export function terrainGeometry(positions, colors, index, distant, coast) {
     rgb = [],
     faces = [],
     seen = new Map()
-  const threshold = distant ? 115 : coast ? 23 : 48 / Math.sqrt(reliefScale)
+  const threshold = distant ? 80 : coast ? 20 : 32 / Math.sqrt(reliefScale)
   function vert(id) {
     if (seen.has(id)) return seen.get(id)
     const k = id * 3,

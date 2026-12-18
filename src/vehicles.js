@@ -92,13 +92,13 @@ export function vehicles(scene, cameraState, state) {
       const person = name.startsWith('wandelaar'),
         bike = name.startsWith('fiets')
       const air = name === 'vliegtuig'
-      if (view.d >= 2800 && (name === 'schip' || name.startsWith('sloep'))) return
+      if ((view.d >= 2800 && name === 'schip') || (view.d >= 6100 && name.startsWith('sloep'))) return
       const range = air
         ? 23000
         : person || bike
-          ? Math.min(600, 180 + view.d * 0.84)
+          ? Math.min(1350, 180 + view.d * 0.94)
           : Math.max(850, view.d * 2.2)
-      if (Math.hypot(view.x - p.x, view.z - p.z) > range || ((person || bike) && view.d > 1000)) return
+      if (Math.hypot(view.x - p.x, view.z - p.z) > range || ((person || bike) && view.d > 2200)) return
       const deck =
         air || p.shipLength || name === 'schip' || name.startsWith('sloep')
           ? null

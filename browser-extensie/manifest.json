@@ -1,14 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Nederland3D • Verkeer en OV",
-  "description": "Koppel de lokale Nederland3D-kaart aan NS, OVapi, NDW, Open Waters en OpenSky.",
-  "version": "1.3.0",
+  "description": "Verkeer, openbaar vervoer en je eigen Garmin-activiteiten op de lokale 3D-kaart.",
+  "version": "1.4.0",
   "host_permissions": [
     "https://opendata.ndw.nu/*",
     "https://gtfs.ovapi.nl/*",
     "https://ais.openwaters.io/*",
     "https://opensky-network.org/*",
-    "https://gateway.apiportal.ns.nl/*"
+    "https://gateway.apiportal.ns.nl/*",
+    "https://personal.connectapi.garmin.com/*"
   ],
   "background": {
     "service_worker": "achtergrond.js"
@@ -25,7 +26,8 @@
     }
   ],
   "permissions": [
-    "storage"
+    "storage",
+    "alarms"
   ],
   "options_page": "ns.html"
 }

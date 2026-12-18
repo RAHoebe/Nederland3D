@@ -49,3 +49,73 @@ el('forget').onclick = async () => {
   el('forget').hidden = true
   status('De NS-sleutel is uit de extensie verwijderd.')
 }
+
+const call = (garmin, values = {}) => chrome.runtime.sendMessage({ garmin, ...values })
+const gStatus = (text) => (el('gStatus').textContent = text)
+async function options(init = false) {
+  const { settings: c, status, busy } = await call('status')
+  el('gForget').hidden = !c
+  el('gSave').disabled = busy
+  if (init) {
+    const files = new Set()
+    const { requestedMap } = await chrome.storage.session.get('requestedMap')
+    if (requestedMap) files.add(requestedMap)
+    if (c) files.add(c.file)
+    const select = el('gFile')
+    select.replaceChildren(new Option('Open eerst ⚙ naast Garmin op de kaart', ''))
+    for (const path of files) select.add(new Option(decodeURI(path).slice(8), path))
+    if (c) {
+      select.value = requestedMap || c.file
+      el('gKey').placeholder = 'Sleutel bewaard · laat leeg voor behoud'
+      el('gSince').value = c.since
+      el('gLimit').value = c.limit
+      el('gAuto').checked = c.auto
+      el('gColor').value = c.color
+      el('gPreset').value = c.color
+      el('gWidth').value = c.width
+    } else if (files.size === 1) select.selectedIndex = 1
+  }
+  gStatus(c ? status || 'Verbonden met Garmin.' : 'Nog geen Garmin-account verbonden.')
+  if (busy) setTimeout(() => options(), 1500)
+}
+el('gPreset').onchange = (e) => {
+  if (e.target.value) el('gColor').value = e.target.value
+}
+el('gColor').oninput = () => (el('gPreset').value = '')
+el('gImport').onchange = async (e) => {
+  const file = e.target.files[0]
+  e.target.value = ''
+  if (!file) return
+  const text = file.size < 100000 ? await file.text() : ''
+  const key = text.match(/GCDC_[a-zA-Z0-9._+\/=~-]+/)?.[0]
+  el('gKey').value = key || ''
+  gStatus(key ? 'Sleutel gevonden. Kies Bewaren en bijwerken.' : 'Geen Garmin-sleutel gevonden.')
+}
+el('gForm').onsubmit = async (e) => {
+  e.preventDefault()
+  el('gSave').disabled = true
+  const key = el('gKey').value.trim()
+  el('gKey').value = ''
+  gStatus('Koppeling controleren…')
+  const result = await call('bewaar', {
+    key,
+    file: el('gFile').value,
+    color: el('gColor').value,
+    width: el('gWidth').value,
+    since: el('gSince').value,
+    limit: Number(el('gLimit').value),
+    auto: el('gAuto').checked,
+  }).catch(() => null)
+  if (!result?.ok) {
+    el('gSave').disabled = false
+    return gStatus(result?.error || 'Extensie niet beschikbaar.')
+  }
+  await options(true)
+}
+el('gForget').onclick = async () => {
+  await call('wis')
+  el('gKey').value = ''
+  el('gKey').placeholder = 'Garmin Connect Personal API key'
+  await options(true)
+}
+await options(true)

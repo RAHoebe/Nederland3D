@@ -331,6 +331,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       if (dt > 0) wallTime = Date.now()
       targets.clear()
       draw.begin()
+      state.activity?.step(dt, draw)
       atlas.traffic(draw, cameraState(), clock, targets)
       if (state.train) trains(dt)
       signs(cameraState(), state.bus)
