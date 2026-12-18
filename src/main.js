@@ -3,7 +3,8 @@ import { surroundings } from './nature.js'
 import { journeys } from './journey.js'
 import { favorites } from './favorites.js'
 import { townData, tours } from './oldTowns.js'
-import { elevationAt, loadRelief, loadDunes } from './relief.js'
+import { elevationAt, setReliefScale, loadRelief, loadDunes } from './relief.js'
+import { available } from './plots.js'
 import { setCartoon } from './cartoon.js'
 import { outsideData } from './countryside.js'
 import { facilities, directory } from './facilities.js'
@@ -47,7 +48,6 @@ const icons = {
   full: 'M3 9V4H8M16 4H21V9M3 15V20H8M16 20H21V15',
   plus: 'M4 12H20M12 4V20',
   minus: 'M4 12H20',
-  size: 'M14 4H20V10M20 4L13 11M4 14V20H10M4 20L11 13',
   close: 'M6 6L18 18M6 18L18 6',
 }
 function icon(button, name) {
@@ -100,8 +100,7 @@ const state = {
   waves: true,
   ferries: true,
   traffic: true,
-  enlarge: false,
-  factor: 2,
+
   trainLabels: false,
   busLabels: false,
   train: true,
@@ -264,6 +263,22 @@ function placePicker() {
     ['Autosloperij Kooy', [-5221, 8542, 134, -0.5, 0.84, 3]],
     ['BCA Barneveld', [12534, -1343, 295, -0.38, 0.9, 4]],
     ['Koopman Car Terminal', [-39512, -28090, 542, -0.33, 1.08, 4]],
+    ['Rijnbrug Rhenen', [12954, 22431, 343, 1.31, 0.24, 10]],
+    ['Grebbeberg Rhenen', [14580, 22416, 1180, -0.16, 0.29, 5]],
+    ['Kasteel Cortenbach', [37456, 141234, 115, 1, 0.65, 2]],
+    ['Kasteel Warmelo', [79408, -4722, 118, -0.84, 0.77, 2]],
+    ['Paleis Symbolica', [-23049, 56078, 123, -0.1, 0.38, 12]],
+    ['Efteling Grand Hotel', [-23400, 56155, 150, 1.32, 0.41, 12]],
+    ['Fata Morgana', [-23354, 56408, 194, 3.04, 0.36, 9]],
+    ['Heftruck Ulft', [66828, 27856, 32, 2.45, 0.49, 1.6]],
+    ['Betoncentrale Ulft', [66831, 27857, 161, 0.15, 0.68, 4]],
+    ['Steenfabriek Spijk', [52765, 34030, 325, -0.5, 0.85, 6]],
+    ['DHL Amersfoort', [2171, -2450, 149, 1.57, 0.72, 4]],
+    ['Zeilen op de Loosdrechtse Plassen', [-21627, -5080, 1030, 0.67, 0.47, 1]],
+    ['Zeilboten IJsselmeer', [150, -70000, 1215, 0.56, 0.4, 1]],
+    ['Randmeren · Veluwemeer', [19602, -26852, 975, 0.54, 0.46, 1]],
+    ['Vecht bij Breukelen', [-25908, -1754, 196, 0.46, 0.69, 1]],
+    ['Bovenwijde Giethoorn', [48980, -63036, 709, 0.3, 0.44, 1]],
     ['Giethoorn met bootjes', [48132, -63064, 143, -0.07, 0.85, 1]],
     ['Huis van de Vijf Zintuigen', [-23491, 56133, 102, 2.95, 0.36, 16]],
     ['Poldersloten bij Nijkerk', [7439, -11527, 452, -0.44, 0.81, 4]],
@@ -275,7 +290,7 @@ function placePicker() {
     ['Reuzenrad', [25811, -31952, 53, -0.56, 0.46, 9]],
     ['Walibi Holland', [25918, -31904, 700, -0.3, 1, 16]],
     ['Achtbaan Goliath', [25603, -31653, 310, -0.55, 0.76, 15]],
-    ['Zeilen op het IJsselmeer', [-3822, -64849, 115, -0.57, 0.51, 3]],
+    ['Zeilen op het IJsselmeer', [-3691, -64655, 74, -0.64, 0.47, 3]],
     ['Kano in de Biesbosch', [-39750, 44114, 72, -0.34, 0.62, 3]],
     ['Hooglanders Veluwezoom', [42337, 13792, 70, -0.5, 0.61, 2]],
     ['Koeien bij Leusden', [4540, 3958, 56, -0.3, 0.57, 2]],
@@ -379,6 +394,7 @@ function placePicker() {
     ['Elisabeth Groen', [880, 1040, 480, 0.31, 0.64]],
 
     ['Bospark Ede · vijvertuin', [19186, 9410, 37, -0.21, 0.66, 1.63]],
+    ['Perceeltuinen Giethoorn', [48184, -63102, 109, -0.15, 0.88, 2]],
     ['Bekensteinselaan · binnentuinen', [49, 364, 128, 0.47, 0.86, 2]],
     ['A28 bij Amersfoort', presets.motorway],
     ['Amersfoort en omgeving', presets.overview],
@@ -595,7 +611,7 @@ function lighting(mode) {
   el('day').title = night ? 'Dagweergave' : 'Nachtweergave'
   el('day').setAttribute('aria-label', el('day').title)
 }
-function controls() {
+function controls(local) {
   placePicker()
   for (const button of el('views').children)
     button.onclick = () => {
@@ -637,16 +653,31 @@ function controls() {
     el('cartoon').value = setCartoon(localStorage.getItem('nl3d-cartoon'))
   } catch {}
   el('cartoon').dispatchEvent(new Event('input'))
-  el('enlarge').onclick = () => {
-    state.enlarge = !state.enlarge
-    el('enlarge').setAttribute('aria-pressed', String(state.enlarge))
-    el('factor').disabled = !state.enlarge
-    el('factorValue').textContent = state.enlarge ? state.factor.toLocaleString('nl-NL') + '×' : 'Uit'
+  const height = el('heightScale')
+  let pending
+  function applyHeight() {
+    clearTimeout(pending)
+    const n = setReliefScale(height.value)
+    try {
+      localStorage.setItem('nl3d-relief', String(n))
+    } catch {}
+    local.refresh()
   }
-  el('factor').oninput = (e) => {
-    state.factor = Number(e.target.value)
-    el('factorValue').textContent = state.factor.toLocaleString('nl-NL') + '×'
+  function showHeight() {
+    const text = Number(height.value).toLocaleString('nl-NL') + '×'
+    el('heightValue').textContent = text
+    height.setAttribute('aria-valuetext', text)
   }
+  try {
+    height.value = setReliefScale(localStorage.getItem('nl3d-relief'))
+  } catch {}
+  showHeight()
+  height.oninput = () => {
+    showHeight()
+    clearTimeout(pending)
+    pending = setTimeout(applyHeight, 240)
+  }
+  height.onchange = applyHeight
   el('north').onclick = () => {
     goal.yaw = Math.round(goal.yaw / TAU) * TAU
   }
@@ -838,6 +869,9 @@ function start() {
   const updateFacilities = facilities(chooseLocation)
   const updateScenery = scenery(scene, state)
   loadRelief(el('relief'))
+  try {
+    setReliefScale(localStorage.getItem('nl3d-relief'))
+  } catch {}
   waterWidths(readPacked('waterHints'))
   loadBanks(readPacked('oevers'))
   surroundings(readPacked('omgeving'))
@@ -866,7 +900,7 @@ function start() {
     focus(id)
     goal.d = 127
   })
-  controls()
+  controls(local)
   mapControls(moving)
   jump('station')
   el('locate').querySelector('span').textContent = 'Verkennen'
@@ -986,6 +1020,7 @@ function start() {
       (d < 1700 &&
         now - lastShadow.time > 155 &&
         (Math.hypot(x - lastShadow.x, z - lastShadow.z) > Math.max(3, d * 0.055) ||
+          Math.abs(terrainHeight - lastShadow.terrainHeight) > 1 ||
           Math.abs(d - lastShadow.d) > Math.max(2, d * 0.055)))
     ) {
       const span = clamp(d * 1.26, 120, 940)
@@ -994,7 +1029,7 @@ function start() {
       Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span })
       sun.shadow.camera.updateProjectionMatrix()
       renderer.shadowMap.needsUpdate = true
-      lastShadow = { time: now, x, z, d }
+      lastShadow = { time: now, x, z, d, terrainHeight }
     }
     sun.castShadow = !far && d < 2400
     state.journeys.outline(selected)
@@ -1006,10 +1041,19 @@ function start() {
   }
   requestAnimationFrame(frame)
 }
-try {
-  start()
-} catch (error) {
-  console.error(error)
-  el('loading').textContent =
-    'De kaart kon niet starten. Open dit bestand in een recente browser met WebGL 2 en hardwareversnelling.'
+function boot() {
+  try {
+    let ready = true
+    for (const i of [-1, 0]) for (const j of [-1, 0]) if (!available(i, j)) ready = false
+    if (!ready) {
+      setTimeout(boot, 32)
+      return
+    }
+    start()
+  } catch (error) {
+    console.error(error)
+    el('loading').textContent =
+      'De kaart kon niet starten. Open dit bestand in een recente browser met WebGL 2 en hardwareversnelling.'
+  }
 }
+boot()

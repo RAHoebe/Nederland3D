@@ -34,7 +34,15 @@ const search = await build({
 })
 const feeds = await readFile('src/feeds.js', 'utf8')
 const css = await readFile('src/style.css', 'utf8')
+const plots = JSON.parse(await readFile('kaart/tuin/index.json', 'utf8'))
 const html = (await readFile('src/page.html', 'utf8'))
+  .replace(
+    '<!-- TUIN_DATA -->',
+    () =>
+      '<script>window.nlPerceelIndex=' +
+      JSON.stringify(plots) +
+      ';window.nlPercelen={};window.nlTuin=(k,t)=>window.nlPercelen[k]=t</script><!-- TUIN_PACKS -->',
+  )
   .replace('/*STYLE*/', () => css.replace('FONT_DATA', font.toString('base64')))
   .replace('HISTORIE_DATA', (await readFile('data/stadskernen.gz')).toString('base64'))
   .replace('PANDEN_DATA', (await readFile('data/panden.gz')).toString('base64'))
@@ -79,16 +87,22 @@ if (process.argv[2] === '--inline') {
     await out.writeFile((first ? '' : ',') + JSON.stringify(name) + ':' + data)
     first = false
   }
+  const district = await readFile('kaart/streek.js', 'ascii')
   const outdoors = await readFile('kaart/buiten.js', 'ascii')
   const life = await readFile('kaart/leven.js', 'ascii')
   const buildingLayer = await readFile('kaart/bouw.js', 'ascii')
-  await out.writeFile(
-    '}' +
-      html
-        .slice(html.indexOf('</script>', split))
-        .replace('<script src="./kaart/buiten.js"></script>', () => '<script>' + outdoors + '</script>')
-        .replace('<script src="./kaart/leven.js"></script>', () => '<script>' + life + '</script>')
-        .replace('<script src="./kaart/bouw.js"></script>', () => '<script>' + buildingLayer + '</script>'),
-  )
+  const [before, after] = html
+    .slice(html.indexOf('</script>', split))
+    .replace('<script src="./kaart/buiten.js"></script>', () => '<script>' + outdoors + '</script>')
+    .replace('<script src="./kaart/leven.js"></script>', () => '<script>' + life + '</script>')
+    .replace('<script src="./kaart/bouw.js"></script>', () => '<script>' + buildingLayer + '</script>')
+    .replace('<script src="./kaart/streek.js"></script>', () => '<script>' + district + '</script>')
+    .split('<!-- TUIN_PACKS -->')
+  await out.writeFile('}' + before)
+  for (const name of Object.keys(plots)) {
+    const pack = await readFile('kaart/tuin/' + name + '.js', 'ascii')
+    await out.writeFile('<script>' + pack + '</script>')
+  }
+  await out.writeFile(after)
   await out.close()
 }

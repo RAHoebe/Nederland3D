@@ -3,7 +3,6 @@ import { position } from './services.js'
 import { stopSigns } from './busSigns.js'
 import { roadLanes, onRoad, timetable } from './busLane.js'
 import { OVERVIEW_DISTANCE } from './mapScale.js'
-import { symbols } from './symbols.js'
 import { motorways } from './motorways.js'
 import { streetLevel } from './crossings.js'
 import { trainPositions, advanceTrain, stationDistance, valleyRoute, lineFor } from './rail.js'
@@ -17,7 +16,6 @@ const wrap = (d, length) => ((d % length) + length) % length
 const names = { ic: 'Intercity', spr: 'Sprinter', valley: 'RS34 · Valleilijn' }
 export function motion(scene, data, state, cameraState, local, atlas) {
   const draw = vehicles(scene, cameraState, state)
-  const icons = symbols(scene, state)
   const highways = motorways(scene, atlas.items, state)
 
   const stations = ['4b', '2', '5a', '7', '1', '6', '4a']
@@ -372,7 +370,6 @@ export function motion(scene, data, state, cameraState, local, atlas) {
         }
       }
       state.journeys.step(cameraState(), dt)
-      icons(cameraState(), targets)
       draw.end()
     },
   }

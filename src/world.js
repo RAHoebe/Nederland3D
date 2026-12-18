@@ -10,6 +10,8 @@ import * as T from 'three'
 import { Batch, Path, generator, shade, clamp, windowGlass, painted } from './geometry.js'
 import { officeMaterial } from './facades.js'
 import { buildPlaces } from './architecture.js'
+import { gardenPlans, finishGardens } from './plots.js'
+import { underDeck } from './bridges.js'
 import { gardenSpace, parkedCars } from './grounds.js'
 import { locality } from './locality.js'
 import { grain } from './environment.js'
@@ -95,7 +97,8 @@ function ribbons(scene, data, getTile) {
       const index = positions.length / 3
       if (i) {
         length += Math.hypot(x - u, z - v)
-        indices.push(index - 2, index - 1, index, index, index - 1, index + 1)
+        if (raised || !underDeck(u, v, x, z, y > 0.2))
+          indices.push(index - 2, index - 1, index, index, index - 1, index + 1)
       }
       for (const side of [-0.5, 0.5]) {
         const d = offset + width * side
@@ -415,6 +418,11 @@ export function buildWorld(scene, data, inventory) {
   ])
   for (const id of custom) shapes.add(id)
   for (const id of data.moorings) shapes.add(id)
+  const plan = gardenPlans(
+    data.blocks,
+    data.land.filter(([k]) => k === 0).map(([, p]) => [p]),
+    [...data.roads.map(([w, p]) => [30, p, Math.abs(w)]), ...data.rail.map((p) => [40, p, 5])],
+  )
   const preferred = new Map(data.gardens)
   for (const [id, row] of data.blocks.entries()) {
     if (
@@ -425,6 +433,7 @@ export function buildWorld(scene, data, inventory) {
       Math.hypot(row[0] - 108, row[1] - 375) < 97
     )
       continue
+    if (plan(getTile(...row), row, id)) continue
     const side = preferred.get(id) || 1
     const front = garden(id, side),
       back = garden(id, -side)
@@ -463,6 +472,7 @@ export function buildWorld(scene, data, inventory) {
     if (random() < 0.62) far.add('pine', col, x, h * 0.5, z, w, h, w)
   }
   for (const tile of tiles.values()) {
+    finishGardens(tile)
     tile.basic.finish(tile.group)
     gardens(tile, tile.simple, true)
     tile.simple.finish(tile.medium)

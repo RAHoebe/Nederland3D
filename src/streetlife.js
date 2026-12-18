@@ -77,7 +77,7 @@ export function streetLife(data, state, draw, camera, targets, local) {
     })
   }
   const busPositions = []
-  function crowd(dt) {
+  function crowd(dt, clock) {
     const view = camera()
     if (view.d > 1600 || view.x < -5000 || view.x > 8200 || view.z < -6800 || view.z > 4500) return
     busPositions.length = 0
@@ -98,7 +98,9 @@ export function streetLife(data, state, draw, camera, targets, local) {
         continue
       }
       const radius = margin[item.type]
-      const to = item.d + item.speed * dt
+      const strolling = item.type === 'winkel' || item.type === 'voet'
+      const paused = strolling && Math.sin(clock * 0.31 + item.speed * 168) > 0.891
+      const to = item.d + (paused ? 0 : item.speed * dt)
       const d = wrap(to, route.length)
       const p = along(
         route,
@@ -146,7 +148,7 @@ export function streetLife(data, state, draw, camera, targets, local) {
       const danger = clearance(p)
       if (!danger) {
         item.d = d
-        item.phase += (dt * (cycle ? 6 : 5.7) * item.speed) / (cycle ? 4 : 1.25)
+        if (!paused) item.phase += (dt * (cycle ? 6 : 5.7) * item.speed) / (cycle ? 4 : 1.25)
       }
       const pos = danger && item.last ? item.last : p
       const overlap = danger && clearance(pos) === 2
@@ -159,7 +161,8 @@ export function streetLife(data, state, draw, camera, targets, local) {
       cells.get(cell).push(pos)
       pos.scale = Math.min(1, item.visible, Math.min(item.d, route.length - item.d) / (car ? 6 : 2))
       if (pos.scale < 0.05) continue
-      draw.place(item.model, pos, pos.angle, item.phase)
+      if (strolling && item.speed < 1.135) pos.scale *= 0.71
+      draw.place(item.model, pos, pos.angle, paused ? 0 : item.phase)
       if (car) targets.set(item.id, { ...pos, kind: 'car', title: 'Stadsverkeer', source: 'Simulatie' })
     }
   }
@@ -295,7 +298,7 @@ export function streetLife(data, state, draw, camera, targets, local) {
     }
   }
   return (dt, clock, now) => {
-    crowd(dt)
+    crowd(dt, clock)
     waterAir(dt, clock, now)
   }
 }

@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { loadDunes, loadRelief, elevationAt, onShore, terrainGeometry } from '../src/relief.js'
 import { waterWidths, waterWidth, loadBanks, localBanks } from '../src/water.js'
-import { miniature, magnified } from '../src/symbols.js'
 import { vessels } from '../src/radar.js'
 import { slowSections } from '../src/motorways.js'
 import { serviceDays, departures, position } from '../src/services.js'
@@ -110,25 +109,10 @@ test('congestion connects slow detectors only along one carriageway', () => {
   for (const change of [{ side: -1 }, { road: 1 }, { flow: 0 }, { speed: 95 }, { bearing: 270 }, { x: 4300 }])
     assert.equal(slowSections([a, { ...b, ...change }]).length, 0)
 })
-test('enlargement starts later and both aircraft wingtips point aft', () => {
-  for (const [mode, d] of [
-    ['bus', 2800],
-    ['train', 4300],
-    ['flight', 3300],
-  ]) {
-    assert.equal(magnified({ d: d - 1 }, { enlarge: true }, mode), false)
-    assert.equal(magnified({ d }, { enlarge: true }, mode), true)
-    assert.equal(magnified({ d }, { enlarge: false }, mode), false)
-    const g = miniature(mode)
-    g.computeBoundingBox()
-    assert.ok(g.boundingBox.max.y - g.boundingBox.min.y > 0.08)
-    if (mode === 'flight') {
-      const p = g.attributes.position
-      for (const side of [-1, 1]) {
-        const tips = Array.from({ length: p.count }, (_, i) => i).filter((i) => p.getZ(i) * side > 0.43)
-        assert.ok(tips.length > 0 && tips.every((i) => p.getX(i) < 0))
-      }
-    }
-    g.dispose()
-  }
+test('No zoom-dependent vehicle substitutes or toggles remain', () => {
+  for (const file of ['page.html', 'main.js', 'vehicles.js', 'motion.js', 'favorites.js', 'symbols.js'])
+    assert.doesNotMatch(
+      readFileSync(new URL('../src/' + file, import.meta.url), 'utf8'),
+      /magnified|enlarge|miniature\(|factorValue/,
+    )
 })

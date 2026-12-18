@@ -1,0 +1,185 @@
+import { gunzipSync, strFromU8 } from 'fflate'
+import { Batch, Path, clamp } from './geometry.js'
+import { elevationAt, reliefScale } from './relief.js'
+
+const memory = new Map()
+const cell = (x, z) => Math.floor(x / 1000) + ',' + Math.floor(z / 1000)
+export function districtData(key) {
+  let row = memory.get(key)
+  if (!row) {
+    const code = globalThis.nlStreek?.[key]
+    row = code ? JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob(code), (c) => c.charCodeAt(0))))) : {}
+    if (memory.size > 175) memory.delete(memory.keys().next().value)
+    memory.set(key, row)
+  }
+  return row
+}
+const widths = [
+  12.2, 6.6, 10.3, 6.6, 9.25, 6.6, 9, 6.2, 7.75, 5.8, 6.7, 5.2, 6.6, 6.5, 6.55, 3.2, 2.4, 2.17, 4.84, 0, 4.38,
+]
+export function profile([k, p, name]) {
+  const path = new Path(p),
+    n = path.length,
+    rhine = name === 'Rijnbrug',
+    foot = k >= 35 && k <= 37,
+    width = rhine ? 14.6 : widths[k - 20],
+    a = p[0],
+    b = p.at(-1),
+    start = elevationAt(...a),
+    end = elevationAt(...b)
+  const rise = rhine
+    ? 10.9
+    : Math.min(foot ? 2.45 : k === 40 ? 6.2 : 10.3, n * (foot ? 0.108 : k === 40 ? 0.027 : 0.063))
+  const run = Math.min(n * 0.48, rhine ? 171 : Math.max(3, rise * (foot ? 5.4 : k === 40 ? 24 : 11)))
+  const height = (d) => {
+    const f = clamp(Math.min(d, n - d) / run, 0, 1)
+    return start + ((end - start) * d) / n + rise * (f * (2 - f))
+  }
+  return { path, n, width, k, foot, height, rhine, name, owner: cellPoint(path.at(n / 2)) }
+}
+function cellPoint(p) {
+  return cell(p.x, p.z)
+}
+function spans(key) {
+  const row = districtData(key)
+  if (row.scale !== reliefScale) {
+    row.scale = reliefScale
+    row.spans = (row.brug || []).map(profile).filter((b) => b.n > 1)
+    row.bins = new Map()
+    for (const b of row.spans) {
+      for (let i = 0; i < Math.ceil(b.n / 24); i++) {
+        const p = b.path.at(i * 24 + 12)
+        for (let u = Math.floor((p.x - 24) / 60); u <= Math.floor((p.x + 24) / 60); u++)
+          for (let v = Math.floor((p.z - 24) / 60); v <= Math.floor((p.z + 24) / 60); v++) {
+            const id = u * 100000 + v
+            if (!row.bins.has(id)) row.bins.set(id, new Set())
+            row.bins.get(id).add(b)
+          }
+      }
+    }
+  }
+  return row
+}
+// Heading separates traffic on the bridge from traffic passing below it.
+export function bridgeLevel(x, z, angle, rail = false) {
+  const bins = spans(cell(x, z)).bins.get(Math.floor(x / 60) * 100000 + Math.floor(z / 60))
+  if (!bins) return
+  let best,
+    nearest = Infinity
+  for (const b of bins) {
+    if (rail !== (b.k === 40)) continue
+    const { distance: d, error } = b.path.project(x, z)
+    if (error > Math.min(nearest, b.width * 0.5 + 0.7)) continue
+    const p = b.path.at(d)
+    const dir = Math.cos(angle - p.angle)
+    if (Math.abs(dir) < 0.77) continue
+    const u = clamp(d - 0.8, 0, b.n),
+      v = clamp(d + 0.8, 0, b.n)
+    nearest = error
+    best = { height: b.height(d), pitch: Math.atan2((b.height(v) - b.height(u)) * dir, v - u), span: b, d }
+  }
+  return best
+}
+export function underDeck(x, z, u, v, rail = false) {
+  const at = bridgeLevel((x + u) / 2, (z + v) / 2, Math.atan2(v - z, u - x), rail)
+  return at && at.d > 0.15 && at.d < at.span.n - 0.15 && at.span.n + 3 >= Math.hypot(u - x, v - z)
+}
+export function drawBridges(key, group, distant = false) {
+  const batch = new Batch()
+  for (const { n, path, k, foot, width: w, height, rhine, owner, name } of spans(key).spans) {
+    if (owner !== key || (distant && n < 28)) continue
+    const wood = foot && n < 45,
+      rail = k === 40
+    const thickness = wood ? 0.22 : Math.min(1.46, 0.24 + n * 0.008)
+    const steps = Math.max(4, Math.ceil(n / (rhine ? 7 : wood ? 1.73 : 5)))
+    const paint = wood ? 0xa57a4c : k === 35 ? 0xb9684c : rail ? 0x847971 : 0x626e76
+    const beam = wood ? 0x603f2a : rhine ? 0x3f6478 : 0x687d82
+    const railing = wood ? 0xf2e5c4 : rhine ? 0xc0dfdd : 0xb9c6bc
+    for (let i = 0; i < steps; i++) {
+      const a = (i * n) / steps,
+        b = ((i + 1) * n) / steps
+      function strip(col, h, width, offset = 0, y = 0) {
+        const p = path.at(a, offset),
+          q = path.at(b, offset)
+        const dz = q.z - p.z,
+          dx = q.x - p.x,
+          dh = height(b) - height(a)
+        const pitch = Math.atan2(dh, Math.hypot(dx, dz))
+        batch.box(
+          col,
+          (p.x + q.x) / 2,
+          (height(a) + height(b)) / 2 + 0.15 + y,
+          (p.z + q.z) / 2,
+          Math.hypot(dx, dz, dh) + 0.029,
+          h,
+          width,
+          Math.atan2(dz, dx),
+          undefined,
+          pitch,
+        )
+      }
+      strip(paint, thickness, w, 0, -thickness / 2)
+      if (!foot && !rail && k < 31) strip(0xffefcd, 0.027, 0.117, 0, 0.014)
+      if (wood && !distant) {
+        const p = path.at(a)
+        batch.box(0x825c3b, p.x, height(a) + 0.158, p.z, 0.05, 0.024, w, p.angle)
+      }
+      for (const side of [-1, 1]) {
+        const edge = side * (w * 0.5 - 0.09)
+        if (rail) strip(0x344355, 0.136, 0.19, side * 0.85, 0.066)
+        if (rhine) {
+          strip(0xbe6b54, 0.042, 2.25, side * 5.7, 0.015)
+          strip(0xffedc4, 0.03, 0.13, side * 3.47, 0.015)
+          strip(0xeee9cf, 0.19, 0.38, side * 4.29, 0.09)
+        }
+        strip(beam, thickness + 0.15, 0.23, edge, -thickness * 0.5)
+        strip(railing, 0.099, 0.108, edge, 1.04)
+        if (!distant) strip(beam, 0.056, 0.092, edge, 0.57)
+        const p = path.at(a, edge)
+        batch.box(beam, p.x, height(a) + 0.68, p.z, 0.131, 1.08, 0.14, p.angle)
+        if (rhine && i % 4 === 0) {
+          batch.add('pillar', beam, p.x, height(a) + 3.6, p.z, 0.13, 6.94, 0.13)
+          batch.box(
+            0xfff0ba,
+            p.x - side * Math.sin(p.angle) * -0.42,
+            height(a) + 7.09,
+            p.z + side * Math.cos(p.angle) * -0.42,
+            0.41,
+            0.19,
+            1.07,
+            p.angle,
+          )
+        }
+      }
+      if (rhine) for (const side of [-1, 1]) strip(beam, 1.5, 0.51, side * 4.35, -1.98)
+    }
+    const piers = rhine
+      ? [0.104, 0.219, 0.329, 0.437, 0.68, 0.844, 0.933]
+      : Array.from(
+          { length: Math.max(0, Math.ceil(n / (wood ? 9 : foot ? 17 : rail ? 35 : 53)) - 1) },
+          (_, i) => (i + 1) / Math.ceil(n / (wood ? 9 : foot ? 17 : rail ? 35 : 53)),
+        )
+    for (const f of piers) {
+      const d = n * f,
+        p = path.at(d),
+        y = height(d) - thickness + 0.16,
+        h = Math.max(0.65, y - elevationAt(p.x, p.z) + 1.4)
+      const thick = wood ? 0.18 : rhine ? 2.45 : clamp(w * 0.14, 0.38, 1.62)
+      batch.box(
+        wood ? beam : 0xc2b6a2,
+        p.x,
+        y - thick * 0.39,
+        p.z,
+        thick * 1.35,
+        thick * 0.8,
+        w * 0.93,
+        p.angle,
+      )
+      for (const side of [-1, 1]) {
+        const q = path.at(d, w * 0.3 * side)
+        batch.add('pillar', wood ? beam : 0xaea999, q.x, y - h / 2, q.z, thick, h, thick * 1.65, p.angle)
+      }
+    }
+  }
+  batch.finish(group)
+}

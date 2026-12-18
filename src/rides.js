@@ -589,7 +589,7 @@ function canopy(root) {
   }
   frame.finish(root, false)
   const lines = Array.from({ length: 8 }, (_, i) =>
-    queue(root, -11.1 + i * 3, -10, -Math.PI / 2, 13 + (i % 4)),
+    queue(root, -11.1 + i * 3, -10, -Math.PI / 2, [7, 16, 11, 8, 17, 5, 13, 9][i]),
   )
   return (t) => lines.forEach((move) => move(t))
 }

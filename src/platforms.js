@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { lift, reliefScale } from './relief.js'
 import { Batch } from './geometry.js'
 import polygons from '../data/perrons.json' with { type: 'json' }
 
@@ -57,7 +58,10 @@ export function platforms(scene) {
   }
   for (const t of tiles.values()) t.batch.finish(t.group)
   return (x, z, r) => {
-    for (const t of tiles.values()) t.group.visible = Math.hypot(x - t.x, z - t.z) < r + 780
+    for (const t of tiles.values()) {
+      t.group.visible = Math.hypot(x - t.x, z - t.z) < r + 780
+      if (t.group.visible && t.group.userData.raised !== reliefScale) lift(t.group, true)
+    }
   }
 }
 function inside(x, z, ring) {

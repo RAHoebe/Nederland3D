@@ -1,6 +1,6 @@
 import { vehicleFit } from './cartoon.js'
 import { elevationAt } from './relief.js'
-import { magnified } from './symbols.js'
+import { bridgeLevel } from './bridges.js'
 import { OVERVIEW_DISTANCE } from './mapScale.js'
 import * as T from 'three'
 import { geometries, painted, dusk } from './geometry.js'
@@ -93,19 +93,18 @@ export function vehicles(scene, cameraState, state) {
         bike = name.startsWith('fiets')
       const air = name === 'vliegtuig'
       if (view.d >= 2800 && (name === 'schip' || name.startsWith('sloep'))) return
-      if (
-        (air || name === 'bus' || /^(ic|spr|valley)/.test(name)) &&
-        magnified(view, state, air ? 'flight' : name === 'bus' || p.scale === 0.78 ? 'bus' : 'train')
-      )
-        return
       const range = air
         ? 23000
         : person || bike
           ? Math.min(600, 180 + view.d * 0.84)
           : Math.max(850, view.d * 2.2)
       if (Math.hypot(view.x - p.x, view.z - p.z) > range || ((person || bike) && view.d > 1000)) return
+      const deck =
+        air || p.shipLength || name === 'schip' || name.startsWith('sloep')
+          ? null
+          : bridgeLevel(p.x, p.z, angle, /^(ic|spr|valley)/.test(name) && p.scale !== 0.78)
       transform.makeRotationY(-angle)
-      if (p.pitch) transform.multiply(joint.makeRotationZ(p.pitch))
+      if (deck || p.pitch) transform.multiply(joint.makeRotationZ(deck?.pitch ?? p.pitch))
       if (p.shipLength) {
         const size = dimensions(name)
         transform.scale(
@@ -117,7 +116,7 @@ export function vehicles(scene, cameraState, state) {
         )
       } else if (p.scale) transform.scale(scale.setScalar(p.scale))
       transform.scale(scale.set(...vehicleFit(name)))
-      const hill = air ? 0 : elevationAt(p.x, p.z)
+      const hill = air ? 0 : (deck?.height ?? elevationAt(p.x, p.z))
       transform.setPosition(p.x, p.y + hill, p.z)
       pose.copy(transform)
       instance(name, geometries[name], painted)
@@ -130,7 +129,9 @@ export function vehicles(scene, cameraState, state) {
       transform.scale(scale.set(l * 1.14 + 0.27, 1, w * 1.31 + 0.3))
       transform.setPosition(
         p.x + dx,
-        shadowHeight + hill + Math.tan(p.pitch || 0) * dx * (Math.cos(angle) - 0.68 * Math.sin(angle)),
+        shadowHeight +
+          hill +
+          Math.tan(deck?.pitch ?? p.pitch ?? 0) * dx * (Math.cos(angle) - 0.68 * Math.sin(angle)),
         p.z - dx * 0.68,
       )
       instance('shadow', shadowPlane, material, 4096)

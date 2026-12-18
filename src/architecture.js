@@ -769,8 +769,10 @@ export function buildPlaces(scene, inventory) {
       })
     },
     update(x, z, d) {
-      for (const site of sites)
+      for (const site of sites) {
         site.group.visible = Math.hypot(x - site.x, z - site.z) < Math.max(875, 1.98 * d)
+        if (inventory.global && site.group.visible) site.group.position.y = elevationAt(site.x, site.z)
+      }
     },
   }
 }

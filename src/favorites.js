@@ -33,9 +33,11 @@ export function favorites(state, view, visit, lighting) {
     el('season').value = state.season = r.season
     for (const name of toggles) if (typeof r[name] === 'boolean') el(name).checked = state[name] = r[name]
     for (const b of el('layers').children) if (state[b.dataset.layer] !== r[b.dataset.layer]) b.click()
-    if (state.enlarge !== r.enlarge) el('enlarge').click()
-    el('factor').value = state.factor = r.factor
-    el('factorValue').textContent = state.enlarge ? state.factor.toLocaleString('nl-NL') + '×' : 'Uit'
+    if (r.relief != null) {
+      const h = el('heightScale')
+      h.value = r.relief
+      h.dispatchEvent(new Event('input'))
+    }
   }
   function draw() {
     const target = el('savedPlaces')
@@ -76,7 +78,8 @@ export function favorites(state, view, visit, lighting) {
     const { x, z, d, yaw, tilt, height, fov } = view()
     const name = el('spotName').value.trim() || el('area').textContent
     const r = { name, cam: [x, z, d, yaw, tilt, height, fov], light: el('lightMode').value }
-    for (const k of [...toggles, 'season', 'train', 'car', 'bus', 'enlarge', 'factor']) r[k] = state[k]
+    r.relief = Number(el('heightScale').value)
+    for (const k of [...toggles, 'season', 'train', 'car', 'bus']) r[k] = state[k]
     rows.unshift(r)
     save()
     el('spotName').value = ''

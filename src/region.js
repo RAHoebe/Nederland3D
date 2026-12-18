@@ -1,3 +1,9 @@
+import { fleet } from './flotilla.js'
+import { landmarksForPark } from './parkBuildings.js'
+import { visitors } from './visitors.js'
+import { industry, workshops } from './industry.js'
+import { districtData, underDeck, drawBridges } from './bridges.js'
+import { gardenPlans, finishGardens, available } from './plots.js'
 import { outsideData, localLines, joinWays, estates, grove, thicket, carStock } from './countryside.js'
 import { recreation, tractor } from './recreation.js'
 import { parkRides, reserveTrack } from './rides.js'
@@ -106,7 +112,8 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false, lines
         b = pts[Math.min(pts.length - 1, i + 1)]
       const angle = Math.atan2(b[1] - a[1], b[0] - a[0])
       const index = positions.length / 3
-      if (i) indices.push(index - 2, index - 1, index, index, index - 1, index + 1)
+      if (i && (h < 0.1 || !underDeck(a[0], a[1], x, z, h > 0.19)))
+        indices.push(index - 2, index - 1, index, index, index - 1, index + 1)
       const width = w < 0 ? waterWidth(-w, x, z, banks) : w
       for (const side of [-0.5, 0.5]) {
         const d = offset + side * width
@@ -300,7 +307,8 @@ function release(tile) {
     if (o.isInstancedMesh) o.dispose()
     else if (o.isMesh) {
       o.geometry.dispose()
-      if (o.material !== terrain && o.material !== landMaterial) o.material.dispose()
+      if (!o.userData.sharedMaterial && o.material !== terrain && o.material !== landMaterial)
+        o.material.dispose()
     }
   })
 }
@@ -339,7 +347,8 @@ export function localMap(scene, encoded, woods = {}) {
         hasBank(key) ||
         woods[key] ||
         globalThis.nlLeven?.[key] ||
-        globalThis.nlBuiten?.[key]
+        globalThis.nlBuiten?.[key] ||
+        globalThis.nlStreek?.[key]
       )
         return true
     }
@@ -396,6 +405,7 @@ export function localMap(scene, encoded, woods = {}) {
       distant,
       lines,
     )
+    if (distant) drawBridges(key, group, true)
     if (distant) return { tx, tz, group, mesh, moving, rings, piers, parts: new Map(), distant }
     const parts = new Map()
     const part = (x, z) => {
@@ -482,17 +492,21 @@ export function localMap(scene, encoded, woods = {}) {
       blocks,
       features.filter(([k]) => k >= 20 || k === 1 || k === 13).map(([k, p]) => [roadWidths[k - 20] || 4, p]),
     )
+    const plan = gardenPlans(blocks, rings, features, roadWidths)
     lodging.cabins(blocks, skip, garden)
     for (const [type, x, z, r] of local.e || []) {
       if (['hedge', 'row', 'cup', 'flag'].includes(type)) continue
       for (const [i, [u, v, w, d]] of blocks.entries())
         if (Math.hypot(u - x, v - z) < r * 0.62 && Math.max(w, d) < r * 2.85) skip.add(i)
     }
+    const district = districtData(key)
+    landmarksForPark(district, blocks, part, skip, plan, garden)
     estates(outside, features, blocks, part, skip, traits, roofs, local)
     for (const [i, [x, z, w, d]] of blocks.entries()) {
       if (reserved(x, z, Math.min(5, Math.min(w, d) * 0.38)) && w * d < 1800) skip.add(i)
     }
-    farmBuildings(local, blocks, part, skip, traits, roofs, outside.barn)
+    const production = workshops(district, features, blocks, part, skip, traits, roofs, local, outlines)
+    farmBuildings(production, blocks, part, skip, traits, roofs, outside.barn)
     storefronts(local, blocks, part, skip, roofs, true)
     for (const id of civicBuildings(roofs, part, blocks, skip, traits)) skip.add(id)
     const footprints = outlines
@@ -516,6 +530,7 @@ export function localMap(scene, encoded, woods = {}) {
       const f = traits[id]
       if (f.home) {
         historicHouse(t, b, f)
+        if (b[6]) plan(t, b, id)
         continue
       }
       if ((!b[6] && (b[2] * b[3] >= 360 || f.historic || f.kind > 0)) || [8, 13, 15].includes(f.kind)) {
@@ -523,7 +538,7 @@ export function localMap(scene, encoded, woods = {}) {
         continue
       }
       town(t, b, null, [0, 0, 0], seed)
-      if (b[6]) {
+      if (b[6] && !plan(t, b, id)) {
         const left = garden(id, -1),
           right = garden(id, 1)
         if (Math.max(left, right) > 3.2) t.gardens.push([b, id, left > right ? -1 : 1, Math.max(left, right)])
@@ -532,9 +547,29 @@ export function localMap(scene, encoded, woods = {}) {
       }
     }
     const wildlife = []
+    fleet(district, wildlife)
+    visitors(district, features, moving, wildlife, rings, blocks, part, seed)
+    industry(
+      district,
+      features,
+      blocks,
+      part,
+      wildlife,
+      (x, z) => inStock(x, z) || reserved(x, z, 8) || onField(x, z) || rings.some(([r]) => inside(x, z, r)),
+      tx,
+      tz,
+    )
     outdoors(group, local, part, rings, wildlife, blocks, tx, tz, obstructs, clearOfTrees)
     parkRides(outside.rides, wildlife)
-    recreation(outside, part, rings, wildlife, blocks, features, obstructs)
+    recreation(
+      district.vloot ? { ...outside, boat: outside.boat?.filter(([type]) => type !== 'zeil') } : outside,
+      part,
+      rings,
+      wildlife,
+      blocks,
+      features,
+      obstructs,
+    )
     const spots = [...(outside.a || []), env.animals, ...(env.extra || []), ...(env.groups || [])].filter(
       (p) => p && !inCore(...p),
     )
@@ -638,6 +673,7 @@ export function localMap(scene, encoded, woods = {}) {
       )
     }
     for (const t of parts.values()) {
+      finishGardens(t)
       t.basic.finish(t.group)
       gardens(t, t.simple, true)
       t.simple.finish(t.medium)
@@ -667,6 +703,7 @@ export function localMap(scene, encoded, woods = {}) {
       }
     }
     lift(group)
+    drawBridges(key, group)
     for (const model of wildlife) group.add(model.group)
     return { tx, tz, group, mesh, moving, rings, piers, parts, lane, wildlife }
   }
@@ -692,6 +729,7 @@ export function localMap(scene, encoded, woods = {}) {
       let t = cache.get(key)
       const distant = r > 2900
       if (!t || (t.distant && r < 2450)) {
+        if (!distant && !available(u, v)) continue
         if (!budget && !t) continue
         if (budget) {
           if (t) release(t)
@@ -702,7 +740,7 @@ export function localMap(scene, encoded, woods = {}) {
       }
       t.seen = frame
       t.group.visible = true
-      if (r < 1850 && !t.distant) visible.push(t)
+      if (r < (d > 1300 ? 2900 : 1850) && !t.distant) visible.push(t)
       else if (t.wildlife) for (const model of t.wildlife) model.group.visible = false
       for (const s of t.parts.values()) {
         const dist = Math.hypot(x - s.x, z - s.z)
@@ -728,7 +766,13 @@ export function localMap(scene, encoded, woods = {}) {
   function traffic(draw, view, state, clock, targets) {
     for (const tile of visible)
       for (const model of tile.wildlife) {
-        if (model.traffic && !state.car) model.group.visible = false
+        if (
+          (model.leisure && (!state.launches || !state.water)) ||
+          (model.traffic && !state.car) ||
+          (model.visitor && !state.people) ||
+          (model.worker && !state.people)
+        )
+          model.group.visible = false
         else model.update(view, clock)
       }
     if (view.d > 1800) return
@@ -758,10 +802,25 @@ export function localMap(scene, encoded, woods = {}) {
             seed,
         )
         for (let i = 0; i < n; i++) {
+          const mix = walk ? generator(Math.round(seed * 973598) + i * 7919) : null
+          const pace = walk ? 0.85 + mix() * 0.68 : 0
+          const dir = walk && mix() > 0.5 ? -1 : 1
+          const pause = walk && mix() < 0.18
           const d =
-            (clock * (walk ? 1.27 : cycle ? 4 : highway ? 26 : 7) + path.length * (seed + i / n)) %
+            (clock * (walk ? (pause ? 0 : pace) : cycle ? 4 : highway ? 26 : 7) +
+              path.length * (seed + (i + (walk ? mix() * 0.89 : 0)) / n)) %
             path.length
-          const p = path.at(d, edge ?? (highway ? ((i % 3) - 1) * 3.1 : walk ? 0.55 : cycle ? 0.41 : 1.26))
+          const p = path.at(
+            d,
+            edge ??
+              (highway
+                ? ((i % 3) - 1) * 3.1
+                : walk
+                  ? (mix() - 0.5) * (kind === 33 ? 4.7 : 1)
+                  : cycle
+                    ? 0.41
+                    : 1.26),
+          )
           if (inCore(p.x, p.z) || Math.hypot(view.x - p.x, view.z - p.z) > 1050) continue
           if (
             buses.some(
@@ -784,15 +843,16 @@ export function localMap(scene, encoded, woods = {}) {
           if (!occupied.has(key)) occupied.set(key, [])
           p.r = r
           occupied.get(key).push(p)
+          if (walk && dir < 0) p.angle += Math.PI
           p.y = 0.17
-          p.scale = Math.min(1, d / 4, (path.length - d) / 4)
+          p.scale = Math.min(1, d / 4, (path.length - d) / 4) * (walk && mix() < 0.22 ? 0.65 : 1)
           if (p.scale < 0.02) continue
           const model = walk
             ? 'wandelaar' + (i % 4)
             : cycle
               ? 'fiets' + (i % 2)
               : 'car' + ((i + Math.floor(seed * 8)) % 8)
-          draw.place(model, p, p.angle, clock * 5 + seed * 3 + i)
+          draw.place(model, p, p.angle, pause ? 0 : clock * 5 + seed * 3 + i)
         }
       }
   }
@@ -808,5 +868,11 @@ export function localMap(scene, encoded, woods = {}) {
       }
     return best
   }
-  return { update, traffic, lane, berth: docks.place }
+  function refresh() {
+    for (const t of cache.values()) release(t)
+    cache.clear()
+    visible.length = 0
+    docks.changed()
+  }
+  return { update, traffic, lane, berth: docks.place, refresh }
 }

@@ -679,19 +679,7 @@ body:has(#info:not([hidden])) #location {
   gap: 6px;
   padding: 6px 11px 6px 6px;
 }
-#enlarge {
-  width: 58px;
-  font-size: 13px;
-  gap: 3px;
-  height: 35px;
-  justify-content: center;
-  padding: 0;
-}
-#enlarge[aria-pressed='true'] {
-  background: #08766e;
-  color: white;
-}
-#factor,
+#heightScale,
 #cartoon {
   width: 78px;
   margin: 0;
@@ -700,7 +688,7 @@ body:has(#info:not([hidden])) #location {
   accent-color: #08766e;
   cursor: pointer;
 }
-#factorValue,
+#heightValue,
 #cartoonValue {
   min-width: 28px;
   font-size: 12px;
@@ -769,7 +757,7 @@ body:has(#info:not([hidden])) #location {
   #layers button {
     font-size: 11px;
   }
-  #factor {
+  #heightScale {
     width: 54px;
   }
   .mode {
@@ -973,9 +961,6 @@ body:has(#info:not([hidden])) #location {
   font-size: 13px;
   font-weight: 850;
   padding: 6px 0 6px 5px;
-}
-#magnify input:disabled {
-  opacity: 0.55;
 }
 #magnify output {
   font-variant-numeric: tabular-nums;

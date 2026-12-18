@@ -1,3 +1,5 @@
+import { reliefScale } from './relief.js'
+import { bridgeLevel } from './bridges.js'
 import { Line2 } from 'three/addons/lines/Line2.js'
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
@@ -230,7 +232,7 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
     m.renderOrder = 10 + i
     scene.add(m)
   })
-  let previousPath, previousCalls
+  let previousPath, previousCalls, lastHeight
   function outline(selected) {
     const t = moving.targets.get(selected)
     const path = t?.path || route?.path
@@ -238,7 +240,8 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
     for (const m of overlay) m.visible = !!show
     if (!show) return
     const stops = route?.calls || data.calls[t?.index]
-    if (path === previousPath && stops === previousCalls) return
+    if (path === previousPath && stops === previousCalls && lastHeight === reliefScale) return
+    lastHeight = reliefScale
     previousPath = path
     previousCalls = stops
     const coords = []
@@ -249,7 +252,12 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
       for (let j = 1; j <= n; j++) {
         const a = u + ((x - u) * j) / n,
           b = v + ((z - v) * j) / n
-        coords.push(a, elevationAt(a, b) + 0.34, b)
+        coords.push(
+          a,
+          (bridgeLevel(a, b, Math.atan2(z - v, x - u), t?.kind === 'train')?.height ?? elevationAt(a, b)) +
+            0.34,
+          b,
+        )
       }
     }
     for (const line of strokes) {

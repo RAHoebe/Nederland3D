@@ -143,13 +143,13 @@ export function boat([k, x, z, len, a, path]) {
     z,
     (root) => {
       const people = []
-      for (let i = 0; i < (tour ? Math.max(2, Math.floor(route.length / 89)) : 1); i++) {
+      for (let i = 0; i < (tour ? Math.max(2, Math.floor(route.length / 36)) : 1); i++) {
         const boat = object(root, (b) => {
           const w = small ? 0.89 : tour ? 1.84 : 3.24,
             L = small ? 4.7 : tour ? 5.8 : 9.75
           b.add(
             'ball',
-            small ? 0xff9324 : tour ? 0x314d43 : 0xf9f6ec,
+            small ? 0xff9324 : tour ? [0x314d43, 0x18415c, 0x94452c, 0x224c52][i % 4] : 0xf9f6ec,
             0,
             0.205,
             0,
@@ -316,7 +316,11 @@ export function recreation(data, part, rings, wildlife, blocks, features, obstru
     if (blocks.some(([u, v, w, d]) => Math.hypot(x - u, z - v) < Math.hypot(w, d) * 0.51 + 1)) continue
     wildlife.push(fisher(x, z, a))
   }
-  for (const row of data.boat || []) wildlife.push(boat(row))
+  for (const row of data.boat || []) {
+    const craft = boat(row)
+    craft.leisure = true
+    wildlife.push(craft)
+  }
   for (const fence of data.f || []) {
     const path = new Path(fence),
       n = Math.ceil(path.length / 4.5)

@@ -74,7 +74,15 @@ export function loadRelief(node) {
 }
 // Same interpolation for scenery, camera, shadows, stops and moving objects.
 // Fade into the separately surveyed Amersfoort layer and keep the sea level flat.
+export let reliefScale = 1
+export function setReliefScale(n) {
+  reliefScale = Math.min(4, Math.max(1, Number(n) || 1))
+  return reliefScale
+}
 export function elevationAt(x, z) {
+  return baseElevation(x, z) * reliefScale
+}
+function baseElevation(x, z) {
   if (!raster) return 0
   const u = (146000 + x) / 80,
     v = (164000 + z) / 80,
@@ -96,7 +104,7 @@ export function elevationAt(x, z) {
 }
 // Base surface for open patches between land-use polygons (in particular the dunes).
 export function groundRelief(tx, tz, distant) {
-  const n = distant ? 10 : coastalLand[tx + ',' + tz] ? 50 : 20
+  const n = distant ? 10 : coastalLand[tx + ',' + tz] ? 50 : reliefScale > 1 ? 32 : 20
   const geo = new T.PlaneGeometry(1000, 1000, n, n).rotateX(-Math.PI / 2)
   const p = geo.attributes.position,
     cols = [],
@@ -134,27 +142,32 @@ export function groundRelief(tx, tz, distant) {
   geo.computeVertexNormals()
   return geo
 }
-export function lift(group) {
+export function lift(group, adaptive = false) {
   group.updateWorldMatrix(true, true)
   const point = new T.Vector3()
   group.traverse((o) => {
-    if (o.userData.raised) return
+    if (o.userData.raised && (!adaptive || o.userData.raised === reliefScale)) return
+    const factor = adaptive ? 1 - (o.userData.raised || 0) / reliefScale : 1
     if (o.isInstancedMesh) {
       const arr = o.instanceMatrix.array
       for (let i = 12; i < arr.length; i += 16) {
         point.fromArray(arr, i).applyMatrix4(o.matrixWorld)
-        arr[i + 1] += elevationAt(point.x, point.z)
+        arr[i + 1] += factor * elevationAt(point.x, point.z)
       }
       o.instanceMatrix.needsUpdate = true
     } else if (o.isMesh && !o.userData.land) {
       const p = o.geometry.attributes.position
       for (let i = 0; i < p.count; i++) {
         point.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)
-        p.setY(i, p.getY(i) + elevationAt(point.x, point.z))
+        p.setY(i, p.getY(i) + factor * elevationAt(point.x, point.z))
       }
       p.needsUpdate = true
     }
-    o.userData.raised = true
+    if (adaptive && o.isMesh) {
+      if (o.isInstancedMesh) o.boundingSphere = null
+      else o.geometry.boundingSphere = null
+    }
+    o.userData.raised = reliefScale
   })
 }
 function hillshade(x, z, y) {
@@ -178,7 +191,7 @@ export function terrainGeometry(positions, colors, index, distant, coast) {
     rgb = [],
     faces = [],
     seen = new Map()
-  const threshold = distant ? 115 : coast ? 23 : 48
+  const threshold = distant ? 115 : coast ? 23 : 48 / Math.sqrt(reliefScale)
   function vert(id) {
     if (seen.has(id)) return seen.get(id)
     const k = id * 3,

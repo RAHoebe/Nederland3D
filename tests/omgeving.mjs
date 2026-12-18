@@ -6,7 +6,6 @@ import { surroundings, aboveGround, landscape, localVisitors } from '../src/natu
 import { loadDunes } from '../src/relief.js'
 import { vessels } from '../src/radar.js'
 import { fits, moorings, dimensions } from '../src/vessels.js'
-import { magnified } from '../src/symbols.js'
 import { attractions, heritage } from '../src/attractions.js'
 import { amcContains } from '../src/amsterdam.js'
 import { streetLife } from '../src/streetlife.js'
@@ -108,10 +107,9 @@ test('A stopped vessel clears a narrow pier even when the map draws it as a foot
   const q = quay.place(p, p, 30, 8)
   assert(q && Math.abs(q.z - p.z) > 5.5 && Math.abs(Math.sin(q.angle)) < 0.001)
 })
-test('Ships disappear at overview scale irrespective of OV magnification', () => {
+test('Ships disappear at overview scale even with legacy settings', () => {
   const now = Date.now()
   for (const enlarge of [false, true]) {
-    assert(!magnified({ d: 6000 }, { enlarge }, 'boat'))
     const targets = new Map()
     const p = {
       x: -33250,

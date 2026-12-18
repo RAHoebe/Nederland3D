@@ -1,3 +1,4 @@
+import { loadingBays } from './industry.js'
 import { finishPitch, handGoal, rugbyGoal } from './sport.js'
 import { local } from './figures.js'
 import * as T from 'three'
@@ -24,8 +25,10 @@ export function cityBlocks(scene, data, getTile) {
     const random = generator(id * 831 + 55)
     const industrial = /fabriek|loods|werkplaats/i.test(name)
     const glass = material === 'glass' || material === 'metal' || (!material && h > 17 && random() < 0.51)
-    const wall =
-      name === 'Eemhuis'
+    const plant = name === 'Fabriek'
+    const wall = plant
+      ? [0xb3b6b0, 0x929c9c, 0x839091, 0x965b47][id % 4]
+      : name === 'Eemhuis'
         ? 0x795040
         : glass
           ? 0x578395
@@ -68,7 +71,7 @@ export function cityBlocks(scene, data, getTile) {
         h,
         0.21,
         angle,
-        len > 2.65 ? (name === 'Historisch' ? historicMaterial : officeMaterial) : undefined,
+        !plant && len > 2.65 ? (name === 'Historisch' ? historicMaterial : officeMaterial) : undefined,
       )
       b.box(industrial ? 0x465964 : 0xd9d3bf, u, h + 0.15, v, len + 0.19, 0.29, 0.34, angle)
       if (len > longest) {
@@ -80,7 +83,7 @@ export function cityBlocks(scene, data, getTile) {
         for (let j = 0; j < n; j++) {
           const f = (j + 0.5) / n
           b.box(
-            industrial ? 0x854633 : 0xd5c4a0,
+            plant ? 0x626e76 : industrial ? 0x854633 : 0xd5c4a0,
             a.x + (c.x - a.x) * f,
             h / 2,
             a.y + (c.y - a.y) * f,
@@ -92,7 +95,19 @@ export function cityBlocks(scene, data, getTile) {
         }
       }
     }
-    if (longest > 6) b.add('entree', 0xffffff, door[0], 0.1, door[1], 1.22, 1, 1.22, door[2], painted)
+    if (plant && longest > 8) {
+      loadingBays(b, ...door, longest, h, [0x933f2f, 0x325363, 0x296957][id % 3])
+      for (const f of faces) {
+        const [a, c, d] = f.map((k) => points[k])
+        const r =
+          Math.abs((c.x - a.x) * (d.y - a.y) - (d.x - a.x) * (c.y - a.y)) /
+          (a.distanceTo(c) + c.distanceTo(d) + d.distanceTo(a))
+        if (r < 3) continue
+        const X = (a.x + c.x + d.x) / 3,
+          Z = (a.y + c.y + d.y) / 3
+        b.box(0xc2d0d2, X, h + 0.42, Z, Math.min(r, 14), 0.65, Math.min(r * 0.32, 3.2), door[2])
+      }
+    } else if (longest > 6) b.add('entree', 0xffffff, door[0], 0.1, door[1], 1.22, 1, 1.22, door[2], painted)
     if (name === 'Historisch') {
       if (door) {
         const [u, v, a] = door
