@@ -1,3 +1,4 @@
+import { fit, cartoon } from './cartoon.js'
 import * as T from 'three'
 import { elevationAt } from './relief.js'
 import { Batch, generator } from './geometry.js'
@@ -95,27 +96,105 @@ export function animals(spot, part, obstructs, wildlife) {
           0.58,
         )
   }
-  const number = { deer: 4, roe: 3, fox: 1, boar: 4, wolf: 1, cow: 6, sheep: 8, horse: 3 }[type]
+  const number = {
+    deer: 4,
+    roe: 3,
+    fox: 1,
+    boar: 4,
+    wolf: 1,
+    cow: 11,
+    sheep: 16,
+    horse: 5,
+    highland: 5,
+    wildhorse: 4,
+    bison: 4,
+  }[type]
   const phase = rand()
+  const crowd = []
   for (let i = 0; i < number; i++) {
-    const u = x + (i ? Math.cos(2.4 * i) * (2.2 + i * 0.93) : 0),
-      v = z + (i ? Math.sin(2.4 * i) * (2.5 + i * 0.77) : 0)
+    const u = x + (i ? Math.cos(2.4 * i) * (2.1 + Math.sqrt(i) * 2.25) : 0),
+      v = z + (i ? Math.sin(2.4 * i) * (2.2 + Math.sqrt(i) * 2.2) : 0)
     if (obstructs(u, v, 1.7)) continue
-    wildlife.push(walker(type, u, v, i, i && i === number - 1 ? 0.73 : 1, phase, rand()))
+    const id = rand(),
+      size = i && i === number - 1 ? 0.73 : 1
+    if (number > 3) crowd.push({ u, v, id, size })
+    wildlife.push(walker(type, u, v, i, size, phase, id, 1, number > 3 ? 245 : 940))
   }
+  if (crowd.length) wildlife.push(distantHerd(x, z, type, crowd, phase))
+}
+// A single draw call per herd in the middle distance. Keep positions and
+// walking phases identical to the articulated animals seen close up.
+function distantHerd(x, z, type, group, phase) {
+  const model = animated(
+    x,
+    z,
+    (root) => {
+      const b = new Batch()
+      const sheep = type === 'sheep',
+        cow = type === 'cow'
+      const color = {
+        sheep: 0xfffbe9,
+        cow: 0xf9f6e8,
+        horse: 0x8e4c28,
+        highland: 0x9e5128,
+        bison: 0x573321,
+        wildhorse: 0x805034,
+        boar: 0x60432f,
+        deer: 0xaa7043,
+      }[type]
+      for (const a of group) {
+        const s = a.size * (sheep ? 0.64 : type === 'boar' ? 0.81 : 1)
+        b.box(color, 0, s, 0, 1.64 * s, 0.81 * s, 0.73 * s)
+        b.box(sheep || cow ? 0x48342c : color, s * 0.83, s * 1.3, 0, 0.53 * s, 0.58 * s, 0.46 * s)
+        b.box(cow ? 0x2e2925 : color, -0.31 * s, s, 0, 0.48 * s, 0.86 * s, 0.78 * s)
+        for (const h of [-1, 1]) b.box(0x40312a, 0.52 * s * h, 0.42 * s, 0, 0.2 * s, 0.84 * s, 0.42 * s)
+      }
+      b.finish(root, false)
+      const mesh = root.children[0],
+        base = mesh.instanceMatrix.array.slice(),
+        m = new T.Matrix4(),
+        local = new T.Matrix4(),
+        o = new T.Object3D()
+      mesh.frustumCulled = false
+      return (t) => {
+        for (const [i, { u, v, id }] of group.entries()) {
+          const p = walkingPose(t, phase + 0.037 * (id - 0.5), 31 + phase * 6)
+          const a = (id - 0.5) * 0.49,
+            c = Math.cos(a),
+            s = Math.sin(a)
+          const X = u + p.x * c - p.z * s,
+            Z = v + p.x * s + p.z * c
+          o.position.set(X, elevationAt(X, Z), Z)
+          o.rotation.y = -p.angle - a
+          o.scale.setScalar(Math.min(cartoon, sheep ? 2.45 : 1.9))
+          o.updateMatrix()
+          for (let j = i * 5; j < i * 5 + 5; j++)
+            mesh.setMatrixAt(j, m.multiplyMatrices(o.matrix, local.fromArray(base, j * 16)))
+        }
+        mesh.instanceMatrix.needsUpdate = true
+      }
+    },
+    1250,
+  )
+  const update = model.update
+  model.update = (view, t) => {
+    if (view.d < 245) model.group.visible = false
+    else update(view, t)
+  }
+  return model
 }
 function animal(b, type, i, scale, rig) {
   let active = b
   const rabbit = type === 'rabbit',
     goat = type === 'goat'
   const cow = type === 'cow',
-    horse = type === 'horse',
+    horse = type === 'horse' || type === 'wildhorse',
     sheep = type === 'sheep',
     boar = type === 'boar',
     stag = type === 'deer',
     deer = stag || type === 'roe',
     fox = type === 'fox',
-    canine = fox || type === 'wolf'
+    canine = fox || type === 'wolf' || type === 'dog'
   const cream = 0xffeed1,
     black = 0x332c30,
     hoof = 0x382a23
@@ -125,6 +204,10 @@ function animal(b, type, i, scale, rig) {
     fox: 0xd96025,
     wolf: 0x706d6d,
     cow: 0xfff7dc,
+    highland: 0xa64e23,
+    wildhorse: 0x9b8064,
+    bison: 0x603c2c,
+    dog: 0x24222a,
     goat: i % 2 ? 0xa36943 : cream,
     rabbit: i % 2 ? 0xbe8858 : 0xfff5df,
     horse: [0x944722, 0x4a2d24, 0xd4a265][i % 3],
@@ -139,6 +222,10 @@ function animal(b, type, i, scale, rig) {
       goat: 0.605,
       horse: 1.13,
       cow: 1.08,
+      highland: 1.19,
+      wildhorse: 1.09,
+      bison: 1.29,
+      dog: 0.51,
       sheep: 0.62,
       boar: 0.74,
       wolf: 0.72,
@@ -176,11 +263,22 @@ function animal(b, type, i, scale, rig) {
     add(black, 0.34, back + 0.12, 0.1, 0.52, 0.62, 0.56)
     add(0xedb4a1, -0.38, back - 0.31, 0, 0.36, 0.25, 0.38)
   }
+  if (type === 'bison') add(0x483128, 0.36, back + 0.19, 0, 1.33, 1.18, 0.98)
+  if (type === 'highland')
+    for (let j = 0; j < 9; j++) add(0xb76735, -0.65 + 0.16 * j, back - 0.28, 0, 0.33, 0.72, 0.7)
   active = rig.head
   const neck = boar ? 0.02 : tall ? 0.59 : canine ? 0.26 : 0.17
   const y = back + neck,
     face = sheep ? 0x63554a : cow ? black : coat
   add(coat, 0.6, back + neck * 0.48, 0, 0.46, neck + 0.43, 0.44, -0.38)
+  if (type === 'highland' || type === 'bison') {
+    for (const sign of [-1, 1]) {
+      const span = type === 'bison' ? 0.25 : 0.45
+      add(cream, 0.91, y + 0.19, sign * 0.29, 0.13, 0.13, span * 1.52)
+      add(cream, 0.93, y + 0.3, sign * (0.28 + span * 0.71), 0.092, 0.27, 0.11)
+    }
+    add(coat, 0.85, y + 0.16, 0, 0.54, 0.35, 0.58)
+  }
   add(face, 0.85, y, 0, 0.48, 0.48, 0.42)
   add(
     cow ? 0xd99683 : horse ? 0x52382c : canine ? cream : face,
@@ -255,14 +353,14 @@ export function walkingPose(clock, offset = 0, period = 34) {
   }
 }
 // Do not allocate meshes for unvisited clearings.
-export function animated(x, z, build, range = 940) {
+export function animated(x, z, build, range = 940, radius = 92) {
   const group = new T.Group()
   group.visible = false
   let frame
   return {
     group,
     update(view, t) {
-      group.visible = view.d < range && Math.hypot(view.x - x, view.z - z) < Math.max(92, view.d * 1.35)
+      group.visible = view.d < range && Math.hypot(view.x - x, view.z - z) < Math.max(radius, view.d * 1.35)
       if (!group.visible) return
       frame ??= build(group)
       frame(t)
@@ -279,51 +377,70 @@ function joint(root, batch, x, y, z) {
   root.add(pivot)
   return pivot
 }
-export function walker(type, x, z, i, scale, phase, id, travel = 1) {
-  return animated(x, z, (root) => {
-    const body = new Batch(),
-      rig = { head: new Batch(), legs: [] }
-    const { size, back } = animal(body, type, i, scale, rig)
-    const torso = new T.Group()
-    body.finish(torso, false)
-    root.add(torso)
-    const neck = joint(torso, rig.head, 0.43 * size, 0.08 + back * size, 0)
-    const legs = rig.legs.map(({ batch, u, sign }) => [
-      joint(root, batch, u * size, 0.08 + 0.87 * back * size, 0),
-      sign,
-    ])
-    const hunter = type === 'fox' || type === 'wolf'
-    const period = hunter ? 22 : 31 + phase * 6
-    // Offset the direction and rest times without letting neighbours drift apart.
-    const bearing = (id - 0.5) * 0.49
-    const c = Math.cos(bearing),
-      s = Math.sin(bearing)
-    const grazingAngle =
-      type === 'horse' || type === 'deer' || type === 'roe'
-        ? 1.66
-        : hunter
-          ? 0.53
-          : type === 'boar'
-            ? 1.02
-            : 1.36
-    return (t) => {
-      const p = walkingPose(t, phase + 0.037 * (id - 0.5), period)
-      const px = x + (p.x * c - p.z * s) * travel,
-        pz = z + (p.x * s + p.z * c) * travel
-      const stride = p.arc * Math.round(12 / (size * back)) + turn * id
-      const swing = Math.sin(stride) * Math.sqrt(p.effort)
-      root.position.set(px, elevationAt(px, pz) + (type === 'rabbit' ? 0.13 * Math.abs(swing) : 0), pz)
-      root.rotation.y = -p.angle - bearing
-      torso.position.y = size * (0.018 * swing * swing + 0.006 * Math.sin(2 * t + id))
-      neck.rotation.z = 0.048 * Math.sin(t * 2 + id * 8) - p.graze * grazingAngle + 0.033 * swing
-      neck.rotation.y = 0.17 * Math.sin(t * 0.92 + id * 15)
-      for (const [leg, sign] of legs) {
-        leg.rotation.z = sign * 0.33 * swing
-        leg.position.y =
-          0.08 + 0.87 * back * size + size * 0.09 * Math.max(0, sign * Math.cos(stride)) * p.effort
+export function walker(type, x, z, i, scale, phase, id, travel = 1, range = 940) {
+  return animated(
+    x,
+    z,
+    (root) => {
+      const body = new Batch(),
+        rig = { head: new Batch(), legs: [] }
+      const { size, back } = animal(body, type, i, scale, rig)
+      const torso = new T.Group()
+      body.finish(torso, false)
+      root.add(torso)
+      const neck = joint(torso, rig.head, 0.43 * size, 0.08 + back * size, 0)
+      const legs = rig.legs.map(({ batch, u, sign }) => [
+        joint(root, batch, u * size, 0.08 + 0.87 * back * size, 0),
+        sign,
+      ])
+      const hunter = type === 'fox' || type === 'wolf' || type === 'dog'
+      const period = hunter ? 22 : 31 + phase * 6
+      // Offset the direction and rest times without letting neighbours drift apart.
+      const bearing = (id - 0.5) * 0.49
+      const c = Math.cos(bearing),
+        s = Math.sin(bearing)
+      const grazingAngle =
+        type === 'horse' || type === 'deer' || type === 'roe'
+          ? 1.66
+          : hunter
+            ? 0.53
+            : type === 'boar'
+              ? 1.02
+              : 1.36
+      return (t) => {
+        const limit =
+          travel < 0.85
+            ? 1.45
+            : type === 'sheep'
+              ? 2.45
+              : ['cow', 'horse', 'highland', 'bison', 'wildhorse'].includes(type)
+                ? 1.9
+                : 4
+        root.scale.set(...fit(limit, Math.min(4, limit * 1.2), limit))
+        const p = walkingPose(t, phase + 0.037 * (id - 0.5), period)
+        if (type === 'dog') {
+          p.arc = t * 0.94
+          p.effort = 0.81
+          p.graze = 0
+        }
+        const px = x + (p.x * c - p.z * s) * travel,
+          pz = z + (p.x * s + p.z * c) * travel
+        const stride = p.arc * Math.round(12 / (size * back)) + turn * id
+        const swing = Math.sin(stride) * Math.sqrt(p.effort)
+        root.position.set(px, elevationAt(px, pz) + (type === 'rabbit' ? 0.13 * Math.abs(swing) : 0), pz)
+        root.rotation.y = -p.angle - bearing
+        torso.position.y = size * (0.018 * swing * swing + 0.006 * Math.sin(2 * t + id))
+        neck.rotation.z = 0.048 * Math.sin(t * 2 + id * 8) - p.graze * grazingAngle + 0.033 * swing
+        neck.rotation.y = 0.17 * Math.sin(t * 0.92 + id * 15)
+        for (const [leg, sign] of legs) {
+          leg.rotation.z = sign * 0.33 * swing
+          leg.position.y =
+            0.08 + 0.87 * back * size + size * 0.09 * Math.max(0, sign * Math.cos(stride)) * p.effort
+        }
       }
-    }
-  })
+    },
+    range,
+  )
 }
 export function flock(x, z, water, seed) {
   const random = generator(seed),
@@ -376,6 +493,7 @@ export function flock(x, z, water, seed) {
           r = (water ? 14 : 23) + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 1.61
         const px = x + r * Math.sin(v),
           pz = z - r * 0.83 * Math.cos(v)
+        body.scale.setScalar(Math.min(cartoon, water ? 2.3 : 4))
         body.position.set(px, elevationAt(x, z) + (water ? 6.7 : 23) + Math.sin(v * 2) + i * 0.26, pz)
         body.rotation.set(0.24, -Math.atan2(0.83 * Math.sin(v), Math.cos(v)), 0.028 * Math.cos(v * 2), 'YXZ')
         const flap =

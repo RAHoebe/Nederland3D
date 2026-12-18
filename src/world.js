@@ -1,4 +1,6 @@
 import { coreServices, mergeSurvey } from './landuse.js'
+import { outsideData } from './countryside.js'
+import { pitchMask } from './sport.js'
 import { extraData } from './facilities.js'
 import { civicBuildings, roofData } from './civic.js'
 import { historicWindows } from './oldTowns.js'
@@ -434,7 +436,15 @@ export function buildWorld(scene, data, inventory) {
     if (!sites.replaced.has(i) && !shapes.has(i))
       town(getTile(block[0], block[1]), block, inventory.surfaces[i], inventory.historicCentre)
   })
+  const fields = []
+  for (let i = -3; i <= 5; i++)
+    for (let j = -4; j <= 1; j++) {
+      const key = i + ',' + j
+      fields.push(...(extraData(key).s || []), ...(outsideData(key).game || []))
+    }
+  const onPitch = pitchMask(fields)
   for (const [x, z] of data.trees) {
+    if (onPitch(x, z)) continue
     if (sites.occupied(x, z)) continue
     if (Math.abs(x + 121) < 25 && Math.abs(z + 553) < 26) continue
     const { basic: ground, simple: basic, far, groves } = getTile(x, z)

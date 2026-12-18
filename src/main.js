@@ -4,6 +4,8 @@ import { journeys } from './journey.js'
 import { favorites } from './favorites.js'
 import { townData, tours } from './oldTowns.js'
 import { elevationAt, loadRelief, loadDunes } from './relief.js'
+import { setCartoon } from './cartoon.js'
+import { outsideData } from './countryside.js'
 import { facilities, directory } from './facilities.js'
 import { scenery, landscapeMaterial } from './seasons.js'
 import { waterWidths, loadBanks } from './water.js'
@@ -233,6 +235,56 @@ function placePicker() {
   const dialog = el('places'),
     search = el('filter')
   const extra = [
+    ['Tractor op de landweg', [58, 9319, 131, 0.38, 0.72, 1.6]],
+    ['Landpad bij Leusden', [4694, 2712, 178, -0.7, 0.83, 2]],
+    ['Schaapherder op de Ginkelse Heide', [23693, 13060, 35, -0.73, 0.46, 1.3]],
+    ['Vrije val Walibi', [25596, -32012, 114, -0.52, 0.43, 32]],
+    ['Koopman Born', [29801, 122323, 339, -0.21, 0.86, 4]],
+    ['De Ooyevaar Blokker', [-19389, -56654, 134, -0.68, 0.78, 3]],
+    ['Van der Ven Roosendaal', [-60265, 68033, 194, -0.53, 0.81, 4]],
+    ['Autodemontage De Liede', [-46826, -24775, 450, -0.88, 1.02, 6]],
+    ['Autosloperij Pieper', [11250, -10529, 138, -0.44, 0.78, 3]],
+    ['Autosloperij Delft', [-68513, 19875, 142, -0.56, 0.84, 3]],
+    ['Autodemontage Westerhof', [110067, -9666, 204, -0.61, 0.81, 3]],
+    ['Autodemontage De Graaf', [-64717, -253, 150, -0.41, 0.84, 3]],
+    ['Autodemontage Holtrop', [32191, -89421, 166, -0.53, 0.84, 3]],
+    ['Autodemontage Mettler', [4377, 61168, 166, -0.53, 0.84, 3]],
+    ['Autorecycling Kossen', [-45342, -77359, 143, -0.53, 0.84, 3]],
+    ['Autosloperij De Moestuin', [41396, 21349, 124, -0.53, 0.84, 3]],
+    ['Autodemontage Van Boxtel', [-30243, 35301, 124, -0.53, 0.84, 3]],
+    ['Speeltuin Leusden', [3420, 2513, 20, -0.61, 0.48, 1]],
+    ['Weideschapen', [6316, 1984, 38, -0.47, 0.67, 2]],
+    ['Paardenwei', [6202, 2627, 52, -0.73, 0.63, 2]],
+    ['Stal bij De Glind', [7746, 5923, 91, -0.45, 0.65, 3]],
+    ['Voetbal bij Achterveld', [8392, 2087, 150, 0.4, 0.92, 3]],
+    ['Skatepark Amersfoort', [-226, -3652, 45, -0.4, 0.74, 2]],
+    ['Atletiekbaan', [-102509, 70673, 151, -0.42, 0.84, 2]],
+    ['Pon Leusden', [2130, 3900, 608, -0.35, 0.86, 6]],
+    ['Voorraadterrein Pon', [2040, 3775, 115, -0.35, 0.65, 2]],
+    ['Autosloperij Kooy', [-5221, 8542, 134, -0.5, 0.84, 3]],
+    ['BCA Barneveld', [12534, -1343, 295, -0.38, 0.9, 4]],
+    ['Koopman Car Terminal', [-39512, -28090, 542, -0.33, 1.08, 4]],
+    ['Giethoorn met bootjes', [48132, -63064, 143, -0.07, 0.85, 1]],
+    ['Huis van de Vijf Zintuigen', [-23491, 56133, 102, 2.95, 0.36, 16]],
+    ['Poldersloten bij Nijkerk', [7439, -11527, 452, -0.44, 0.81, 4]],
+    ['Wildraster Veluwezoom', [42196, 14508, 65, -0.42, 0.65, 2]],
+    ['Attractiepark Efteling', [-23166, 56064, 815, -0.46, 0.86, 20]],
+    ['Achtbaan Python', [-22830, 56411, 142, -0.4, 0.74, 12]],
+    ['Wildwaterbaan', [-23125, 56403, 126, -0.67, 0.85, 6]],
+    ['Schommelschip', [-22835, 56215, 37, -0.34, 0.57, 9]],
+    ['Reuzenrad', [25811, -31952, 53, -0.56, 0.46, 9]],
+    ['Walibi Holland', [25918, -31904, 700, -0.3, 1, 16]],
+    ['Achtbaan Goliath', [25603, -31653, 310, -0.55, 0.76, 15]],
+    ['Zeilen op het IJsselmeer', [-3822, -64849, 115, -0.57, 0.51, 3]],
+    ['Kano in de Biesbosch', [-39750, 44114, 72, -0.34, 0.62, 3]],
+    ['Hooglanders Veluwezoom', [42337, 13792, 70, -0.5, 0.61, 2]],
+    ['Koeien bij Leusden', [4540, 3958, 56, -0.3, 0.57, 2]],
+    ['Tractor op de akker', [4101, 4056, 138, -0.3, 0.63, 2]],
+    ['Vissen bij Leusden', [3290, 2992, 36, -0.46, 0.55, 2]],
+    ['Honkbal in Leusden', [1645, 3241, 145, 0.14, 1.02, 3]],
+    ['Veldhandbal', [665, -1620, 62, 0.51, 0.88, 2]],
+    ['Jeu de boules', [2660, 2410, 25, -0.45, 0.62, 1]],
+    ['Rugbyveld', [-14523, 7297, 165, -0.47, 0.84, 2]],
     ['Hofjes Stadsring', [84, 91, 157, -0.61, 0.87, 3]],
     ['Amicitia', [-91, 84, 106, -0.84, 0.89, 3]],
     ['Amicitia Stadsring Amersfoort', [-91, 84, 86, -0.84, 0.77, 3]],
@@ -342,6 +394,10 @@ function placePicker() {
   ]
   const sites = [
     ...extra,
+    ...outsideData('index').map(([name, x, z, d]) => [
+      name,
+      name === 'Efteling · ingang' ? [x, z, d, 2.95, 0.36, 16] : [x, z, d, -0.44, 0.58, d * 0.082],
+    ]),
     ...loadCamps(readPacked('recreatie')),
     ...readPacked('bouwnamen').map(([name, x, z, d, h]) => [name, [x, z, d, -0.5, 0.57, h]]),
     ...attractions.map((p) => [p.name + ' · ' + p.city, p.camera]),
@@ -569,6 +625,18 @@ function controls() {
       button.setAttribute('aria-pressed', String(state[layer]))
     }
   for (const id of ['trainLabels', 'busLabels']) el(id).onchange = (e) => (state[id] = e.target.checked)
+  el('cartoon').oninput = (e) => {
+    const n = setCartoon(e.target.value)
+    el('cartoonValue').textContent = n.toLocaleString('nl-NL') + '×'
+    e.target.setAttribute('aria-valuetext', el('cartoonValue').textContent)
+    try {
+      localStorage.setItem('nl3d-cartoon', String(n))
+    } catch {}
+  }
+  try {
+    el('cartoon').value = setCartoon(localStorage.getItem('nl3d-cartoon'))
+  } catch {}
+  el('cartoon').dispatchEvent(new Event('input'))
   el('enlarge').onclick = () => {
     state.enlarge = !state.enlarge
     el('enlarge').setAttribute('aria-pressed', String(state.enlarge))

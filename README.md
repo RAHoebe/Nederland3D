@@ -5,7 +5,7 @@ Verken Nederland in de browser, vanaf de snelwegen en het spoor tot aan de balko
 ## Openen
 
 - **Uit GitHub** — download de huidige branch `main`, pak het geheel uit en open **Nederland3D.html**. Laat de map `kaart` ernaast staan. De browser leest de benodigde kaartdelen lokaal. De [eerste release](https://github.com/RAHoebe/Nederland3D/releases/tag/v1.0.0) is de eerdere versie rond Amersfoort en Hoevelaken.
-- **Los HTML-bestand** — open de volledig gebundelde versie rechtstreeks in een recente desktopbrowser met hardwareversnelling. Het bestand is circa 399 MB. Je kunt dit zelf maken met `npm ci` en `node build.mjs --inline`. Het resultaat heet `Nederland3D-offline.html`.
+- **Los HTML-bestand** — open de volledig gebundelde versie rechtstreeks in een recente desktopbrowser met hardwareversnelling. Het bestand is circa 421 MB. Je kunt dit zelf maken met `npm ci` en `node build.mjs --inline`. Het resultaat heet `Nederland3D-offline.html`.
 - **Livegegevens** — installeer de optionele extensie hieronder. De losse HTML en de versie met kaartmap gebruiken dezelfde extensie. De offline versie kan dus ook livegegevens weergeven.
 
 ## Wegwijs
@@ -25,8 +25,23 @@ Open **Verkennen → Voorzieningen** met een leeg zoekvak. De 25 lagen bevatten 
 Zoek rechtstreeks op **Koopgoot Amicitia**, **De Schammer**, **Sport en school**, **Kinderboerderij De Vosheuvel**, **Zwemmen Henschotermeer**, **Golfclub Hoogland**, **Windpark bij Zeewolde**, **RWZI Amersfoort**, **Korfbalwedstrijd**, **Stallen op het erf** of **Buiten eten**. De extra kaartlaag [kaart/leven.js](kaart/leven.js) bevat ruim 361.000 locaties en 11.594 gebouwcontouren die bij scholen horen. Eén school kan meerdere gebouwen hebben. Pleinen, speelplekken, sportvelden, golfterreinen en stranden volgen de beschikbare OpenStreetMap-gegevens. De precieze inrichting en gevels zijn gestileerd.
 
 - Bij **Amicitia** zie je de verdiepte winkelstraat, trappen, luifel en gevelletters. Voor het model gebruikten we onder meer [gevelbeelden van de Stadsring](https://www.fundainbusiness.nl/winkel/amersfoort/object-43147865-stadsring-180-188/) en [beelden van de koopgoot](https://www.ad.nl/amersfoort/eigenaar-wil-het-toch-weer-proberen-geen-woningen-maar-winkels-in-zieltogende-koopgoot-amicitia~a76f0193/). Rond de binnenstad zijn 406 grotere bouwblokken automatisch gecontroleerd binnen een straal van 845 meter. Voor 51 daarvan is een extra grondvorm opgenomen.
-- Wandelende dieren, strandbezoekers, zwemmers en wedstrijden zijn simulaties. Van 27.943 daarvoor geschikte sportvelden zijn er 13.972 geselecteerd voor spel. Zoom in op het veld. Zoek ook op **Veluws wild**, **Bosvos**, **Weidekoeien** en **Schaapskudde**. Bij de keuze van leefgebieden zijn de beschrijvingen van [ree](https://www.zoogdiervereniging.nl/zoogdiersoorten/ree), [vos](https://www.zoogdiervereniging.nl/zoogdiersoorten/vos) en [wolf](https://www.bij12.nl/onderwerp/wolf/verspreiding-wolf-in-nederland/) gebruikt. De kaart toont geen waarnemingen of actuele verblijfplaatsen.
+- Wandelende dieren, strandbezoekers, zwemmers en wedstrijden zijn simulaties. Van 27.943 geschikte sportvelden in de basislaag zijn er 13.972 geselecteerd voor spel. Zoom in op het veld. Zoek ook op **Veluws wild**, **Bosvos**, **Weidekoeien** en **Schaapskudde**. Bij de keuze van leefgebieden zijn de beschrijvingen van [ree](https://www.zoogdiervereniging.nl/zoogdiersoorten/ree), [vos](https://www.zoogdiervereniging.nl/zoogdiersoorten/vos) en [wolf](https://www.bij12.nl/onderwerp/wolf/verspreiding-wolf-in-nederland/) gebruikt. De kaart toont geen waarnemingen of actuele verblijfplaatsen.
 - Bij **Windturbines** staat uit welke richting het waait. Bij live volgen en voldoende inzoomen vraagt de browser voor het kaartmidden, afgerond op 0,1 graad, de wind op 80 meter hoogte op bij [Open-Meteo](https://open-meteo.com/en/docs). Bij gelijkblijvende locatie wordt de wind na 15 minuten ververst. De gondels draaien tegen de wind in. Dit is een regionale modelwaarde. In de simulatie of bij uitval kies je de richting zelf, standaard zuidwest (225°).
+
+### Autoterreinen en buitenleven
+
+Zoek in **Verkennen** op **Pon Leusden** voor het overzicht of op **Voorraadterrein Pon** voor de afzonderlijke auto's. Bekijk ook **BCA Barneveld**, **Koopman Car Terminal**, **Koopman Born**, **Autosloperij Kooy**, **Autodemontage De Liede**, **De Ooyevaar Blokker** en **Van der Ven Roosendaal**. De zoekterm **autoterrein** geeft meer bedrijven.
+
+- Bij Pon staan in het model 5.505 auto's in dubbele rijen. De vakken volgen de open delen van het terrein. De generator spaart de ingetekende wegen en gebouwen uit. Bij autodemontage staan ook gestapelde auto's en carrosserieën. In totaal gebruikt de kaart vier grote opslaglocaties, vijftien demontagelocaties en 97 kleinere parkeerterreinen die aan een autobedrijf zijn gekoppeld. De bezetting is gesimuleerd.
+- De indeling is afgeleid uit OpenStreetMap en gecontroleerd aan de hand van [PDOK-luchtfoto's](https://www.pdok.nl/introductie/-/article/luchtfoto-pdok) op de grote terreinen. Referenties zijn onder meer [Pon Logistics](https://www.ponlogistics.nl/onze-diensten/losplaats/), [Koopman](https://www.koopman.nl/automotive/opslag), [De Ooyevaar](https://www.deooyevaar.nl/nl/over-ons) en [Van der Ven](https://www.venauto.nl/contact/). Een winkelpunt zonder betrouwbare terreincontour is onvoldoende om een volledig terrein met auto's te vullen.
+
+Met **Cartoon** linksonder kies je 1× tot 4×. De kaart onthoudt de instelling. De figuren groeien vanaf hun contactpunt met de ondergrond. Voor een smalle rijstrook, een spoor, een speelveld of een zitplaats begrenst de kaart de afmetingen. De aparte **OV**-schakelaar voor de overzichtskaart blijft standaard uit.
+
+- Zoek **Speeltuin Leusden**, **Huis van de Vijf Zintuigen**, **Achtbaan Python**, **Wildwaterbaan**, **Schommelschip**, **Reuzenrad** of **Vrije val Walibi**. De kaart bevat 331 attractievermeldingen en 11 ingangen. Waar de baan is ingetekend, volgt het model het horizontale traject. Hoogteprofielen, ritten, zitplaatsen en wachtrijen zijn vereenvoudigd. Voorbeelden zijn de [Efteling-entree](https://www.efteling.com/nl/blog/backstage/20220303-onderhoud-aan-het-huis-van-de-vijf-zintuigen), [Piraña](https://www.efteling.com/nl/park/attracties/pirana), [Space Shot](https://www.walibi.nl/nl/park/attracties/space-shot) en [Skydiver](https://www.walibi.nl/nl/park/attracties/skydiver).
+- Op het water kun je **Giethoorn met bootjes**, **Kano in de Biesbosch**, **Zeilen op het IJsselmeer** en **Vissen bij Leusden** opzoeken. De bootjes met passagiers, kano's en zeilboten zijn animaties. De kaart maakt daarvoor gebruik van vaarwegen en ruimte tussen oevers. De voorbeelden sluiten aan bij [Giethoorn](https://www.visitweerribbenwieden.com/routes-0/2348/vaarroute-geel-giethoorn-zuid/) en de [Biesbosch](https://www.beleefdebiesbosch.nl/zien-doen/kanoen).
+- **Koeien bij Leusden**, **Weideschapen**, **Paardenwei** en **Hooglanders Veluwezoom** tonen grazers. Zoek ook **Schaapskudde Ginkelse Heide** en **Schaapskooi Ermelo**. Er zijn veertien combinaties van een schaapskooi en heide in de buurt. Van de omheiningen zijn alleen beschikbare kaartlijnen gebruikt. De groepen lopen op geschikte plekken binnen de leefgebieden, hun precieze positie is een simulatie. Zie [Veluwezoom](https://www.natuurmonumenten.nl/bezoekerscentrum-veluwezoom/bezienswaardigheden/grazers-van-de-veluwezoom), [Planken Wambuis](https://www.natuurmonumenten.nl/natuurgebieden/planken-wambuis), [wisenten](https://www.pwn.nl/natuur/wisenten), [Dwingelderveld](https://www.natuurmonumenten.nl/bezoekerscentrum-dwingelderveld/tip/kom-schapen-kijken) en [Balloërveld](https://www.dehondsrug.nl/locatie/schaapskooi-balloerveld/).
+- Zoek **Tractor op de akker**, **Tractor op de landweg**, **Poldersloten bij Nijkerk**, **Stal bij De Glind** en **Landpad bij Leusden**. Landbouwgebouwen krijgen een laag dak en brede deuren. Bij ontbrekende gebruiksgegevens wordt het type geschat op basis van formaat, bebouwing en grondgebruik in de buurt.
+- Bij **Honkbal in Leusden**, **Veldhandbal**, **Rugbyveld**, **Atletiekbaan** en **Skatepark Amersfoort** kun je sporters in beweging bekijken. De nieuwe laag voegt 2.269 sportlocaties toe aan de basislaag. Op 1.139 daarvan bewegen sporters. Zie ook [KNBSB](https://www.knbsb.nl/onze-sporten/spelregels/), [Rugby Nederland](https://rugby.nl/vindjeclub/) en het [Nederlands Handbal Verbond](https://handbal.nl/).
 
 ### Favorieten en meerijden
 
@@ -184,9 +199,21 @@ python tools/relief.py /pad/naar/tijdelijk
 python tools/kust.py /pad/naar/tijdelijk/nederland.pbf
 python tools/duinen.py /pad/naar/tijdelijk
 python tools/duinhoogte.py /pad/naar/tijdelijk
+python tools/vrijetijdbron.py /pad/naar/tijdelijk/nederland.pbf
+python tools/ervenbron.py /pad/naar/tijdelijk/nederland.pbf
+python tools/padennet.py /pad/naar/tijdelijk
+python tools/weideleven.py /pad/naar/tijdelijk
+python tools/stallen.py /pad/naar/tijdelijk
+python tools/autoterreinen.py /pad/naar/tijdelijk
+python tools/attracties.py /pad/naar/tijdelijk
+python tools/buitensport.py /pad/naar/tijdelijk
+python tools/waterpret.py /pad/naar/tijdelijk
+python tools/buiten.py /pad/naar/tijdelijk
 npm run build
 npm test
 ```
+
+[De buitenlaag](kaart/buiten.js) gebruikt dezelfde kilometertegels als de basiskaart. Voer de scripts uit vanuit de hoofdmap. Voor het samenvoegen zijn ook de eerder opgebouwde bestanden `blocks.bin`, `cells.json`, `landleven.jsonl`, `data/omgeving.gz` en `data/oevers.gz` nodig. Het hulpscript `ingangen.py` verzamelt desgewenst ingangspunten voor handmatige controle van de parkentrees.
 
 ### Wijzigingen controleren
 

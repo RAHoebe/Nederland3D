@@ -1,4 +1,5 @@
 import { elevationAt } from './relief.js'
+import { cartoon } from './cartoon.js'
 import * as T from 'three'
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -109,7 +110,10 @@ export function symbols(scene, state) {
       if (!magnified(view, state, mode)) continue
       const length = Math.max(
         air ? 36 : train ? 76 : mode === 'bus' ? 12 : 28,
-        unit * state.factor * Math.max(0.61, density) * (air ? 14 : train ? 16 : mode === 'bus' ? 6.2 : 10),
+        unit *
+          Math.max(state.factor, cartoon) *
+          Math.max(0.61, density) *
+          (air ? 14 : train ? 16 : mode === 'bus' ? 6.2 : 10),
       )
       const angle = Number.isFinite(p.angle) ? p.angle : 0
       if (view.d > 3900) {

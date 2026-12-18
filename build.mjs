@@ -79,12 +79,14 @@ if (process.argv[2] === '--inline') {
     await out.writeFile((first ? '' : ',') + JSON.stringify(name) + ':' + data)
     first = false
   }
+  const outdoors = await readFile('kaart/buiten.js', 'ascii')
   const life = await readFile('kaart/leven.js', 'ascii')
   const buildingLayer = await readFile('kaart/bouw.js', 'ascii')
   await out.writeFile(
     '}' +
       html
         .slice(html.indexOf('</script>', split))
+        .replace('<script src="./kaart/buiten.js"></script>', () => '<script>' + outdoors + '</script>')
         .replace('<script src="./kaart/leven.js"></script>', () => '<script>' + life + '</script>')
         .replace('<script src="./kaart/bouw.js"></script>', () => '<script>' + buildingLayer + '</script>'),
   )

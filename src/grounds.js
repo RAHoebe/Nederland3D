@@ -52,16 +52,17 @@ export function bays(ring) {
   }
   return result
 }
-export function parking(ring, part, seed) {
+export function parking(ring, part, seed, full = false, occupied = null) {
   const spots = bays(ring)
   for (let i = 0; i < spots.length; i++) {
     const [x, z, a, row] = spots[i]
+    if (occupied?.(x, z)) continue
     const t = part(x, z)
     const edge = (x, z) => t.simple.box(0xece6ce, x, 0.133, z, 0.094, 0.035, 4.5, a)
     edge(x - 1.28 * Math.cos(a), z - 1.28 * Math.sin(a))
     if (i === spots.length - 1 || spots[i + 1][3] !== row)
       edge(x + 1.28 * Math.cos(a), z + 1.28 * Math.sin(a))
-    const r = seed(),
+    const r = full ? 0 : seed(),
       k = seed()
     ;(t.parking ??= []).push([x, z, a, row, r, k])
     if (r < 0.5) {

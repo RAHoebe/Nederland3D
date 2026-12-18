@@ -1,0 +1,165 @@
+import * as T from 'three'
+import { Batch, TAU } from './geometry.js'
+import { elevationAt } from './relief.js'
+import { local } from './figures.js'
+import { match } from './matches.js'
+
+// Pitch, markings and goalposts share one level even on a sloping terrain tile.
+export function pitchMask(fields) {
+  const boxes = fields.map(([, x, z, l, w, a]) => [x, z, l / 2 + 2, w / 2 + 2, Math.cos(a), Math.sin(a)])
+  return (x, z) =>
+    boxes.some(
+      ([u, v, l, w, c, s]) =>
+        Math.abs(x - u) < l + w &&
+        Math.abs(z - v) < l + w &&
+        Math.abs((x - u) * c + (z - v) * s) < l &&
+        Math.abs((z - v) * c - (x - u) * s) < w,
+    )
+}
+export function finishPitch(batch, scene, x, z) {
+  const group = new T.Group()
+  batch.finish(group, false)
+  group.position.y = elevationAt(x, z)
+  for (const mesh of group.children) mesh.userData.raised = true
+  scene.add(group)
+}
+export function specialField(field, part, wildlife) {
+  const [k, x, z, L, W, a, active] = field
+  const b = new Batch(),
+    f = local(b, x, 0.21, z, a),
+    white = 0xfffae6,
+    clay = 0xc97248
+  const line = (u, v, U, V, width = 0.19, col = white, y = 0.048) =>
+    f(
+      col,
+      (u + U) / 2,
+      y,
+      (v + V) / 2,
+      Math.hypot(U - u, V - v) + width * 0.25,
+      0.023,
+      width,
+      Math.atan2(V - v, U - u),
+    )
+  const base = (col) => f(col, 0, -0.064, 0, L, 0.108, W)
+  if (k === 'baseball' || k === 'softball') {
+    const home = -L * 0.5,
+      d = Math.min(k === 'softball' ? 12.93 : 19.4, L * 0.21)
+    const plate = (i, j) => [home + i * d, j * d]
+    const diamond = [
+      [0, 0],
+      [1, 1],
+      [2, 0],
+      [1, -1],
+    ]
+    f(clay, home + 1.24 * d, -0.027, 0, 2.1 * d, 0.065, 2.1 * d, Math.PI / 4)
+    f(0x639f45, home + d, 0.014, 0, d * 0.99, 0.03, d * 0.99, Math.PI / 4)
+    for (const [i, j] of diamond) {
+      const [u, v] = plate(i, j)
+      f(clay, u, 0.016, v, d * 0.35, 0.042, d * 0.35, 0, 0, 'pillar')
+      f(white, u, 0.078, v, 0.79, 0.09, 0.79, Math.PI / 4)
+    }
+    for (const sign of [-1, 1]) line(home, 0, home + 0.646 * L, sign * 0.646 * L, 0.26)
+    f(clay, home + d * 0.93, 0.04, 0, 4, 0.132, 4, 0, 0, 'pillar')
+    line(home + d * 0.93, -0.42, home + d * 0.93, 0.42, 0.24, white, 0.119)
+    // The mapped outline is the shared outfield. Only the infield gets a clay arc.
+    for (let i = -14; i < 14; i++) {
+      const angle = ((i + 0.5) * Math.PI) / 32
+      f(
+        clay,
+        home + d * 0.91 + Math.cos(angle) * d * 1.12,
+        -0.004,
+        Math.sin(angle) * d * 1.12,
+        d * 0.32,
+        0.025,
+        d * 0.16,
+        angle,
+      )
+    }
+  } else if (k === 'athletics') {
+    for (let i = 0; i < 80; i++) {
+      const p = (j, r) => [(L / 2 - r) * Math.cos((TAU * j) / 80), (W / 2 - r) * Math.sin((TAU * j) / 80)]
+      line(...p(i, 3.8), ...p(i + 1, 3.8), 7.6, clay, -0.016)
+      for (let j = 0; j <= 6; j++) line(...p(i, j * 1.24), ...p(i + 1, j * 1.24), 0.135)
+    }
+  } else if (k === 'cricket') {
+    const d = Math.min(L * 0.21, 10.06)
+    f(0xdfc587, 0, -0.04, 0, 2 * d + 2, 0.093, 3.45)
+    for (const sign of [-1, 1]) {
+      for (const v of [-0.114, 0, 0.114]) f(0xe4c690, sign * d, 0.39, v, 0.067, 0.78, 0.062)
+      f(white, sign * d, 0.8, 0, 0.07, 0.07, 0.34)
+      for (const dx of [0, 1.22]) line(sign * (d - dx), -1.6, sign * (d - dx), 1.6, 0.083)
+    }
+  } else if (k === 'table_tennis') {
+    f(0x266186, 0, 0.73, 0, 2.74, 0.092, 1.525)
+    for (const h of [-1, 1]) f(0x45535d, h, 0.34, 0, 0.13, 0.68, 1.35)
+    f(white, 0, 0.86, 0, 0.044, 0.16, 1.56)
+    f(white, 0, 0.782, 0, 2.74, 0.017, 0.024)
+  } else if (k === 'boules') {
+    base(0xddc995)
+    for (const h of [-1, 1]) {
+      f(0x8c643c, 0, 0.044, h * W * 0.49, L, 0.15, 0.13)
+      f(0x8c643c, h * L * 0.493, 0.044, 0, 0.13, 0.15, W)
+    }
+    for (let i = 0; i < 5; i++)
+      f(
+        i ? 0x72808b : 0xf31c22,
+        L * 0.27 + Math.sin(i) * 0.45,
+        0.08,
+        Math.cos(i * 4) * 0.35,
+        0.17,
+        0.17,
+        0.17,
+        0,
+        0,
+        'ball',
+      )
+  } else if (k === 'skateboard') {
+    base(0xb7bdbe)
+    for (const h of [-1, 1]) f(0x536576, h * L * 0.33, 0.644, 0, 4.23, 0.26, W * 0.49, 0, h * 0.31)
+    f(0x4e5658, 0, 0.57, W * 0.36, L * 0.45, 0.09, 0.08)
+    for (const h of [-1, 1]) f(0x4e5658, L * 0.208 * h, 0.27, W * 0.36, 0.08, 0.54, 0.08)
+  } else {
+    const hand = k === 'handball'
+    base(hand ? 0x418fa2 : 0x589853)
+    const l = L * 0.47,
+      w = W * 0.46
+    line(0, -w, 0, w)
+    for (const h of [-1, 1]) {
+      line(-l, h * w, l, h * w)
+      line(h * l, -w, h * l, w)
+      if (hand) handGoal(f, h, l, w)
+      else rugbyGoal(f, h, l, w, k === 'american_football')
+    }
+  }
+  finishPitch(b, part(x, z).group, x, z)
+  if (active) wildlife.push(match(field))
+}
+export function rugbyGoal(f, h, l, w, american = false) {
+  for (const sign of [-1, 1]) f(0xfffaf3, h * l * 0.87, 4, sign * 2.8, 0.15, 8, 0.15)
+  f(0xfffaf3, h * l * 0.87, 3, 0, 0.15, 0.15, 5.75)
+  for (const m of american ? Array.from({ length: 10 }, (_, i) => (i + 1) * 0.087) : [0.18, 0.49, 0.87])
+    f(0xfffaf3, h * l * m, 0.024, 0, 0.2, 0.03, w * 2)
+}
+export function handGoal(f, h, l, w) {
+  const scale = Math.min(1, l / 18, w / 9)
+  const paint = (i) => (i % 2 ? 0xe43721 : 0xfffbee)
+  for (let i = 0; i < 15; i++) f(paint(i), h * l, 2, (i - 7) * 0.2, 0.12, 0.12, 0.202)
+  for (const sign of [-1, 1])
+    for (let i = 0; i < 10; i++) f(paint(i), h * l, 0.1 + i * 0.2, sign * 1.5, 0.12, 0.2, 0.12)
+  for (const r of [6, 9]) {
+    for (let i = -24; i <= 24; i += r === 6 ? 1 : 2) {
+      const a = (i * Math.asin(Math.min(1, w / (r * scale)))) / 24
+      f(
+        0xfffce9,
+        h * (l - r * scale * Math.cos(a)),
+        0.03,
+        r * scale * Math.sin(a),
+        0.134,
+        0.028,
+        r * scale * 0.069,
+        -h * a,
+      )
+    }
+  }
+  f(0xffffff, h * (l - 7 * scale), 0.026, 0, 0.113, 0.025, 1)
+}

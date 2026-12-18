@@ -1,3 +1,5 @@
+import { swingSet } from './rides.js'
+import { fit } from './cartoon.js'
 import * as T from 'three'
 import { generator, Batch } from './geometry.js'
 import { inside } from './grounds.js'
@@ -26,7 +28,7 @@ export function localSurfaces(g = []) {
     name === 'wood' ? 12 : name === 'scrub' ? 12.2 : name === 'fairway' ? 13 : name === 'bunker' ? 14.8 : 14,
   ])
 }
-function playArea(b, x, z, r) {
+function playArea(b, x, z, r, wildlife) {
   const pole = (u, v) => b.box(0x946133, x + u, 1.1, z + v, 0.111, 2.1, 0.111)
   const size = Math.max(2.4, Math.min(11, r * 1.35))
   b.add('disc', 0xe8c683, x, 0.137, z, size, 0.05, size)
@@ -38,10 +40,7 @@ function playArea(b, x, z, r) {
   if (r > 4) {
     for (const i of [-1, 1]) pole(-2.5, i * 1.32)
     b.box(0x5d5644, x - 2.5, 2.14, z, 0.18, 0.18, 2.96)
-    for (const i of [-0.58, 0.58]) {
-      for (const j of [-0.25, 0.25]) b.box(0x40464b, x - 2.5, 1.37, z + i + j, 0.033, 1.47, 0.033)
-      b.box(0xcf462e, x - 2.5, 0.605, z + i, 0.33, 0.13, 0.61)
-    }
+    swingSet(x, z, wildlife)
   }
 }
 function farm(b, x, z, r, wildlife) {
@@ -108,6 +107,7 @@ function swimmer(x, z, a, phase) {
         return arm
       })
       return (t) => {
+        root.scale.set(...fit(2, 2.5, 1.7))
         const u = t * 0.64 + phase
         root.position.set(
           x + 1.25 * Math.cos(u),
@@ -214,7 +214,18 @@ function plant(b, kind, x, z, r, h, sewage) {
     b.box(0x556067, x + r, h * 0.5, z, 0.36, h, 0.61)
   }
 }
-export function outdoors(group, local, part, rings, wildlife, blocks, tx, tz, obstructs) {
+export function outdoors(
+  group,
+  local,
+  part,
+  rings,
+  wildlife,
+  blocks,
+  tx,
+  tz,
+  obstructs,
+  reserved = () => false,
+) {
   const rand = generator(4712 + tx * 715 + tz)
   const water = (x, z) =>
     rings.some(([p, ...holes]) => inside(x, z, p) && !holes.some((h) => inside(x, z, h)))
@@ -252,16 +263,40 @@ export function outdoors(group, local, part, rings, wildlife, blocks, tx, tz, ob
       for (let i = 0; i < Math.min(760, (w * d) / 43); i++) {
         const x = a + w * rand(),
           z = c + d * rand()
-        if (inside(x, z, r) && !holes.some((h) => inside(x, z, h)) && !water(x, z) && !obstructs(x, z))
+        if (
+          inside(x, z, r) &&
+          !holes.some((h) => inside(x, z, h)) &&
+          !water(x, z) &&
+          !obstructs(x, z) &&
+          !reserved(x, z)
+        )
           green(part(x, z).basic, x, z, rand, name === 'wood')
       }
     }
   }
   for (const [kind, x, z, , r] of sites) {
     if (kind === 10) farm(part(x, z).basic, x, z, r, wildlife)
-    if (kind === 24 && freePlay(x, z) && !obstructs(x, z, 1.6) && !water(x, z))
-      playArea(part(x, z).basic, x, z, r)
-    if (kind === 12 && !water(x, z)) green(part(x, z).basic, x, z, rand, true)
+    if (kind === 24) {
+      // A playground can include a ball court. Try a free edge before omitting the equipment.
+      for (let i = 0; i < 9; i++) {
+        const d = i === 0 ? 0 : Math.min(17, r - 4)
+        if (i > 0 && d < 3) break
+        const u = x + Math.sin((i * Math.PI) / 4) * d,
+          v = z + Math.cos((i * Math.PI) / 4) * d
+        if (
+          reserved(u, v) ||
+          reserved(u - 2.5, v) ||
+          reserved(u + 2.5, v) ||
+          !freePlay(u, v) ||
+          obstructs(u, v, 3) ||
+          water(u, v)
+        )
+          continue
+        playArea(part(u, v).basic, u, v, r, wildlife)
+        break
+      }
+    }
+    if (kind === 12 && !water(x, z) && !reserved(x, z)) green(part(x, z).basic, x, z, rand, true)
   }
   if (tx === 2 && (tz === 0 || tz === -1)) schammer(part, rings, rand, water, local.s || [])
   const flags = structures.filter((r) => r[0] === 'flag'),
@@ -297,7 +332,8 @@ export function outdoors(group, local, part, rings, wildlife, blocks, tx, tz, ob
     }
   for (const [kind, x, z, r, h] of structures) {
     if (kind === 'row' || kind === 'hedge') {
-      if (!water(x, z) && !obstructs(x, z)) green(part(x, z).basic, x, z, rand, kind === 'row')
+      if (!water(x, z) && !obstructs(x, z) && !reserved(x, z))
+        green(part(x, z).basic, x, z, rand, kind === 'row')
       continue
     }
     if (kind === 'flag' || kind === 'cup') {

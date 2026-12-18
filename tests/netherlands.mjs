@@ -119,11 +119,12 @@ test('Parking stays in concave lots and inferred gardens stop at streets and nei
   assert(space(0, 1) > 3 && space(0, 1) <= 5)
   assert(space(0, -1) <= 3)
 })
-test('Only symbol size uses a slider and route labels are off by default', () => {
+test('Cartoon and overview have independent scales and route labels are off by default', () => {
   const html = readFileSync(new URL('../src/page.html', import.meta.url), 'utf8')
   const sliders = html.match(/<input[^>]*type="range"[^>]*>/g)
-  assert.equal(sliders.length, 1)
-  assert.match(sliders[0], /id="factor"/)
+  assert.equal(sliders.length, 2)
+  assert.match(sliders[0], /id="cartoon".*min="1" max="4".*value="1"/)
+  assert.match(sliders[1], /id="factor" disabled/)
   for (const name of ['trainLabels', 'busLabels'])
     assert.match(html, new RegExp('<input type="checkbox" id="' + name + '">'))
   assert.doesNotMatch(html, /pauze|simulatiesnelheid|volg bus|type="file"/i)

@@ -1,3 +1,4 @@
+import { vehicleFit } from './cartoon.js'
 import { elevationAt } from './relief.js'
 import { magnified } from './symbols.js'
 import { OVERVIEW_DISTANCE } from './mapScale.js'
@@ -115,6 +116,7 @@ export function vehicles(scene, cameraState, state) {
           ),
         )
       } else if (p.scale) transform.scale(scale.setScalar(p.scale))
+      transform.scale(scale.set(...vehicleFit(name)))
       const hill = air ? 0 : elevationAt(p.x, p.z)
       transform.setPosition(p.x, p.y + hill, p.z)
       pose.copy(transform)

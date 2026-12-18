@@ -39,6 +39,9 @@
   <button data-layer="car" data-icon="car" aria-pressed="true">Auto’s</button>
 </aside>
 <div class="float" id="magnify">
+  <label for="cartoon" title="Vergroot voertuigen, mensen en dieren binnen de beschikbare ruimte">Cartoon</label>
+  <input id="cartoon" type="range" min="1" max="4" step="0.25" value="1" aria-label="Cartoonschaal voor voertuigen, mensen en dieren">
+  <output id="cartoonValue" for="cartoon">1×</output>
   <button id="enlarge" data-icon="size" aria-pressed="false" aria-label="OV en vliegtuigen vergroten" title="OV en vliegtuigen bij uitzoomen vergroten">OV</button>
   <input id="factor" disabled type="range" min="1" max="4" step="0.25" value="2" title="Schaal bij uitzoomen" aria-label="Schaal bij uitzoomen">
   <output id="factorValue" for="factor">Uit</output>
@@ -148,6 +151,7 @@
 <script id="feeds" type="text/plain">WORKER_CODE</script>
 <script id="bouwnamen" type="application/octet-stream">BOUWNAMEN_DATA</script>
 <script src="./kaart/leven.js"></script>
+<script src="./kaart/buiten.js"></script>
 <script src="./kaart/bouw.js"></script>
 <script>/*BUNDLE*/</script>
 <!-- LICENSES -->

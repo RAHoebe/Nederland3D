@@ -1,15 +1,69 @@
+import { cartoon } from './cartoon.js'
 import * as T from 'three'
 import { animated } from './nature.js'
 import { geometries } from './geometry.js'
 import { elevationAt } from './relief.js'
 
 export function play([sport, x, z, L, W, a], clock) {
-  const racquet = sport === 'tennis' || sport === 'padel',
+  if (/^(baseball|softball|cricket)$/.test(sport)) return batGame(sport, L, W, clock)
+  if (sport === 'athletics') {
+    const players = Array.from({ length: 6 }, (_, i) => {
+      const t = (clock * 12) / (L + W) + i * 0.09 + Math.sin(clock * 0.39 + i) * 0.047,
+        r = i * 1.24 + 0.61
+      return {
+        u: (L * 0.5 - r) * Math.cos(t),
+        v: (W * 0.5 - r) * Math.sin(t),
+        side: i % 2 ? 1 : -1,
+        yaw: Math.atan2(W * Math.cos(t), -L * Math.sin(t)),
+      }
+    })
+    return { players, ball: [0, 0, 0], noBall: true }
+  }
+  if (sport === 'skateboard') {
+    const t = clock * 0.92,
+      players = [-1, 1].map((side) => ({
+        u: side * Math.sin(t) * (L * 0.33 + 1.86),
+        v: side * W * 0.128,
+        side,
+        yaw: side * Math.cos(t) > 0 ? 0 : Math.PI,
+      }))
+    return { players, ball: [0, 0, 0], noBall: true, board: true }
+  }
+  if (sport === 'boules') {
+    const f = Math.min(1, (clock % 6) / 3)
+    return {
+      players: [
+        { u: -L * 0.35, v: 0, side: -1 },
+        { u: -L * 0.24, v: W * 0.32, side: 1 },
+      ],
+      ball: [L * (f * 0.62 - 0.35), 0.09 + 1.54 * (1 - f) + 3 * f * (1 - f), 0.14],
+      boules: true,
+    }
+  }
+  if (sport === 'table_tennis') {
+    L = 5.1
+    W = 2.3
+  }
+  const racquet = sport === 'table_tennis' || sport === 'tennis' || sport === 'padel',
     volley = sport.includes('volleyball'),
     net = racquet || volley
   const basket = sport === 'basketball' || sport === 'korfball',
     hockey = sport === 'field_hockey'
-  const n = racquet ? 1 : volley ? 2 : sport === 'korfball' ? 8 : basket ? 5 : L > 80 ? 11 : L > 38 ? 7 : 4
+  const n = racquet
+    ? 1
+    : volley
+      ? 2
+      : sport === 'korfball'
+        ? 8
+        : basket
+          ? 5
+          : sport === 'handball'
+            ? 7
+            : L > 80
+              ? 11
+              : L > 38
+                ? 7
+                : 4
   const period = net ? (volley ? 1.8 : 1.13) : L > 75 ? 2.36 : 1.65
   const tick = (clock + (Math.abs(x) % 13)) / period
   const players = []
@@ -83,6 +137,40 @@ export function play([sport, x, z, L, W, a], clock) {
     basket,
   }
 }
+function batGame(k, L, W, t) {
+  const cricket = k === 'cricket',
+    d = cricket ? Math.min(L * 0.21, 10.06) : Math.min(k === 'softball' ? 12.93 : 19.4, L * 0.21)
+  const h = cricket ? -d : -L * 0.5,
+    bowl = cricket ? d : h + 0.93 * d
+  const players = [
+    { u: h + 0.35, v: 0.82, side: 1 },
+    { u: bowl, v: 0, side: -1 },
+  ]
+  const time = t % 9,
+    spin = Math.sin(Math.floor(t / 9) * 4.3)
+  for (let i = 0; i < 8; i++) {
+    const radius = i < 4 ? L * 0.29 : L * 0.36,
+      theta = i * 0.785
+    const u = cricket ? Math.cos(theta) * radius : h + (i < 4 ? L * 0.36 : L * 0.67)
+    const v = cricket ? Math.sin(theta) * W * 0.33 : ((i % 4) - 1.5) * radius * 0.76
+    players.push({ u: u + Math.sin(i + t) * 1.5, v: v + Math.sin(i - t) * 1.4, side: -1 })
+  }
+  const f = Math.min(1, time / 1.35),
+    q = Math.min(1, Math.max(0, (time - 1.35) / 3))
+  const end = L * 0.28,
+    side = spin * W * 0.27
+  const ret = Math.min(1, Math.max(0, (time - 5.3) / 2.99))
+  players.push({ u: cricket ? d - 2 * d * q : h + d * q, v: cricket ? -1.49 : -d * q, side: 1 })
+  return {
+    players,
+    bat: true,
+    ball: [
+      bowl + (h - bowl) * f + (end - h) * q + (bowl - end) * ret,
+      1.52 - 0.65 * f + q * (30 * (1 - q) - 0.77) + ret * (15 * (1 - ret) + 1.42),
+      side * (q - ret),
+    ],
+  }
+}
 export function match(field) {
   const [, x, z, , , a] = field
   return animated(
@@ -92,7 +180,7 @@ export function match(field) {
       root.position.set(x, elevationAt(x, z) + 0.21, z)
       root.rotation.y = -a
       const mat = new T.MeshLambertMaterial()
-      const mesh = new T.InstancedMesh(geometries.box, mat, 320),
+      const mesh = new T.InstancedMesh(geometries.box, mat, 448),
         ball = new T.Mesh(
           geometries.ball.clone(),
           new T.MeshLambertMaterial({
@@ -109,19 +197,34 @@ export function match(field) {
         mesh.count = 0
         const [bu, by, bv] = p.ball
         ball.position.set(...p.ball)
-        ball.scale.setScalar(p.hockey ? 0.108 : p.racquet ? 0.114 : 0.257)
+        ball.visible = !p.noBall
+        ball.scale.setScalar(
+          (p.bat || p.hockey || p.boules ? 0.132 : p.racquet ? 0.114 : 0.257) * Math.min(2, cartoon),
+        )
+        const size = Math.min(cartoon, field[0] === 'table_tennis' ? 1.31 : p.board || p.boules ? 1.67 : 4)
+        if (!p.noBall && !p.hockey && !p.boules) ball.position.y *= Math.min(2, size)
+
         for (const [i, { u, v, side }] of p.players.entries()) {
-          const yaw = Math.atan2(bv - v, bu - u),
+          const ground = p.board ? 0.132 + Math.max(0, (Math.abs(u) - field[3] * 0.33 + 2) * 0.32) : 0
+          const width = Math.min(
+            size,
+            p.board
+              ? 1.15
+              : field[0] === 'athletics'
+                ? 1.36
+                : Math.max(1, Math.min(field[3] / 2 - Math.abs(u), field[4] / 2 - Math.abs(v)) * 1.55),
+          )
+          const yaw = p.players[i].yaw ?? Math.atan2(bv - v, bu - u),
             c = Math.cos(yaw),
             s = Math.sin(yaw)
-          const sw = Math.sin(i * 3 + t * 7) * 0.51
+          const sw = p.board ? 0 : Math.sin(i * 3 + t * 7) * 0.51
           const reach = Math.max(0, 1 - Math.hypot(u - bu, v - bv) / 2.8)
           const skin = [0x9b5632, 0xf1b388, 0xc58254][i % 3],
             top = side > 0 ? 0xf34032 : 0x155fd6
           function limb(color, dx, y, dz, w, h, d, angle = 0) {
-            tmp.position.set(u + dx * c - dz * s, y, v + dx * s + dz * c)
+            tmp.position.set(u + (dx * c - dz * s) * width, ground + y * size, v + (dx * s + dz * c) * width)
             tmp.rotation.set(0, -yaw, angle, 'YXZ')
-            tmp.scale.set(w, h, d)
+            tmp.scale.set(w * width, h * size, d * width)
             tmp.updateMatrix()
             mesh.setMatrixAt(mesh.count, tmp.matrix)
             mesh.setColorAt(mesh.count++, col.setHex(color))
@@ -138,6 +241,8 @@ export function match(field) {
             limb(skin, 0.32 * Math.sin(arm), 1.365 - 0.32 * Math.cos(arm), k * 0.303, 0.126, 0.69, 0.14, arm)
             limb(top, 0.1 * Math.sin(arm), 1.36 - 0.106 * Math.cos(arm), k * 0.298, 0.174, 0.26, 0.18, arm)
           }
+          if (p.bat && i === 0) limb(0xd69b5a, 0.64, 0.83, -0.21, 0.11, 1.07, 0.119, 1 + reach * 0.86)
+          if (p.board) limb(0x273b4d, 0, -0.061, 0, 0.92, 0.116, 0.324)
           if (p.hockey) {
             limb(0xe4c28a, 0.64, 0.477, 0.31, 0.06, 1.06, 0.06, 0.47)
             limb(0x313d49, 0.89, 0.081, 0.235, 0.087, 0.085, 0.29)

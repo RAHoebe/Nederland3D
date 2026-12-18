@@ -691,7 +691,8 @@ body:has(#info:not([hidden])) #location {
   background: #08766e;
   color: white;
 }
-#factor {
+#factor,
+#cartoon {
   width: 78px;
   margin: 0;
   padding: 0;
@@ -699,7 +700,8 @@ body:has(#info:not([hidden])) #location {
   accent-color: #08766e;
   cursor: pointer;
 }
-#factorValue {
+#factorValue,
+#cartoonValue {
   min-width: 28px;
   font-size: 12px;
   font-weight: 850;
@@ -960,4 +962,30 @@ body:has(#info:not([hidden])) #location {
 #windAngle {
   width: 95%;
   accent-color: #08776c;
+}
+
+#magnify {
+  display: grid;
+  grid-template-columns: 58px 78px 32px;
+  row-gap: 1px;
+}
+#magnify label {
+  font-size: 13px;
+  font-weight: 850;
+  padding: 6px 0 6px 5px;
+}
+#magnify input:disabled {
+  opacity: 0.55;
+}
+#magnify output {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-height: 490px) {
+  #magnify {
+    bottom: 145px;
+  }
+  #layers {
+    bottom: 14px;
+  }
 }

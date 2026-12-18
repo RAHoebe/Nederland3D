@@ -1,3 +1,5 @@
+import { finishPitch, handGoal, rugbyGoal } from './sport.js'
+import { local } from './figures.js'
 import * as T from 'three'
 import { Batch, generator, painted, Path, windowGlass } from './geometry.js'
 import { historicMaterial, officeMaterial } from './facades.js'
@@ -250,8 +252,8 @@ export function gardens(tile, b, simple = false) {
 }
 
 export function pitches(scene, data) {
-  const b = new Batch()
   for (const [sport, x, z, L, W, a] of data.pitches) {
+    const b = new Batch()
     const c = Math.cos(a),
       s = Math.sin(a)
     function box(col, u, v, l, w, y = 0.23, h = 0.024, angle = 0) {
@@ -259,7 +261,7 @@ export function pitches(scene, data) {
     }
     const white = 0xfff9df
     const tennis = ['padel', 'tennis', 'volleyball', 'beachvolleyball'].includes(sport)
-    const ball = ['basketball', 'korfball', 'multi'].includes(sport)
+    const ball = ['basketball', 'korfball', 'handball', 'multi'].includes(sport)
     const hockey = sport === 'field_hockey'
     const base = tennis
       ? sport === 'beachvolleyball'
@@ -275,7 +277,7 @@ export function pitches(scene, data) {
     box(base, 0, 0, L, W, 0.148, 0.108)
     const l = L * 0.47,
       w = W * 0.46,
-      stripe = Math.max(0.107, L * 0.0024)
+      stripe = Math.max(0.139, L * 0.0029)
     if (!tennis && !ball && !hockey)
       for (let i = 0; i < 12; i += 2) box(0x66af56, ((i - 5.5) * L) / 12, 0, L / 12, W, 0.211, 0.009)
     function line(u, v, len, width) {
@@ -299,11 +301,13 @@ export function pitches(scene, data) {
       }
     }
     line(0, 0, stripe, w * 2)
-    if (!tennis && !hockey) circle(0, 0, Math.min(w * 0.28, 9.15))
+    if (!tennis && !hockey && !/rugby|handball/.test(sport)) circle(0, 0, Math.min(w * 0.28, 9.15))
     for (const sign of [-1, 1]) {
       line(sign * l, 0, stripe, w * 2)
       line(0, sign * w, 2 * l, stripe)
-      if (/volleyball/.test(sport)) {
+      if (sport === 'handball') handGoal(local(b, x, 0.21, z, a), sign, l, w)
+      else if (sport.startsWith('rugby')) rugbyGoal(local(b, x, 0.21, z, a), sign, l, w)
+      else if (/volleyball/.test(sport)) {
         box(0xfaf8ef, 0, sign * w, 0.11, 0.11, 1.53, 2.7)
         if (sign === 1) {
           for (let j = 0; j <= 8; j++)
@@ -350,8 +354,8 @@ export function pitches(scene, data) {
           }
       }
     }
+    finishPitch(b, scene, x, z)
   }
-  b.finish(scene, false)
 }
 
 export function shopfronts(data, getTile) {

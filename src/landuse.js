@@ -48,7 +48,8 @@ function shed(b, [x, z, w, d, a], id, works) {
   else if (d > 22)
     for (let j = -1; j <= 1; j++) f(0x88918b, 0, h + roof + 0.45, j * d * 0.31, 0.8, 0.69, 0.8, 'pillar')
 }
-export function farmBuildings(local, blocks, part, skip, traits, roofs) {
+export function farmBuildings(local, blocks, part, skip, traits, roofs, extra = []) {
+  for (const [id, b] of extra.entries()) shed(part(...b).basic, b, id, false)
   const industries = new Set(local.i),
     tagged = new Map(roofs.map((r) => [r[0], r[3]]))
   for (const id of [...(local.b || []), ...industries]) {
