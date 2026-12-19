@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { gunzipSync } from 'fflate'
+import { objectsAt, leveeHeight } from './objectData.js'
 let shore = []
 let raster,
   dunes = {},
@@ -80,7 +81,7 @@ export function setReliefScale(n) {
   return reliefScale
 }
 export function elevationAt(x, z) {
-  return baseElevation(x, z) * reliefScale
+  return (baseElevation(x, z) + leveeHeight(x, z)) * reliefScale
 }
 function baseElevation(x, z) {
   if (!raster) return 0
@@ -104,7 +105,17 @@ function baseElevation(x, z) {
 }
 // Base surface for open patches between land-use polygons (in particular the dunes).
 export function groundRelief(tx, tz, distant) {
-  const n = distant ? 16 : coastalLand[tx + ',' + tz] ? 50 : reliefScale > 1 ? 64 : 32
+  const n = objectsAt(tx + ',' + tz).dyke
+    ? distant
+      ? 40
+      : 86
+    : distant
+      ? 16
+      : coastalLand[tx + ',' + tz]
+        ? 50
+        : reliefScale > 1
+          ? 64
+          : 32
   const geo = new T.PlaneGeometry(1000, 1000, n, n).rotateX(-Math.PI / 2)
   const p = geo.attributes.position,
     cols = [],
@@ -185,13 +196,13 @@ function hillshade(x, z, y) {
   )
 }
 // Divide only long edges on sloping terrain. Reuse shared midpoints to prevent cracks.
-export function terrainGeometry(positions, colors, index, distant, coast) {
+export function terrainGeometry(positions, colors, index, distant, coast, dyke = false) {
   const geo = new T.BufferGeometry(),
     verts = [],
     rgb = [],
     faces = [],
     seen = new Map()
-  const threshold = distant ? 80 : coast ? 20 : 32 / Math.sqrt(reliefScale)
+  const threshold = dyke ? (distant ? 28 : 13) : distant ? 80 : coast ? 20 : 32 / Math.sqrt(reliefScale)
   function vert(id) {
     if (seen.has(id)) return seen.get(id)
     const k = id * 3,

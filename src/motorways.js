@@ -1,5 +1,3 @@
-import { elevationAt } from './relief.js'
-import * as T from 'three'
 import { clamp, generator } from './geometry.js'
 import { elevation } from './world.js'
 const bucket = (x, z) => Math.floor(x / 1000) * 1000 + Math.floor(z / 1000)
@@ -119,26 +117,6 @@ export function motorways(scene, items, state) {
     id = 0,
     anchor,
     elapsed = 0
-  const markers = new T.InstancedMesh(
-    new T.CircleGeometry(1, 8).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({ fog: false, depthWrite: false }),
-    20000,
-  )
-  const ribbons = new T.InstancedMesh(
-    new T.BoxGeometry(),
-    new T.MeshBasicMaterial({ fog: false, depthWrite: false }),
-    20000,
-  )
-  ribbons.frustumCulled = false
-  ribbons.count = 0
-  scene.add(ribbons)
-  let jam = []
-  markers.frustumCulled = false
-  markers.count = 0
-  scene.add(markers)
-  const m = new T.Matrix4(),
-    ink = new T.Color()
-  let level = 0
   function spawn(road, d, lane, reading) {
     const speed = reading ? reading.speed / 3.6 : road.kind === 21 ? 16 : 27
     const car = {
@@ -172,38 +150,10 @@ export function motorways(scene, items, state) {
   return (view, dt, draw, targets) => {
     const { x, z, d } = view
     elapsed += dt
-    const band = Math.round(Math.log2(d) * 5)
     const changed = last !== state.ndw
     if (changed) {
       last = state.ndw
       find = observations(last)
-      jam = slowSections(last || [])
-    }
-    ribbons.visible = markers.visible = !!(state.traffic && state.car && last && d > 920)
-    if (markers.visible && (changed || band !== level || !markers.count)) {
-      level = band
-      markers.count = 0
-      const w = clamp(d * 0.0023, 15, 820)
-      ribbons.count = 0
-      for (const { a, b, l, angle } of jam) {
-        const x = (a.x + b.x) * 0.5,
-          z = (a.z + b.z) * 0.5
-        m.makeRotationY(-angle)
-          .scale(new T.Vector3(l, 0.6, w * 0.84))
-          .setPosition(x, d > 12200 ? 1 : elevationAt(x, z) + 3, z)
-        ribbons.setMatrixAt(ribbons.count, m)
-        ribbons.setColorAt(ribbons.count++, ink.setHex(Math.max(a.speed, b.speed) < 35 ? 0xdb3c2b : 0xef9127))
-      }
-      ribbons.instanceMatrix.needsUpdate = true
-      if (ribbons.instanceColor) ribbons.instanceColor.needsUpdate = true
-      for (const row of last) {
-        if (!row.flow || row.speed >= 70) continue
-        m.makeScale(w, 1, w).setPosition(row.x, w * 0.36 + (d > 12200 ? 0 : elevationAt(row.x, row.z)), row.z)
-        markers.setMatrixAt(markers.count, m)
-        markers.setColorAt(markers.count++, ink.setHex(row.speed < 35 ? 0xe13527 : 0xff9928))
-      }
-      markers.instanceMatrix.needsUpdate = true
-      if (markers.instanceColor) markers.instanceColor.needsUpdate = true
     }
     if (!state.car || d > 3800) return
     if (!anchor || Math.hypot(anchor.x - x, anchor.z - z) > 410) {
@@ -230,10 +180,24 @@ export function motorways(scene, items, state) {
         r.nextSpawn = elapsed + (reading ? clamp((lanes * 3600) / reading.flow, 1.3, 25) : r.interval)
       }
     }
-    const occupied = new Set()
+    // Keep headway in metres, including across 8 m cell boundaries.
+    const lanes = new Map()
+    for (const c of cars) {
+      const k = c.road.seed + ':' + c.lane
+      if (!lanes.has(k)) lanes.set(k, [])
+      lanes.get(k).push(c)
+    }
+    for (const lane of lanes.values()) {
+      lane.sort((a, b) => a.d - b.d)
+      for (let j = 0; j < lane.length; j++) {
+        const c = lane[j],
+          ahead = lane[j + 1]
+        c.clearance = ahead ? ahead.d - c.d - (ahead.color === 8 || c.color === 8 ? 11.2 : 6.25) : Infinity
+      }
+    }
     for (let i = cars.length - 1; i >= 0; i--) {
       const car = cars[i]
-      if (!active.has(car.road) || !proceed(car, car.speed * dt)) {
+      if (!active.has(car.road) || !proceed(car, Math.max(0, Math.min(car.clearance, car.speed * dt)))) {
         cars[i] = cars.at(-1)
         cars.pop()
         continue
@@ -245,9 +209,7 @@ export function motorways(scene, items, state) {
       }
       const reading = car.reading
       const desired = (reading ? reading.speed / 3.6 : 27) * (1 - car.lane * 0.055)
-      const ahead = r.seed + ';' + car.lane + ';' + Math.floor(car.d / 8)
-      const busy = occupied.has(ahead)
-      occupied.add(ahead)
+      const busy = car.clearance < car.speed * 0.63
       car.speed += clamp(
         (busy ? 0 : Math.min(desired, r.kind === 21 ? 19 : 36)) - car.speed,
         -4 * dt,
@@ -267,7 +229,7 @@ export function motorways(scene, items, state) {
       const start = r.incoming ? 1 : car.d / 16
       const end = r.next.length ? 1 : (r.path.length - car.d) / 20
       p.scale = clamp(Math.min(start, end), 0.01, 1)
-      draw.place('car' + car.color, p, p.angle)
+      if (draw.place(car.id % 21 === 5 ? 'motor' : 'car' + car.color, p, p.angle) === false) continue
       targets.set('road' + car.id, {
         ...p,
         kind: 'car',

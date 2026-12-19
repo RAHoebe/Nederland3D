@@ -8,6 +8,7 @@ __pycache__/
 *.blend[0-9]*
 
 Nederland3D-offline.html
+Nederland3D-sim.html
 
 # Personal activities never belong in the repository.
 *.fit

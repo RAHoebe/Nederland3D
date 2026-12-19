@@ -206,17 +206,6 @@ h1 span {
   left: var(--pad);
   bottom: 172px;
 }
-#info {
-  top: var(--pad);
-  left: 50%;
-  transform: translateX(-50%);
-  gap: 12px;
-  padding-left: 17px;
-}
-#info strong {
-  display: block;
-  font-size: 16px;
-}
 #subtitle {
   display: block;
   color: #50706c;
@@ -311,9 +300,6 @@ form input {
   #camera {
     bottom: 104px;
   }
-  #info {
-    top: 98px;
-  }
 }
 @media (max-width: 600px) {
   :root {
@@ -368,11 +354,6 @@ form input {
   #camera {
     bottom: 94px;
   }
-  #info {
-    top: 77px;
-    width: max-content;
-    max-width: 94vw;
-  }
 }
 @media (max-height: 500px) {
   :root {
@@ -390,9 +371,6 @@ form input {
   #views {
     bottom: 26px;
     left: 55%;
-  }
-  #info {
-    top: 9px;
   }
 }
 #locate {
@@ -649,7 +627,7 @@ form input {
   content: '';
   display: inline-block;
   width: 23px;
-  border-top: 4px solid #d26028;
+  border-top: 4px solid #a19883;
   margin: 0 10px 3px 0;
 }
 #legend span:nth-child(2):before {
@@ -793,23 +771,34 @@ body:has(#info:not([hidden])) #location {
   }
 }
 
-#journey {
+#detailsPane {
+  top: calc(var(--pad) + 64px);
+  right: var(--pad);
+  width: min(358px, 100vw - 2 * var(--pad));
+  max-height: max(130px, 100dvh - 322px);
   display: grid;
-  gap: 6px;
-  top: 104px;
-  left: var(--pad);
-  width: min(310px, 86vw);
-  max-height: calc(100dvh - 222px);
-  overflow: auto;
-  padding: 17px;
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: 8px;
+  z-index: 2;
 }
-#journey .cross {
-  position: absolute;
-  right: 5px;
-  top: 7px;
-  font-size: 23px;
+#detailsPane:has(#info[hidden] + #journey[hidden]) { display: none }
+.detailHeading { display: flex; align-items: center; padding-left: 9px }
+#title { flex: 1; font-weight: 1000; font-size: 16px; overflow-wrap: anywhere }
+#foldInfo { background: #e4f2ee; color: var(--sea) }
+#foldInfo:hover { background: #cde7de }
+#foldInfo[aria-expanded="false"] svg { transform: rotate(180deg) }
+#detailBody { overflow: auto; overscroll-behavior: contain; padding: 0 9px 7px; overflow-wrap: anywhere }
+#detailsPane:has(#detailBody[hidden]) { width: fit-content; max-width: min(358px, 100vw - 2 * var(--pad)) }
+#detailsPane:has(#detailBody[hidden]) #title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 15px }
+#journey { display: grid; gap: 6px }
+@media (max-width: 700px), (max-height: 570px) {
+  #detailsPane { top: calc(var(--pad) + 59px); max-height: 44dvh }
+  /* connected */ body:has(#detailsPane #info:not([hidden]), #detailsPane #journey:not([hidden])) #garmin { display: none } /* end connected */
 }
-#journey button:not(.cross) {
+#busCalls { display:grid; gap:4px; margin-top:10px; padding-top:8px; border-top:1px solid #d5e1dc }
+#busCalls strong { font-size:14px; padding-bottom:3px }
+#busCalls button,
+#journey button {
   text-align: left;
   justify-content: flex-start;
   padding: 9px 10px;
@@ -817,17 +806,14 @@ body:has(#info:not([hidden])) #location {
   min-height: 36px;
   font-size: 14px;
 }
-#journey button:not(.primary):not(.cross) {
+#busCalls button,
+#journey button:not(.primary) {
   background: #08766e12;
 }
-#journey button:not(.cross):hover {
+#busCalls button:hover,
+#journey button:hover {
   background: #08766e;
   color: white;
-}
-.journeyTitle {
-  font-size: 18px;
-  font-weight: 900;
-  padding-right: 25px;
 }
 .journeySub {
   font-size: 13px;
@@ -872,76 +858,8 @@ body:has(#info:not([hidden])) #location {
 .moods select:nth-child(2) {
   flex: 1.55;
 }
-@media (max-width: 670px) {
-  #journey {
-    top: auto;
-    bottom: 78px;
-    max-height: 36vh;
-    left: 10px;
-    width: calc(100vw - 20px);
-  }
-}
 
-#voorzieningen {
-  border-block: 1px solid #799c9555;
-  padding: 10px 0;
-  margin: 6px 0;
-}
-#voorzieningen summary {
-  font-weight: 800;
-  cursor: pointer;
-}
-#poiCount {
-  color: #14796f;
-  margin-left: 12px;
-}
-#voorzieningen fieldset {
-  margin: 12px 0;
-  border: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(151px, 1fr));
-  gap: 5px;
-}
-#voorzieningen legend {
-  font-weight: 800;
-  padding: 0 0 5px;
-}
-#voorzieningen label {
-  display: flex;
-  align-items: center;
-  font-size: 14px;
-  cursor: pointer;
-  gap: 6px;
-}
-#voorzieningen input {
-  width: 16px;
-  height: 16px;
-  accent-color: #057368;
-}
-#pois {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-#pois button {
-  position: absolute;
-  pointer-events: auto;
-  color: white;
-  display: block;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.35;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 154px;
-  border-radius: 12px;
-  padding: 4px 10px;
-  border: 1.6px solid white;
-  box-shadow: 0 2px 6px #14353847;
-}
+
 #windPanel {
   font-size: 13px;
   display: grid;
@@ -975,11 +893,13 @@ body:has(#info:not([hidden])) #location {
   }
 }
 
+/* connected */
 #garmin {
   left: var(--pad);
   top: calc(var(--pad) + 77px);
   display: grid;
-  grid-template-columns: auto auto 34px;
+  grid-template-columns: minmax(0, 1fr) 34px;
+  width: 212px;
   gap: 3px;
   padding: 5px;
   border-radius: 16px;
@@ -1041,9 +961,6 @@ body:has(#info:not([hidden])) #location {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
-body:has(#journey:not([hidden])) #garmin {
-  display: none;
-}
 @media (max-width: 680px) {
   #garmin {
     top: 124px;
@@ -1064,4 +981,127 @@ body:has(#journey:not([hidden])) #garmin {
     left: auto;
     right: var(--pad);
   }
+}
+
+#garmin #tracks {
+  width: 100%;
+  max-width: 100%;
+  font-size: 12px;
+}
+#garmin #gStop {
+  background: #a83929;
+  color: white;
+  border-radius: 10px;
+}
+#garmin #gStop:hover {
+  background: #852f23;
+}
+#garmin #gRide {
+  padding: 3px 1px;
+  gap: 4px;
+  justify-content: space-between;
+}
+#garmin #gRide > * {
+  padding: 0 5px;
+}
+#garmin #gProgress {
+  padding: 0;
+}
+#garmin #gKm {
+  margin: 2px 6px 0;
+}
+#garmin #gSpeed {
+  width: 53px;
+  padding: 0 1px;
+}
+#gFind {
+  width: min(555px, 94vw);
+  max-height: 85dvh;
+}
+#gFind input,
+#gFind select {
+  font: inherit;
+  width: 100%;
+  min-width: 0;
+  background: #f4f6ed;
+  border: 1px solid #d5e5de;
+  color: var(--ink);
+  border-radius: 11px;
+  padding: 9px;
+}
+.gFilters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(131px, 1fr));
+  gap: 7px;
+  margin: 12px 0;
+}
+.gFilters label,
+#gTotal {
+  font-size: 13px;
+  font-weight: 800;
+}
+#gResults {
+  max-height: 43dvh;
+  overflow: auto;
+}
+#gResults button {
+  display: block;
+  width: 100%;
+  height: auto;
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding: 10px;
+}
+#gResults small {
+  display: block;
+  color: #50706a;
+  font-size: 13px;
+}
+#gResults button:nth-child(odd) {
+  background: #e8f3ec;
+}
+#prefTabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid #cfe0da;
+  padding-bottom: 9px;
+  margin-bottom: 12px;
+}
+#prefTabs button[aria-pressed='true'] {
+  background: var(--sea);
+  color: white;
+}
+#linksFrame {
+  width: 100%;
+  height: min(68dvh, 780px);
+  border: 0;
+}
+@media (max-width: 680px) {
+  #garmin {
+    width: 192px;
+  }
+  #garmin #tracks {
+    font-size: 11px;
+  }
+}
+
+/* end connected */
+#trainCalls { margin-top:10px; border-top:1px solid #d5e1dc; padding-top:8px; font-size:14px }
+#trainCalls small { display:block; font-size:12px; color:#486769; margin:4px 0 }
+.callingAt { font-variant-numeric:tabular-nums }
+.callingAt div { display:grid; grid-template-columns:68px 1fr auto; gap:5px; font-size:13px; padding:4px 4px 4px 0; font-variant-numeric:tabular-nums }
+.callingAt span:first-child { color:#00776b }
+.callingAt span:last-child { color:#526869 }
+
+#releaseTag {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 4px;
+  padding: 3px 9px;
+  border-radius: 12px;
+  color: var(--sea);
+  background: #e4f2ee;
+  font-size: 13px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
 }

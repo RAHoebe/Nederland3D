@@ -84,7 +84,9 @@ export function sources(state, view) {
   for (const feed of ['ov', 'ndw', 'trains'])
     saved[feed] = reserve(state, feed, (time, stale) => {
       const text = !time
-        ? 'tijdelijk niet beschikbaar · simulatie'
+        ? feed === 'trains' && state.expectNS
+          ? 'geen actuele posities'
+          : 'tijdelijk niet beschikbaar · simulatie'
         : stale
           ? 'laatste meting ' + stamp(time) + ' · verouderd'
           : state[feed].length +
@@ -217,7 +219,7 @@ export function sources(state, view) {
       boards(token)
     } catch {
       if (token !== attempt) return
-      saved.trains.fail()
+      if (!saved.trains.fail()) ns('NS · positiefeed niet beschikbaar · probeer opnieuw over 20 s')
     }
     schedule('trains', () => positions(token), 20000)
   }
@@ -225,6 +227,7 @@ export function sources(state, view) {
     controller?.abort()
     attempt++
     clearTimeout(timers.trains)
+    state.expectNS = false
     saved.trains.stop()
     cache.clear()
     state.trains = state.platforms = state.valley = null
@@ -239,7 +242,9 @@ export function sources(state, view) {
       ns('Voeg een NS-sleutel toe voor actuele treinposities.')
       return
     }
+    state.expectNS = true
     controller = new AbortController()
+    state.getStops = (nr) => extensionRequest('journey' + nr, controller.signal)
     ns('NS · ophalen…')
     saved.trains.start()
     positions(attempt)
@@ -298,12 +303,16 @@ export function sources(state, view) {
     const data = e.data
     if (data?.type === 'nederland3d-rail-result') pending.get(data.id)?.(data.result)
     if (data?.type === 'nederland3d-rail-state') {
+      if (available && data.available && !data.changed) return
       available = !!data.available
       byId('manageNS').hidden = false
       byId('nsHelp').textContent = available
         ? 'NS-sleutel lokaal bewaard in de extensie.'
         : 'Voeg je sleutel toe via de extensie.'
-      if (initialized) syncNS()
+      if (initialized) {
+        if (!state.auto && choice?.on !== false && document.documentElement.dataset.verkeer) switchMode(true)
+        else syncNS()
+      }
     }
     if (data?.type !== 'nederland3d-data' || !pendingFeeds.delete(data.feed)) return
     const { feed, result } = data
@@ -331,7 +340,8 @@ export function sources(state, view) {
   })
   function persist() {
     try {
-      localStorage.setItem(pref, JSON.stringify({ on: state.auto, selected: names.filter(check) }))
+      choice = { on: state.auto, selected: names.filter(check) }
+      localStorage.setItem(pref, JSON.stringify(choice))
     } catch {}
   }
   function switchMode(on) {
@@ -360,19 +370,19 @@ export function sources(state, view) {
       else if (name === 'ov' || name === 'ndw') ask(name)
       else state[name + 'Refresh']()
     }
-  window.addEventListener(
-    'load',
-    () => {
-      try {
-        choice = JSON.parse(localStorage.getItem(pref))
-      } catch {}
-      if (Array.isArray(choice?.selected))
-        for (const feed of names) byId(feed + 'Live').checked = choice.selected.includes(feed)
-      initialized = true
-      switchMode(choice?.on ?? true)
-    },
-    { once: true },
-  )
+  function initialize() {
+    if (initialized) return
+    try {
+      choice = JSON.parse(localStorage.getItem(pref))
+    } catch {}
+    if (Array.isArray(choice?.selected))
+      for (const feed of names) byId(feed + 'Live').checked = choice.selected.includes(feed)
+    initialized = true
+    window.postMessage({ type: 'nl3d-check-ns' }, '*')
+    switchMode(choice?.on ?? true)
+  }
+  if (document.readyState === 'complete') initialize()
+  else window.addEventListener('load', initialize, { once: true })
   let lastCode,
     lastCheck = 0
   setInterval(() => {

@@ -1,3 +1,4 @@
+import { objectsAt } from './objectData.js'
 import * as T from 'three'
 import { gunzipSync, strFromU8 } from 'fflate'
 import { officeMaterial, historicMaterial } from './facades.js'
@@ -5,7 +6,12 @@ import { painted, windowGlass } from './geometry.js'
 
 export function roofData(key) {
   const bin = globalThis.nlBouw?.[key]
-  return bin ? JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob(bin), (c) => c.charCodeAt(0))))) : []
+  const rows = bin
+    ? JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob(bin), (c) => c.charCodeAt(0)))))
+    : []
+  const clinics = objectsAt(key).clinics
+  if (!clinics) return rows
+  return [...rows.filter(([i]) => !clinics.some(([id]) => id === i)), ...clinics]
 }
 function contour(coords, x, z) {
   const ring = []
@@ -57,10 +63,56 @@ function facade(b, edge, kind, tint, industrial, old) {
   const box = (col, y, w, d, hgt, mat) => b.box(col, a, y, c, w, hgt, d, angle, mat)
   const simple = industrial || kind === 5 || kind === 4
   const glazed = kind === 2
-  const wall = simple || glazed || l < 2.6 ? undefined : old ? historicMaterial : officeMaterial
+  const wall = simple || glazed || kind === 7 || l < 2.6 ? undefined : old ? historicMaterial : officeMaterial
   box(tint, base + tall / 2, l + 0.05, 0.17, tall, wall)
   if (l > 2) box(old ? ivory : steel, h + 0.06, l + 0.07, 0.25, 0.18)
+  if (kind === 7 && l > 2.8 && tall >= 3) {
+    // Hospital wings have long ribbon windows, also above the lower roofs.
+    const count = Math.max(1, Math.round(tall / 3.95))
+    for (let i = 0; i < count; i++) {
+      const y = base + ((i + 0.53) * tall) / count
+      box(
+        i === 0 && !base ? 0x417383 : 0x48677a,
+        y,
+        l - 0.62,
+        0.225,
+        Math.min(2.1, (tall / count) * 0.52),
+        windowGlass,
+      )
+      box(ivory, y - 1.08, l - 0.52, 0.31, 0.18)
+    }
+    for (let i = 3.45; i < l - 1; i += 3.45) {
+      const off = i - l / 2
+      b.box(
+        0xc9c5b8,
+        a + off * Math.cos(angle),
+        base + tall * 0.5,
+        c + off * Math.sin(angle),
+        0.23,
+        tall,
+        0.29,
+        angle,
+      )
+    }
+    if (!base && l > 12) box(0x367787, h - 0.51, l, 0.32, 0.36)
+    return
+  }
   if (l < 6 || tall < 3 || base > 0) return
+  if (kind === 5) {
+    box(steel, h * 0.21, l, 0.21, 0.23)
+    for (let i = 3; i < l; i += 5)
+      b.box(
+        steel,
+        a + (i - l / 2) * Math.cos(angle),
+        h * 0.5,
+        c + (i - l / 2) * Math.sin(angle),
+        0.14,
+        h,
+        0.26,
+        angle,
+      )
+    return
+  }
   if (simple) {
     box(
       kind === 4 ? 0x569eaa : glass,
@@ -121,6 +173,12 @@ function opening(b, wall, kind) {
   }
   put(tint, 0, y, 1, 6.7, 0.49, 2.4)
   put(0xbda993, 0, 0.115, 1.47, 6.9, 0.18, 2.87)
+  if (kind === 7) {
+    put(0x126b77, 0, y + 0.04, 2.1, 11.1, 0.65, 4.6)
+    put(0x136b78, 0, y + 1.91, 0.4, 3.8, 3.25, 0.25)
+    for (const side of [-1, 1]) put(ivory, side * 0.73, y + 1.92, 0.59, 0.33, 1.97, 0.16)
+    put(ivory, 0, y + 1.92, 0.59, 1.7, 0.35, 0.16)
+  }
   if (kind === 3) {
     put(0xa6a7a5, 3.8, 4, 1, 0.11, 8, 0.11)
     for (let i = -1; i <= 1; i++)
@@ -139,7 +197,7 @@ export function civicBuildings(rows, getTile, blocks, skip, traits = [], home = 
   for (const [i, x, z, tag, parts] of rows) {
     if (skip.has(i) || !blocks[i]) continue
     const info = traits[i] || {}
-    if (info.home || [8, 13, 15, 17].includes(info.kind)) continue
+    if (tag !== 7 && (info.home || [8, 13, 15, 17].includes(info.kind))) continue
     const { tops, edges } = sections(x, z, parts)
     if (!tops.length) continue
     const kind = tag || { 5: 7, 6: 1, 7: 5, 9: 6 }[info.kind] || 0

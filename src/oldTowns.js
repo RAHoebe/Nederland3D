@@ -290,7 +290,7 @@ export function specialBlock(t, b, info) {
     for (let j = 0; j < n; j++) {
       const u = ((j + 0.5 - n * 0.5) * l) / n
       if (shed) {
-        add('box', glass, u, h * 0.76, v, (l / n) * 0.87, 0.96, 0.16)
+        if (kind !== 7) add('box', glass, u, h * 0.76, v, (l / n) * 0.87, 0.96, 0.16)
         if (j % 3 === 0) add('box', 0x485763, u, 1.96, v, Math.min((l / n) * 0.79, 4.2), 3.88, 0.21)
       } else if (!historic && (kind === 4 || kind === 10)) {
         for (let k = 1; k < Math.min(16, h / 3.2); k++) {

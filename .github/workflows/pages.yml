@@ -1,0 +1,39 @@
+name: Publiceer de simulatie
+on: workflow_dispatch
+permissions: {}
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Download uitsluitend de simulatie uit de nieuwste stabiele release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir public
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern Nederland3D-sim.html --output public/index.html
+          grep -Fq 'content="Nederland3D-sim"' public/index.html
+          grep -Fq "connect-src 'none'" public/index.html
+          if grep -Fq 'id="garmin"' public/index.html; then exit 1; fi
+          sha256sum public/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

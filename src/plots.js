@@ -15,6 +15,7 @@ export function available(tx, tz) {
     if (loaded.delete(k)) loaded.add(k)
     return true
   }
+  if (typeof __SIM_ONLY__ !== 'undefined' && __SIM_ONLY__) return true
   if (!requested.has(k)) {
     requested.add(k)
     const s = document.createElement('script')

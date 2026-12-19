@@ -5,30 +5,32 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="application-name" content="Nederland3D">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src https://gateway.apiportal.ns.nl https://api.pdok.nl https://api.open-meteo.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'unsafe-inline'; worker-src blob:; frame-src chrome-extension:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src https://gateway.apiportal.ns.nl https://api.pdok.nl https://api.open-meteo.com">
 <title>Nederland3D · Spoor en stad</title>
 <style>/*STYLE*/</style>
 </head>
 <body>
 <canvas id="view" aria-label="3D-kaart van Nederland. Sleep om te verplaatsen, sleep met de rechtermuisknop om te draaien en kantelen. Scroll om te zoomen."></canvas>
 <div id="loading">Nederland3D wordt opgebouwd…</div>
-<aside id="journey" class="float" hidden aria-live="polite"></aside>
-<div id="pois"></div><div id="labels"></div>
-<div class="float" id="legend" hidden><span>Snelweg</span><span>Spoor</span><span id="legendTrains" hidden>NS live</span></div>
+
+<div id="labels"></div>
+<div class="float" id="legend" hidden><span>Snelweg</span><span>Spoor</span><!-- connected --><span id="legendTrains" hidden>NS live</span><!-- end connected --></div>
 <div class="float" id="location"><button id="area" title="Kies een plaats">Nederland</button><span id="scale"></span></div>
 <header class="float">
   <svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="14" fill="#08766e"/><path d="M6 22 17 11l8 7 5-4 7 7-11 10-10-6-5 3z" fill="#aff190"/><path d="M6 22v6l10 6 10-3-10-6-5 3z" fill="#ffb747"/><path d="m6 22 10 5 10-6 10 3" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="27" cy="10" r="4" fill="#ffb448"/></svg>
   <div><h1>Nederland<span>3D</span></h1><div id="status">Simulatie</div></div>
 </header>
-<div class="float" id="garmin" aria-label="Garmin Connect">
+<!-- connected --><div class="float" id="garmin" aria-label="Garmin Connect">
   <button id="density" aria-pressed="false" title="Garmin · toon vaak afgelegde routes"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="5" cy="17" r="2.5"/><circle cx="19" cy="7" r="2.5"/><path d="M7.5 17H16a3 3 0 0 0 0-6H8a3 3 0 1 1 0-6h3"/></svg>Track density</button>
-  <button id="gLoad" title="Laad mijn laatste tien activiteiten">Garmin ▾</button>
-  <select id="tracks" hidden aria-label="Laatste tien Garmin-tracks"></select>
-  <button id="gOptions" title="Garmin instellen in de extensie" aria-label="Garmin instellen">⚙</button>
-  <div id="gRide" hidden><button id="gPlay">▶ Volg</button><select id="gSpeed" aria-label="Afspeelsnelheid"><option value="1">1×</option><option value="3" selected>3×</option><option value="6">6×</option><option value="12">12×</option></select><button id="gStop" aria-label="Volgen stoppen" title="Volgen stoppen">■</button><output id="gKm"></output><progress id="gProgress" max="1" value="0"></progress></div>
+
+
+  <button id="gOptions" title="Instellingen · Garmin en NS" aria-label="Garmin instellen">⚙</button>
+  <button id="gLoad">Garmin ▾</button><select id="tracks" hidden aria-label="Recente Garmin-tracks"></select>
+  <button id="gSearch" aria-label="Tracks zoeken" title="Tracks zoeken"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg></button>
+  <div id="gRide"  hidden><button id="gPlay">▶ Volg</button><select id="gSpeed" aria-label="Afspeelsnelheid"><option value="1">1×</option><option value="3" selected>3×</option><option value="6">6×</option><option value="12">12×</option><option value="16">16×</option><option value="20">20×</option></select><button id="gStop" aria-label="Volgen stoppen" title="Volgen stoppen">■ Stop</button><output id="gKm"></output><progress id="gProgress" max="1" value="0"></progress></div>
   <div id="gKeyScale" hidden><span>1</span><i></i><span>100+ ritten</span></div>
   <div id="gNote" hidden role="status"></div>
-</div>
+</div><!-- end connected -->
 <nav class="float" id="views" aria-label="Camerastand">
   <button id="station" data-icon="train" aria-pressed="true">Station</button>
   <button id="city" data-icon="city">Centrum</button>
@@ -62,37 +64,57 @@
   <button id="minus" data-icon="minus" aria-label="Uitzoomen" title="Uitzoomen"></button>
 </div>
 <div id="routeLabels"></div>
-<div id="info" class="float" hidden><div><strong id="title"></strong><small id="subtitle"></small></div><button id="dismiss" data-icon="close" aria-label="Sluiten"></button></div>
+<aside id="detailsPane" class="float" aria-labelledby="title">
+  <div class="detailHeading">
+    <strong id="title"></strong>
+    <button id="foldInfo" aria-expanded="true" aria-controls="detailBody" aria-label="Informatie inklappen" title="Informatie inklappen">
+      <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l6-6 6 6"/></svg>
+    </button>
+    <button id="dismiss" data-icon="close" aria-label="Informatie sluiten" title="Informatie sluiten"></button>
+  </div>
+  <div id="detailBody">
+    <div id="info" hidden><small id="subtitle"></small><div hidden id="trainCalls"></div><div hidden id="busCalls"></div></div>
+    <div id="journey" hidden aria-live="polite"></div>
+  </div>
+</aside>
 <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap-bijdragers</a>
-<dialog id="places" aria-labelledby="placesTitle">
+<!-- connected --><dialog id="gFind" aria-labelledby="gFindTitle">
+ <div class="row"><h2 id="gFindTitle">Garmin-tracks</h2><button data-icon="close" id="gClose" aria-label="Sluiten"></button></div>
+ <input id="gTerm" type="search" placeholder="Zoek op titel, activiteit of datum…" aria-label="Titel, activiteit of datum">
+ <div class="gFilters"><label>Van<input type="date" id="gFrom"></label><label>Tot en met<input type="date" id="gUntil"></label><label>Activiteit<select id="gType"><option value="">Alle typen</option></select></label></div>
+ <div class="row"><span id="gTotal" role="status"></span><button id="gClear">Wis filters</button></div>
+ <div id="gResults"></div><button id="gMore" hidden>Meer resultaten</button>
+</dialog><!-- end connected -->
+<dialog id="places"  aria-labelledby="placesTitle">
   <div class="row"><h2 id="placesTitle">Verken Nederland</h2><button id="exitPlaces" data-icon="close" aria-label="Sluiten"></button></div>
   <input id="filter" type="search" placeholder="Zoek plaats, halte, straat, adres of coördinaten…" aria-label="Zoek in heel Nederland">
   <details id="favorites"><summary>Mijn favorieten</summary>
   <form id="savePlace"><input id="spotName" maxlength="46" placeholder="Naam voor dit uitzicht" aria-label="Naam voor dit uitzicht"><button class="primary">Bewaren</button></form>
   <div id="savedPlaces"></div><small id="saveHint">Kies ★ voor je startbeeld. Je favorieten staan alleen in deze browser.</small>
   </details>
-  <details id="voorzieningen"><summary>Voorzieningen <small id="poiCount"></small></summary><small>Vink lagen aan om plekken op de kaart te zien. Zoom in voor meer namen.</small></details>
-  <button type="button" id="lookup" hidden>Zoek adres of postcode online bij PDOK</button>
-  <div id="onlineResults" aria-live="polite"></div>
+<!-- connected -->  <button type="button" id="lookup" hidden>Zoek adres of postcode online bij PDOK</button>
+  <div id="onlineResults" aria-live="polite"></div><!-- end connected -->
   <div id="options"></div>
   <div id="moreResults" aria-live="polite"></div>
 </dialog>
 <dialog id="panel" aria-labelledby="heading">
-  <div class="row"><h2 id="heading">Databronnen</h2><button id="close" data-icon="close" aria-label="Sluiten"></button></div>
-  <div class="mode"><button class="primary" id="extension" aria-pressed="false">Volg aangevinkte bronnen</button>
-    <p id="helper">Laad de Nederland3D-extensie en sta toegang tot bestands-URL’s toe voor live gegevens.</p></div>
+  <div class="row"><h2 id="heading">Instellingen <span id="releaseTag">RELEASE_TAG</span></h2><button id="close" data-icon="close" aria-label="Sluiten"></button></div>
+<!-- connected -->  <div id="prefTabs"><button id="mainTab" aria-pressed="true">Kaart en bronnen</button><button id="linkTab" aria-pressed="false">Garmin en NS</button></div>
+  <section id="gPrefs" hidden><p id="gHelp">Laad de Nederland3D-extensie en geef toegang tot bestands-URL’s om Garmin en NS te koppelen.</p><iframe hidden id="linksFrame" title="Garmin en NS instellen"></iframe></section><!-- end connected -->
+  <div id="mainPrefs"><!-- connected --><div class="mode"><button class="primary" id="extension" aria-pressed="false">Volg aangevinkte bronnen</button>
+    <p id="helper">Laad de Nederland3D-extensie en sta toegang tot bestands-URL’s toe voor live gegevens.</p></div><!-- end connected -->
   <div class="columns"><div>
-    <section>
+<!-- connected -->    <section>
       <h3>Openbaar vervoer</h3>
       <label class="remember"><input id="trainsLive" type="checkbox" checked>Treinen en stations · NS</label>
       <p id="railStatus" role="status">Treinen · simulatie</p>
       <p id="boardStatus"></p>
       <div id="tripBox" hidden><p id="trip"></p></div>
       <p id="nsHelp">Bewaar je eigen NS-sleutel via de extensie.</p>
-      <button hidden id="manageNS">NS-sleutel beheren in extensie ↗</button>
+      <button hidden id="manageNS">NS-sleutel beheren</button>
       <label class="remember"><input id="ovLive" type="checkbox" checked>Bus, tram en metro · OVapi</label>
       <p id="ovStatus" role="status">OV · simulatie</p>
-    </section>
+    </section><!-- end connected -->
     <section>
       <h3>Licht en landschap</h3>
       <div class="moods"><select id="lightMode" aria-label="Licht"><option value="day">Dag</option><option value="twilight">Schemering</option><option value="night">Nacht</option></select>
@@ -101,13 +123,13 @@
 <label id="windPanel"><span id="windStatus">Wind uit 225° · simulatie</span><select id="windAngle" aria-label="Gesimuleerde wind uit richting"><option value="0.0">N · 0.0°</option><option value="22.5">NNO · 22.5°</option><option value="45.0">NO · 45.0°</option><option value="67.5">ONO · 67.5°</option><option value="90.0">O · 90.0°</option><option value="112.5">OZO · 112.5°</option><option value="135.0">ZO · 135.0°</option><option value="157.5">ZZO · 157.5°</option><option value="180.0">Z · 180.0°</option><option value="202.5">ZZW · 202.5°</option><option value="225.0" selected>ZW · 225.0°</option><option value="247.5">WZW · 247.5°</option><option value="270.0">W · 270.0°</option><option value="292.5">WNW · 292.5°</option><option value="315.0">NW · 315.0°</option><option value="337.5">NNW · 337.5°</option></select></label>
       <label class="remember"><input type="checkbox" checked id="waves">Bewegend water</label>
       <label class="remember"><input type="checkbox" checked id="ferries">Veren · dienstregeling en simulatie</label>
-      <label class="remember"><input type="checkbox" checked id="traffic">Vertraging op de snelweg</label>
+
       <h3>Voertuiglabels</h3>
       <label class="remember"><input type="checkbox" id="trainLabels">Treinen</label>
       <label class="remember"><input type="checkbox" id="busLabels">Bussen, trams en metro’s</label>
     </section>
   </div><div>
-    <section>
+<!-- connected -->    <section>
       <h3>Snelwegen, water en lucht</h3>
       <label class="remember"><input id="ndwLive" type="checkbox" checked>Verkeersdrukte · NDW</label>
       <p id="ndwStatus" role="status">Snelwegen · simulatie</p>
@@ -117,7 +139,7 @@
       <small id="attribution"></small>
       <label class="remember"><input type="checkbox" id="flightsLive">Vliegtuigen · OpenSky</label>
       <p id="flightsStatus">OpenSky · simulatie</p>
-    </section>
+    </section><!-- end connected -->
     <section>
       <h3>In beeld</h3>
       <div class="extraLayers">
@@ -130,9 +152,9 @@
   <section>
     <details><summary>Bediening en kaartbronnen</summary>
     <p>Sleep om de kaart te verplaatsen. Draai en kantel met de rechtermuisknop of met twee vingers. Zoom met het muiswiel of knijp met twee vingers. Klik op een voertuig om het te volgen.</p>
-    <p>Perceelvormen vereenvoudigd uit de <a href="https://www.pdok.nl/introductie/-/article/kadastrale-kaart" target="_blank" rel="noopener">Kadastrale kaart van het Kadaster via PDOK</a>. Maaiveld via AHN4 DTM, beschermde gezichten via Rijksdienst voor het Cultureel Erfgoed. Gestileerde kaart van Nederland met gebouwen en landschap, kust van OpenStreetMap, grens en meren van Natural Earth en wegen en spoor op basis van OpenStreetMap via Geofabrik. Amersfoortse hoogtes op basis van de <a href="https://www.pdok.nl/-/mijlpaal-3d-basisvoorziening-publiceert-gebouwen-en-terreinen-met-hoogtesituatie-2025" target="_blank" rel="noopener">3D Basisvoorziening 2025 van het Kadaster</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Grote gebouwen zijn vereenvoudigd uit <a href="https://3dbag.nl" target="_blank" rel="noopener">3DBAG</a> van de 3D geoinformation research group en 3DGI (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Dakranden, hoogten en gevels zijn bewerkt.</p><p><a target="_blank" rel="noopener" href="https://openwaters.io/ais/">Open Waters</a> · <a target="_blank" rel="noopener" href="https://opensky-network.org/">OpenSky</a> · <a target="_blank" rel="noopener" href="https://gtfs.ovapi.nl/nl/">OVapi, ODbL</a> · NDW · NS · BAG en BRK via PDOK</p></details>
+    <p>Grensgebieden, steden, wegen en rivieren naar Natural Earth. <a target="_blank" rel="noopener" href="https://api.pdok.nl/lv/bgt/ogc/v1/">BGT via PDOK</a> voor de vereenvoudigde dierentuinafrastering. Perceelvormen vereenvoudigd uit de <a href="https://www.pdok.nl/introductie/-/article/kadastrale-kaart" target="_blank" rel="noopener">Kadastrale kaart van het Kadaster via PDOK</a>. Maaiveld via AHN4 DTM, beschermde gezichten via Rijksdienst voor het Cultureel Erfgoed. Gestileerde kaart van Nederland met gebouwen en landschap, kust van OpenStreetMap, grens en meren van Natural Earth en wegen en spoor op basis van OpenStreetMap via Geofabrik. Amersfoortse hoogtes op basis van de <a href="https://www.pdok.nl/-/mijlpaal-3d-basisvoorziening-publiceert-gebouwen-en-terreinen-met-hoogtesituatie-2025" target="_blank" rel="noopener">3D Basisvoorziening 2025 van het Kadaster</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Grote gebouwen zijn vereenvoudigd uit <a href="https://3dbag.nl" target="_blank" rel="noopener">3DBAG</a> van de 3D geoinformation research group en 3DGI (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Dakranden, hoogten en gevels zijn bewerkt.</p><p><a target="_blank" rel="noopener" href="https://openwaters.io/ais/">Open Waters</a> · <a target="_blank" rel="noopener" href="https://opensky-network.org/">OpenSky</a> · <a target="_blank" rel="noopener" href="https://gtfs.ovapi.nl/nl/">OVapi, ODbL</a> · NDW · NS · BAG en BRK via PDOK</p></details>
   </section>
-  </div></div>
+  </div></div></div>
 </dialog>
 <script id="tijden" type="application/octet-stream">TIJD_DATA</script>
 <script id="veren" type="application/octet-stream">VEER_DATA</script>
@@ -144,10 +166,12 @@
 <script id="oevers" type="application/octet-stream">OEVER_DATA</script>
 <script id="waterHints" type="application/octet-stream">WATER_DATA</script>
 <script id="historie" type="application/octet-stream">HISTORIE_DATA</script>
+<script id="parkdetails" type="application/octet-stream">PARKDETAILS_DATA</script>
 <script id="panden" type="application/octet-stream">PANDEN_DATA</script>
 <script id="relief" type="application/octet-stream">RELIEF_DATA</script>
 <script id="busRegion" type="application/octet-stream">REGIONAL_BUS</script>
-<script id="meters" type="application/octet-stream">SENSOR_DATA</script>
+<script id="trainSchedule" type="application/octet-stream">TREIN_DATA</script>
+<!-- connected --><script id="meters" type="application/octet-stream">SENSOR_DATA</script><!-- end connected -->
 <script id="horizon" type="application/octet-stream">HORIZON_DATA</script>
 <script id="network" type="application/octet-stream">NETWORK_DATA</script>
 <script id="cells" type="application/json">REGIONAL_CELLS</script>
@@ -157,9 +181,12 @@
 <script id="bushaltes" type="application/octet-stream">BUSHALTE_DATA</script>
 <script id="gazetteer" type="application/octet-stream">GAZETTEER_DATA</script>
 <script id="searchWorker" type="text/plain">ZOEK_CODE</script>
-<script id="feeds" type="text/plain">WORKER_CODE</script>
+<!-- connected --><script id="feeds" type="text/plain">WORKER_CODE</script><!-- end connected -->
 <script id="bouwnamen" type="application/octet-stream">BOUWNAMEN_DATA</script>
 <script src="./kaart/leven.js"></script>
+<script id="grenzen" type="application/json">GRNS_DATA</script>
+<script src="./kaart/objecten.js"></script>
+<script src="./kaart/buurt.js"></script>
 <script src="./kaart/buiten.js"></script>
 <script src="./kaart/streek.js"></script>
 <!-- TUIN_DATA -->

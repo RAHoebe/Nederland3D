@@ -28,7 +28,7 @@ export function localSurfaces(g = []) {
     name === 'wood' ? 12 : name === 'scrub' ? 12.2 : name === 'fairway' ? 13 : name === 'bunker' ? 14.8 : 14,
   ])
 }
-function playArea(b, x, z, r, wildlife) {
+export function playArea(b, x, z, r, wildlife) {
   const pole = (u, v) => b.box(0x946133, x + u, 1.1, z + v, 0.111, 2.1, 0.111)
   const size = Math.max(2.4, Math.min(11, r * 1.35))
   b.add('disc', 0xe8c683, x, 0.137, z, size, 0.05, size)
@@ -172,10 +172,10 @@ function beach(part, r, holes, water, rand, wildlife, clear) {
       f(beachColors[(i + 2) % 5], 0, 2.23, -1.23, 2.59, 0.88, 2.59, 'pine')
       f(0xfff9e9, 0, 2.36, -1.23, 1.95, 0.704, 1.95, 'pine')
     }
-    if (bathers >= 10 || i % 3 !== 0) continue
+    if (bathers >= 3 || i % 7 !== 0) continue
     for (let j = 0; j < 12; j++) {
-      const u = x + Math.sin(j * 2.4) * (7 + j * 2.1),
-        v = z + Math.cos(j * 2.4) * (7 + j * 2.1)
+      const u = x + Math.sin(j * 2.4) * (4 + j * .72),
+        v = z + Math.cos(j * 2.4) * (4 + j * .72)
       if (water(u, v) && water(u + 2, v) && water(u - 2, v) && water(u, v + 2) && water(u, v - 2)) {
         wildlife.push(swimmer(u, v, 0, i))
         bathers++
@@ -296,7 +296,24 @@ export function outdoors(
         break
       }
     }
-    if (kind === 12 && !water(x, z) && !reserved(x, z)) green(part(x, z).basic, x, z, rand, true)
+    if (kind === 12 && !water(x, z) && !reserved(x, z)) {
+      const b = part(x, z).basic
+      b.add('pillar', 0x684d34, x, 3.32, z, 1.3, 6.6, 1.27)
+      for (let j = 0; j < 7; j++) {
+        const a = j * 2.39
+        b.add(
+          'ball',
+          [0x497836, 0x568b3d, 0x7d9f3f][j % 3],
+          x + 3.33 * Math.cos(a),
+          8.65 + rand() * 2.1,
+          z + 3.33 * Math.sin(a),
+          6.8,
+          7.4,
+          6.8,
+        )
+      }
+      b.add('ball', 0x75a444, x, 12, z, 9.3, 8.2, 9.3)
+    }
   }
   if (tx === 2 && (tz === 0 || tz === -1)) schammer(part, rings, rand, water, local.s || [])
   const flags = structures.filter((r) => r[0] === 'flag'),

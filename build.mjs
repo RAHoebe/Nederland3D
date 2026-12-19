@@ -2,7 +2,13 @@ import { build } from 'esbuild'
 import { readFile, writeFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 
+const { version } = JSON.parse(await readFile('package.json', 'utf8'))
+if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Ongeldig kaartversienummer')
+const simulation = process.argv[2] === '--sim'
+const variant = (source) =>
+  simulation ? source.replace(/<!-- connected -->[\s\S]*?<!-- end connected -->/g, '') : source
 const bundle = await build({
+  define: { __SIM_ONLY__: String(simulation) },
   entryPoints: ['src/main.js'],
   bundle: true,
   minify: true,
@@ -32,10 +38,23 @@ const search = await build({
   write: false,
   target: 'es2022',
 })
-const feeds = await readFile('src/feeds.js', 'utf8')
-const css = await readFile('src/style.css', 'utf8')
+const feeds = simulation ? '' : await readFile('src/feeds.js', 'utf8')
+const styles = await readFile('src/style.css', 'utf8')
+const css = simulation ? styles.replace(/\/\* connected \*\/[\s\S]*?\/\* end connected \*\//g, '') : styles
 const plots = JSON.parse(await readFile('kaart/tuin/index.json', 'utf8'))
-const html = (await readFile('src/page.html', 'utf8'))
+let template = variant(await readFile('src/page.html', 'utf8')).replace('RELEASE_TAG', 'v' + version)
+if (simulation) {
+  template = template
+    .replace('content="Nederland3D"', 'content="Nederland3D-sim"')
+    .replace('Nederland3D · Spoor en stad', 'Nederland3D · Simulatie')
+    .replaceAll('Databronnen en instellingen', 'Instellingen')
+    .replace('straat, adres of', 'straat of')
+    .replace(
+      /<meta http-equiv="Content-Security-Policy"[^>]+>/,
+      `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">`,
+    )
+}
+const html = template
   .replace(
     '<!-- TUIN_DATA -->',
     () =>
@@ -45,10 +64,13 @@ const html = (await readFile('src/page.html', 'utf8'))
   )
   .replace('/*STYLE*/', () => css.replace('FONT_DATA', font.toString('base64')))
   .replace('HISTORIE_DATA', (await readFile('data/stadskernen.gz')).toString('base64'))
+  .replace('PARKDETAILS_DATA', (await readFile('data/parkdetails.gz')).toString('base64'))
   .replace('PANDEN_DATA', (await readFile('data/panden.gz')).toString('base64'))
   .replace('RELIEF_DATA', (await readFile('data/relief.gz')).toString('base64'))
+  .replace('TREIN_DATA', (await readFile('data/treinritten.gz')).toString('base64'))
   .replace('TIJD_DATA', (await readFile('data/dienst.gz')).toString('base64'))
   .replace('VEER_DATA', (await readFile('data/veren.gz')).toString('base64'))
+  .replace('GRNS_DATA', (await readFile('data/grensland.gz')).toString('base64'))
   .replace('BOS_DATA', (await readFile('data/bos.gz')).toString('base64'))
   .replace('BOUWNAMEN_DATA', (await readFile('data/bouwnamen.gz')).toString('base64'))
   .replace('RECREATIE_DATA', (await readFile('data/recreatie.gz')).toString('base64'))
@@ -71,10 +93,20 @@ const html = (await readFile('src/page.html', 'utf8'))
   .replace('MAP_DATA', map.toString('base64'))
   .replace('/*BUNDLE*/', () => bundle.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script'))
   .replace('LICENSES', () => licenses.join('\n\n'))
-await writeFile('Nederland3D.html', html)
-console.log('Nederland3D.html', Math.round(Buffer.byteLength(html) / 1024), 'KiB')
-if (process.argv[2] === '--inline') {
-  const dest = process.argv[3] || 'Nederland3D-offline.html'
+// Fail the build if a future feature restores an online dependency in the standalone file.
+if (simulation) {
+  const unexpected = html.match(
+    /chrome-extension:|Garmin|nederland3d-(?:rail|request)|window\.postMessage\(|\bfetch\(|\.src=["']\.\/kaart\//,
+  )
+  if (unexpected || !html.includes("connect-src 'none'") || html.includes('content="Nederland3D"'))
+    throw new Error('Controle simulatieversie mislukt: ' + (unexpected?.[0] ?? 'netwerkbeleid'))
+}
+if (!simulation) {
+  await writeFile('Nederland3D.html', html)
+  console.log('Nederland3D.html', Math.round(Buffer.byteLength(html) / 1024), 'KiB')
+}
+if (simulation || process.argv[2] === '--inline') {
+  const dest = process.argv[3] || (simulation ? 'Nederland3D-sim.html' : 'Nederland3D-offline.html')
   const { open } = await import('node:fs/promises')
   const out = await open(dest, 'w')
   const marker = '<script id="cells" type="application/json">'
@@ -87,12 +119,16 @@ if (process.argv[2] === '--inline') {
     await out.writeFile((first ? '' : ',') + JSON.stringify(name) + ':' + data)
     first = false
   }
+  const objects = await readFile('kaart/objecten.js', 'ascii')
+  const neighbours = await readFile('kaart/buurt.js', 'ascii')
   const district = await readFile('kaart/streek.js', 'ascii')
   const outdoors = await readFile('kaart/buiten.js', 'ascii')
   const life = await readFile('kaart/leven.js', 'ascii')
   const buildingLayer = await readFile('kaart/bouw.js', 'ascii')
   const [before, after] = html
     .slice(html.indexOf('</script>', split))
+    .replace('<script src="./kaart/objecten.js"></script>', () => '<script>' + objects + '</script>')
+    .replace('<script src="./kaart/buurt.js"></script>', () => '<script>' + neighbours + '</script>')
     .replace('<script src="./kaart/buiten.js"></script>', () => '<script>' + outdoors + '</script>')
     .replace('<script src="./kaart/leven.js"></script>', () => '<script>' + life + '</script>')
     .replace('<script src="./kaart/bouw.js"></script>', () => '<script>' + buildingLayer + '</script>')
@@ -105,4 +141,5 @@ if (process.argv[2] === '--inline') {
   }
   await out.writeFile(after)
   await out.close()
+  console.log(dest)
 }

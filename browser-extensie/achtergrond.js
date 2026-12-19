@@ -1,7 +1,7 @@
 importScripts('stations.js', 'treinen.js', 'route.js', 'garmin.js')
 const sources = {
   boats: 'https://ais.openwaters.io/v1/vessels?bbox=50.74,3.35,53.56,7.23&max_age=15m',
-  flights: 'https://opensky-network.org/api/states/all?lamin=50.74&lomin=3.35&lamax=53.56&lomax=7.23',
+  flights: 'https://opensky-network.org/api/states/all?lamin=50.74&lomin=3.35&lamax=53.56&lomax=7.23&extended=1',
   ndw: 'https://opendata.ndw.nu/snelheden_en_intensiteiten_meetgegevens.xml.gz',
   ov: 'https://gtfs.ovapi.nl/nl/vehiclePositions.pb',
 }

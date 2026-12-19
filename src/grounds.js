@@ -62,7 +62,7 @@ export function parking(ring, part, seed, full = false, occupied = null) {
     edge(x - 1.28 * Math.cos(a), z - 1.28 * Math.sin(a))
     if (i === spots.length - 1 || spots[i + 1][3] !== row)
       edge(x + 1.28 * Math.cos(a), z + 1.28 * Math.sin(a))
-    const r = full ? 0 : seed(),
+    const r = full ? 0 : seed() * (Math.hypot(x - 123515, z + 94882) < 130 ? 6 : 1),
       k = seed()
     ;(t.parking ??= []).push([x, z, a, row, r, k])
     if (r < 0.5) {

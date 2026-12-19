@@ -252,8 +252,64 @@ function theme(b, row, kind, seed) {
 export function parkAt(data, x, z) {
   return data.park?.find(([, r]) => inside(x, z, r))
 }
+// Western storefronts along the diagonal Main Street, with raised false fronts.
+function western(b, row, rand) {
+  const [x, z, w, d, a] = row
+  const L = Math.max(w, d),
+    W = Math.min(w, d),
+    f = local(b, x, 0, z, a + (w < d ? Math.PI / 2 : 0))
+  if (L > 190 && W > 140) return // park outline intersects the coaster and several halls
+  const timber = 0x764130,
+    cream = 0xffdb94,
+    blue = 0x304855
+  if (W > 40) {
+    const pool = Math.hypot(x - 80311, z + 52298) < 40
+    const n = Math.max(2, Math.round(W / 19))
+    f(pool ? 0xe7b77e : 0x9b513c, 0, 5.6, 0, L, 11.2, W)
+    for (let i = 0; i < n; i++) {
+      const v = W * ((i + 0.5) / n - 0.5)
+      f(pool ? 0xab5132 : 0x66544c, 0, 11.2, v, W / n, 4, L, Math.PI / 2, 0, 'roof')
+      f(pool ? 0x81bcc3 : 0x855039, 0, 15, v, L * 0.7, 0.86, 3.8)
+    }
+    for (const s of [-1, 1]) {
+      f(timber, s * L * 0.4, 9, -W * 0.4, 8, 18, 8)
+      f(0xa4422b, s * L * 0.4, 20, -W * 0.4, 9, 5, 9, 0, 0, 'cap')
+    }
+    return
+  }
+  const n = Math.max(1, Math.round(L / 11))
+  for (let i = 0; i < n; i++) {
+    const u = L * ((i + 0.5) / n - 0.5),
+      l = L / n,
+      h = Math.min(6.7, W * 0.78) + rand() * 2.2
+    const wall = [0x8f4a36, 0xe3aa55, 0x497b77, 0xab7246, 0x905140][Math.floor(rand() * 5)]
+    f(wall, u, h / 2, 0, l, h, W)
+    f([0x73412f, 0x674936, 0x5e493d, 0x475159, 0x996543][i % 5], u, h, 0, l, 2.4, W, 0, 0, 'roof')
+    for (const s of [-1, 1]) {
+      const v = s * W * 0.5
+      f(wall, u, h + 1, v, l, 2.52, 0.46)
+      f(wall, u, h + 2.55, v, l * 0.57, 1.3, 0.46)
+      for (const y of [h - 0.22, h + 2.23]) f(cream, u, y, v, l, 0.31, 0.64)
+      f(cream, u, h + 3.18, v, l * 0.61, 0.27, 0.68)
+      f(timber, u, 1.52, v, 1.72, 3, 0.44)
+      for (const j of [-1, 1]) {
+        f(blue, u + j * l * 0.29, 1.84, v, l * 0.23, 1.92, 0.31)
+        f(cream, u + j * l * 0.29, 1.84, v, 0.12, 2, 0.48)
+        f(timber, u + j * l * 0.44, 1.68, v + 1.6 * s, 0.22, 3.46, 0.22)
+        if (h > 5.5) f(blue, u + j * l * 0.22, 5.2, v, l * 0.18, 1.83, 0.34)
+      }
+      f(timber, u, 3.39, v + s * 0.89, l, 0.35, 2.14)
+      f(cream, u, 3.51, v + s * 1.94, l, 0.22, 0.24)
+    }
+  }
+}
 export function landmarksForPark(data, blocks, part, skip, plan, garden) {
-  if (!data.park && !blocks.some(([x, z]) => waterVillage(x, z))) return
+  if (
+    !data.park &&
+    !blocks.some(([x, z]) => Math.hypot(x - 80500, z + 52160) < 430) &&
+    !blocks.some(([x, z]) => waterVillage(x, z))
+  )
+    return
   for (const [id, b] of blocks.entries()) {
     if (skip.has(id)) continue
     const [x, z, w, d] = b,
@@ -272,6 +328,24 @@ export function landmarksForPark(data, blocks, part, skip, plan, garden) {
           r = garden(id, 1)
         if (Math.max(l, r) > 3.5) t.gardens.push([b, id, l > r ? -1 : 1, Math.max(l, r)])
       }
+      skip.add(id)
+      continue
+    }
+    if (Math.hypot(x - 80453.5, z + 52429) < 2 && w * d > 30000) {
+      skip.add(id)
+      continue
+    }
+    if (
+      x > 80245 &&
+      x < 80735 &&
+      z > -52491 &&
+      z < -51823 &&
+      w * d > 47 &&
+      (Math.abs(0.762 * (x - 80506) - 0.648 * (z + 52164)) < 111 ||
+        Math.hypot(x - 80310, z + 52297) < 60 ||
+        Math.hypot(x - 80486, z + 52401) < 42)
+    ) {
+      western(part(x, z).basic, b, seed)
       skip.add(id)
       continue
     }

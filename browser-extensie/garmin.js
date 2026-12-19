@@ -76,81 +76,166 @@ async function notifyRoutes() {
     chrome.tabs.sendMessage(tab.id, { type: 'route-update' }).catch(() => {})
 }
 const routeStatus = (text) => storeRoute('put', text, 'status')
+// Separate encrypted geometries from the searchable index. The extension
+// sends only a catalogue, one selected route or bounded density batches.
+let catalogue,
+  archiveEpoch = 0
+function forgetCatalogue() {
+  archiveEpoch++
+  catalogue = undefined
+}
+async function archive(c) {
+  // Many density batches share this immutable index. Never keep raw files here.
+  const key = c.file,
+    rev = archiveEpoch
+  if (catalogue && catalogue.file === key) return catalogue.rows
+  const blob = await storeRoute('get', 'index')
+  if (blob) {
+    const rows = await unseal(blob, c.key)
+    if (rev === archiveEpoch && !catalogue) catalogue = { file: key, rows }
+    return rows
+  }
+  const legacy = await storeRoute('get', 'routes')
+  if (!legacy) return []
+  return (await unseal(legacy, c.key)).map((r, i) => ({ ...r, ref: 'old' + i }))
+}
+const filtered = (entries, c) =>
+  entries
+    .filter((t) => t.valid !== false && (!t.lines || t.lines.length) && (!c.since || t.date >= c.since))
+    .slice(0, c.limit || undefined)
 async function syncRoutes(config, auth) {
   const generation = cancelSync
   const check = () => {
     if (cancelSync !== generation) throw Error('gestopt')
   }
   const { key, secret, since, limit } = config
-  const token = auth || (await loginGarmin(await unseal(secret, key)))
-  const old = await storeRoute('get', 'routes')
-  const saved = old ? await unseal(old, key) : []
+  let token = auth || (await loginGarmin(await unseal(secret, key)))
+  let renewed = Date.now()
+  const request = async (path) => {
+    check()
+    if (Date.now() - renewed > 23 * 3600000) {
+      token = await loginGarmin(await unseal(secret, key))
+      renewed = Date.now()
+    }
+    const a = await requestRoute(path, token)
+    check()
+    return a
+  }
+  const saved = await archive(config)
   const byID = new Map(saved.map((r) => [r.id, r]))
-  const tracks = []
-  let failed = 0
+  const tracks = [],
+    seen = new Set(),
+    obsolete = []
+  let failed = 0,
+    fresh = 0,
+    announced = 0
+  async function saveTrack(lines) {
+    const ref = crypto.randomUUID()
+    const cipher = await seal(lines, key)
+    check()
+    await storeRoute('put', cipher, ref)
+    return ref
+  }
+  for (const t of saved)
+    if (t.lines) {
+      t.ref = await saveTrack(t.lines)
+      t.valid = !!t.lines.length
+      t.legacy = true
+      delete t.lines
+    }
   async function checkpoint(final) {
-    const list = final
-      ? tracks
-      : tracks.concat(saved.filter((t) => !tracks.some((r) => t.id === r.id))).slice(0, limit)
+    const included = new Set(tracks.map((t) => t.id))
+    const rest = saved.filter((t) => !included.has(t.id))
+    const list = tracks.concat(rest).sort((a, b) => b.date.localeCompare(a.date))
     const sealed = await seal(list, key)
     check()
-    await storeRoute('put', sealed, 'routes')
+    await storeRoute('put', sealed, 'index')
+    check()
+    catalogue = { file: config.file, rows: list }
+    await storeRoute('delete', 'routes')
+    for (const ref of obsolete.splice(0)) await storeRoute('delete', ref)
     await routeStatus(
       (final ? 'Bijgewerkt · ' : 'Bezig · ') +
-        tracks.filter((t) => t.lines.length).length +
-        ' tracks' +
+        tracks.filter((t) => t.valid).length +
+        ' GPS-tracks' +
         (failed ? ' · ' + failed + ' niet leesbaar' : ''),
     )
-    await notifyRoutes()
-  }
-  for (let start = 0; start < limit; start += 100) {
-    check()
-    const args = new URLSearchParams({ start, limit: 100, sortOrder: 'desc', excludeChildren: 'true' })
-    if (since) args.set('startDate', since)
-    const rows = JSON.parse(
-      textOf(await requestRoute('/activitylist-service/activities/search/activities?' + args, token)),
-    )
-    if (!Array.isArray(rows)) throw Error('bestand')
-    for (const item of rows.slice(0, limit - start)) {
-      check()
-      const id = String(item.activityId)
-      if (
-        !/^\d{1,20}$/.test(id) ||
-        !(item.hasPolyline || (Number.isFinite(item.startLatitude) && Number.isFinite(item.startLongitude)))
-      )
-        continue
-      if (byID.has(id)) {
-        tracks.push(byID.get(id))
-        continue
-      }
-      const file = await requestRoute('/download-service/files/activity/' + id, token)
-      let lines = []
-      if (file)
-        try {
-          lines = await decodeActivity(file)
-        } catch {
-          failed++
-          continue
-        }
-      const category = String(item.activityType?.typeKey || 'other').slice(0, 60)
-      tracks.push({ id, date: String(item.startTimeLocal || '').slice(0, 16), category, lines })
-      if (tracks.length <= 10 || tracks.length % 10 === 0) await checkpoint(false)
+    if (final || fresh === 1 || fresh - announced >= 25) {
+      announced = fresh
+      await notifyRoutes()
     }
-    if (rows.length < 100) break
+  }
+  try {
+    for (let start = 0; !limit || start < limit;) {
+      const args = new URLSearchParams({ start, limit: 100, sortOrder: 'desc', excludeChildren: 'true' })
+      if (since) args.set('startDate', since)
+      const rows = JSON.parse(
+        textOf(await request('/activitylist-service/activities/search/activities?' + args)),
+      )
+      if (!Array.isArray(rows)) throw Error('bestand')
+      const before = seen.size
+      for (const item of rows.slice(0, limit ? limit - start : undefined)) {
+        check()
+        const id = String(item.activityId)
+        if (!/^\d{1,20}$/.test(id) || seen.has(id)) continue
+        seen.add(id)
+        const prev = byID.get(id)
+        if (
+          !prev &&
+          !(item.hasPolyline || (Number.isFinite(item.startLatitude) && Number.isFinite(item.startLongitude)))
+        )
+          continue
+        const title = String(item.activityName || item.name || '')
+          .trim()
+          .slice(0, 200)
+        const category = String(item.activityType?.typeKey || 'other').slice(0, 60)
+        const date = String(item.startTimeLocal || item.startTimeGMT || '').slice(0, 16)
+        let entry = prev
+        if (!entry || entry.legacy) {
+          const file = await request('/download-service/files/activity/' + id)
+          let lines
+          if (file)
+            try {
+              lines = await decodeActivity(file)
+            } catch {}
+          if (lines) {
+            entry = { ref: await saveTrack(lines), valid: !!lines.length }
+            if (prev) obsolete.push(prev.ref)
+            fresh++
+          } else {
+            failed++
+            if (!entry) continue
+          }
+        }
+        tracks.push({ ...entry, id, title, date, category })
+        if (entry !== prev && (fresh === 1 || fresh % 8 === 0)) await checkpoint(false)
+      }
+      if (seen.size !== before) await checkpoint(false)
+      start += rows.length
+      if (!rows.length || seen.size === before) break
+    }
+  } catch (error) {
+    if (error.message !== 'gestopt' && tracks.length) await checkpoint(false)
+    throw error
   }
   await checkpoint(true)
+  await chrome.alarms.clear('resumeGPS')
 }
 const routeErrors = {
   sleutel: 'Controleer de geldigheid van je Garmin-sleutel.',
-  pauze: 'Garmin vraagt om een pauze. Probeer het later opnieuw.',
+  pauze: 'Garmin vraagt om een pauze. Het ophalen wordt automatisch hervat.',
   bestand: 'Onbekend of te groot Garmin-bestand.',
 }
 function refreshRoutes(c, token) {
   if (running) return running
+  chrome.alarms.create('resumeGPS', { periodInMinutes: 2 })
   running = routeStatus('Activiteiten ophalen…')
     .then(() => syncRoutes(c, token))
     .catch(async (e) => {
       if (e.message === 'gestopt') return
+      if (e.message === 'pauze')
+        await chrome.alarms.create('resumeGPS', { when: nextGarmin, periodInMinutes: 2 })
+      else if (e.message === 'sleutel' || e.message === 'bestand') await chrome.alarms.clear('resumeGPS')
       await routeStatus(
         routeErrors[e.message] || 'Garmin is niet bereikbaar. Opgeslagen tracks blijven beschikbaar.',
       )
@@ -162,12 +247,17 @@ function refreshRoutes(c, token) {
   return running
 }
 chrome.alarms.onAlarm.addListener(async (a) => {
-  if (a.name !== 'routes') return
+  if (!['routes', 'resumeGPS'].includes(a.name) || running) return
   const c = await profile()
-  if (c?.auto) await refreshRoutes(c)
+  if (c && (c.auto || a.name === 'resumeGPS')) await refreshRoutes(c)
 })
 async function handleGarmin(m, sender) {
-  const options = sender.url === chrome.runtime.getURL('ns.html')
+  const framed = sender.frameId > 0 && sender.url === chrome.runtime.getURL('ns.html')
+  const options =
+    sender.url === chrome.runtime.getURL('ns.html') &&
+    (!framed ||
+      (sender.tab && (await chrome.storage.session.get('settingsTab')).settingsTab === sender.tab.id))
+  if (m.garmin === 'frame') return !!options
   const c = await profile()
   if (!options) {
     if (
@@ -177,8 +267,8 @@ async function handleGarmin(m, sender) {
       sender.url?.startsWith('file:///') &&
       /\/Nederland3D[^/]*\.html$/i.test(sender.url)
     ) {
-      await chrome.storage.session.set({ requestedMap: sender.url })
-      await chrome.runtime.openOptionsPage()
+      await chrome.storage.session.set({ requestedMap: sender.url, settingsTab: sender.tab.id })
+      if (!m.inline) await chrome.runtime.openOptionsPage()
       return true
     }
     if (
@@ -190,29 +280,61 @@ async function handleGarmin(m, sender) {
       !sender.url.startsWith('file:///')
     )
       return null
-    const blob = await storeRoute('get', 'routes')
-    const tracks = blob
-      ? (await unseal(blob, c.key))
-          .filter((t) => t.lines.length && (!c.since || t.date >= c.since))
-          .slice(0, c.limit)
-      : []
+    const rows = await archive(c)
+    const batchKey = [c.file, c.limit, c.since].join('|')
+    if (catalogue?.rows === rows && catalogue.batchKey !== batchKey) {
+      catalogue.all = filtered(rows, c)
+      catalogue.entries = new Map(catalogue.all.map((t) => [t.ref, t]))
+      catalogue.batchKey = batchKey
+    }
+    const current = catalogue?.rows === rows ? catalogue : null
+    const all = current?.all || filtered(rows, c)
+    const status = await storeRoute('get', 'status')
+    if (m.refs) {
+      if (!Array.isArray(m.refs) || m.refs.length > 8) return null
+      const entries = current?.entries || new Map(all.map((t) => [t.ref, t]))
+      const tracks = []
+      let size = 0
+      for (const ref of m.refs) {
+        const t = entries.get(ref)
+        if (!t) return null
+        const packet = t.lines ? null : await storeRoute('get', ref)
+        size += packet?.data.byteLength || 0
+        if (tracks.length && size > 6000000) break
+        tracks.push({ ref, lines: t.lines || (await unseal(packet, c.key)) })
+      }
+      return { tracks }
+    }
     return {
-      tracks: tracks.map(({ date, category, lines }) => ({ date, category, lines })),
+      tracks: all.map(({ ref, title, date, category }) => ({ ref, title, date, category })),
       color: c.color,
       width: c.width,
-      status: await storeRoute('get', 'status'),
+      status,
     }
   }
   if (m.garmin === 'status') {
     const settings = c
       ? { file: c.file, since: c.since, color: c.color, width: c.width, limit: c.limit, auto: c.auto }
       : null
-    return { settings, status: await storeRoute('get', 'status'), busy: !!running }
+    return {
+      settings,
+      status: await storeRoute('get', 'status'),
+      busy: !!running || !!(await chrome.alarms.get('resumeGPS')),
+    }
+  }
+  if (m.garmin === 'stop' || m.garmin === 'wis') {
+    cancelSync++
+    await chrome.alarms.clear('resumeGPS')
+    if (m.garmin === 'stop') {
+      await routeStatus('Gestopt · bewaarde tracks blijven beschikbaar.')
+      return { ok: true }
+    }
   }
   if (running && m.garmin !== 'wis') return { error: 'De synchronisatie loopt nog.' }
   if (m.garmin === 'wis') {
     await chrome.alarms.clear('routes')
     cancelSync++
+    forgetCatalogue()
     await storeRoute('clear')
     await notifyRoutes()
     return { ok: true }
@@ -226,11 +348,13 @@ async function handleGarmin(m, sender) {
       return { error: 'Open de instellingen met het tandwiel naast Garmin op de kaart.' }
     if (!m.key && !c) return { error: 'Voer je Garmin-sleutel in.' }
     let token
+    if (m.key && c && (await unseal(c.secret, c.key)) === m.key) m.key = ''
     const key = m.key
       ? await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
       : c.key
     if (m.key) {
       token = await loginGarmin(m.key)
+      forgetCatalogue()
       await storeRoute('clear')
     }
     const config = {
@@ -239,7 +363,7 @@ async function handleGarmin(m, sender) {
       file: m.file,
       auto: !!m.auto,
       since: /^\d{4}-\d{2}-\d{2}$/.test(m.since) ? m.since : '',
-      limit: [25, 100, 250, 500].includes(m.limit) ? m.limit : 100,
+      limit: [0, 25, 100, 250, 500].includes(m.limit) ? m.limit : 100,
       color: /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : '#ff7a18',
       width: Math.max(0.25, Math.min(1, Number(m.width) || 0.35)),
     }

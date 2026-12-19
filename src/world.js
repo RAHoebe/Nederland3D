@@ -1,3 +1,4 @@
+import { objectsAt } from './objectData.js'
 import { coreServices, mergeSurvey } from './landuse.js'
 import { outsideData } from './countryside.js'
 import { pitchMask } from './sport.js'
@@ -78,6 +79,7 @@ function landscape(scene, data) {
 }
 
 // Individual strips share edge normals, including the elevated section over the railway.
+import { coreReplacements } from './cityObjects.js'
 export function elevation(z) {
   return 8.44 * clamp((235 - Math.abs(z + 1823)) / 165, 0, 1)
 }
@@ -404,8 +406,11 @@ export function buildWorld(scene, data, inventory) {
     .filter(([, , name]) => name === 'Eemhuis' || name === 'Prodentfabriek')
     .map(([id]) => id)
   const protectedIds = new Set([...custom, ...sites.replaced, ...data.moorings, ...exceptions])
+  const replaced = coreReplacements(data)
+  for (const id of replaced) protectedIds.add(id)
   const traits = coreServices(data, getTile, protectedIds, roofs)
   const precise = civicBuildings(roofs, getTile, data.blocks, protectedIds, traits, true)
+  for (const id of replaced) precise.add(id)
   for (const id of extraData('home').b || []) if (protectedIds.has(id)) precise.add(id)
   for (const id of extraData('home').i || []) if (protectedIds.has(id)) precise.add(id)
   const shapes = cityBlocks(
@@ -453,6 +458,9 @@ export function buildWorld(scene, data, inventory) {
   for (let i = -3; i <= 5; i++)
     for (let j = -4; j <= 1; j++) {
       const key = i + ',' + j
+      const obj = objectsAt(key)
+      for (const row of [...(obj.running || []), ...(obj.arena || []), ...(obj.rugby || [])])
+        fields.push(['reserved', ...row])
       fields.push(...(extraData(key).s || []), ...(outsideData(key).game || []))
     }
   const onPitch = pitchMask(fields)
@@ -484,11 +492,11 @@ export function buildWorld(scene, data, inventory) {
     tile.far.finish(tile.low, false)
     scene.add(tile.group, tile.low)
   }
-  return (x, z, dist) => {
+  return (x, z, dist, uploadRadius = Infinity) => {
     sites.update(x, z, dist)
     for (const tile of tiles.values()) {
       const r = Math.hypot(x - tile.x, z - tile.z)
-      const near = r < Math.max(930, Math.min(2150, dist * 1.19)) && dist < 4200
+      const near = r < uploadRadius && r < Math.max(930, Math.min(2150, dist * 1.19)) && dist < 4200
       tile.group.visible = near
       tile.low.visible = !near && r < Math.max(1600, dist * 1.5)
       const close =

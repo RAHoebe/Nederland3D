@@ -1,7 +1,7 @@
 import { aboveGround } from './nature.js'
 import { position } from './services.js'
 import { stopSigns } from './busSigns.js'
-import { roadLanes, onRoad, timetable } from './busLane.js'
+import { roadLanes, onRoad, timetable, busQueue } from './busLane.js'
 import { OVERVIEW_DISTANCE } from './mapScale.js'
 import { motorways } from './motorways.js'
 import { streetLevel } from './crossings.js'
@@ -31,18 +31,38 @@ export function motion(scene, data, state, cameraState, local, atlas) {
   const centreLanes = roadLanes([...data.roads, ...data.a28.map((p) => [13.8, p])])
   const lookup = (p) => local.lane(p, centreLanes(p))
   const signs = stopSigns(scene, data.sites, lookup)
-  const busPose = (path, d, sign, p) => {
+  const queue = busQueue()
+  const lastLane = new Map()
+  const busPose = (id, path, d, sign, p) => {
     const view = cameraState()
     if (view.d >= 3800 || Math.hypot(view.x - p.x, view.z - p.z) > 2180) return p
     const road = onRoad(path, d, sign, lookup)
-    if (!road) return null
+    if (!road) {
+      const last = lastLane.get(id)
+      if (last?.path === path && clock - last.time < 5) {
+        const delta = Math.abs(last.d - d)
+        const weight = Math.max(0, 1 - delta / 32)
+        p = {
+          ...p,
+          x: p.x + (last.road.x - last.raw.x) * weight,
+          z: p.z + (last.road.z - last.raw.z) * weight,
+        }
+      }
+      // GTFS supplies a continuous centreline even where the road archive
+      // omits a bus-only connector. Never drop a trip solely for that gap.
+      return streetLevel({ ...p, y: 0.18, estimated: true })
+    }
+    const remember = (road) => {
+      if (id != null) lastLane.set(id, { path, d, time: clock, road, raw: p })
+      return road
+    }
     if (road.express) {
       road.y = 0.36 + elevation(road.z)
       const dz = Math.sin(road.angle) * 2
       road.pitch = Math.atan2(elevation(road.z + dz) - elevation(road.z - dz), 4)
-      return road
+      return remember(road)
     }
-    return streetLevel(road)
+    return remember(streetLevel(road))
   }
   let regionalBuses, regionalLines, planned
   function linesNL() {
@@ -104,12 +124,11 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       )
         continue
       if (mode === 'bus') {
-        p = busPose(path, d, 1, p)
+        p = busPose(id, path, d, 1, p)
         if (!p) continue
       }
       if (view.d < OVERVIEW_DISTANCE) {
-        if (mode === 'bus') draw.place('bus', p, p.angle)
-        else
+        if (mode !== 'bus')
           for (let j = 0; j < (mode === 'metro' ? 3 : 2) && d >= j * 16; j++) {
             const car = along(path, d - j * 16)
             car.scale = 0.78
@@ -189,6 +208,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       liveTrains = trainPositions(lastNS || [], liveTrains, clock, lastBoard, wallTime)
     }
     if (!state.trains) {
+      if (state.expectNS) return
       demo.forEach(([type, i, sign, offset], index) => {
         const route = type === 'valley' && sign < 0 ? lineFor('4', 13741) : tracks[i]
         let d
@@ -223,7 +243,6 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       return
     }
     for (const [id, t] of liveTrains) {
-      if (targets.has('ns' + id)) continue
       advanceTrain(t, dt, clock, wallTime)
       train(
         'ns' + id,
@@ -268,7 +287,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
     if (lastOV !== state.ov) {
       lastOV = state.ov
       if (lastOV && !regionalBuses) regionalBuses = busNetwork({ ...data, lines: linesNL() })
-      regionalBuses?.update(lastOV || [], clock, state.auto)
+      regionalBuses?.update(lastOV || [], clock, !!lastOV && state.auto)
     }
     if (state.ov) {
       const visit = (id, p, b) => {
@@ -286,9 +305,8 @@ export function motion(scene, data, state, cameraState, local, atlas) {
           return
         if (cameraState().d < OVERVIEW_DISTANCE) {
           if (mode === 'bus') {
-            p = busPose(b.path, b.draw, b.sign, p)
+            p = busPose(id, b.path, b.draw, b.sign, p)
             if (!p) return
-            draw.place('bus', p, p.angle)
           } else
             for (let j = 0; j < (mode === 'metro' ? 3 : 2); j++) {
               const coach = along(b.path, b.draw - j * 16 * b.sign, 0, 3.8, b.sign)
@@ -301,18 +319,21 @@ export function motion(scene, data, state, cameraState, local, atlas) {
           kind: 'bus',
           path: b.path,
           d: b.draw,
+          sign: b.sign,
           index: b.route?.index,
           speed: b.velocity,
           mode,
           short: name + ' ' + (b.route?.label || ''),
           title: b.route ? name + ' ' + b.route.label + ' · ' + b.route.to : 'Bus · ' + id.split(':')[1],
           source:
-            (state.auto ? 'OVapi' : 'Momentopname') +
+            (b.missingSince != null ? 'Laatste positie' : state.auto ? 'OVapi' : 'Momentopname') +
             ' · ' +
             (b.stop != null && Math.abs(b.draw - b.goal) < 2
               ? 'halte ' + data.sites[b.stop][3]
               : b.route
-                ? 'lijnroute'
+                ? p.estimated
+                  ? 'lijnroute benaderd'
+                  : 'lijnroute'
                 : 'weg benaderd') +
             ' · ' +
             (b.stamp ??= new Date(b.time).toLocaleTimeString('nl-NL')),
@@ -326,19 +347,14 @@ export function motion(scene, data, state, cameraState, local, atlas) {
   return {
     targets,
     signs,
-    step(dt) {
+    step(dt, selected) {
       clock += dt
       if (dt > 0) wallTime = Date.now()
+      for (const [id, last] of lastLane) if (clock - last.time >= 5) lastLane.delete(id)
       targets.clear()
       draw.begin()
       state.activity?.step(dt, draw)
-      atlas.traffic(draw, cameraState(), clock, targets)
       if (state.train) trains(dt)
-      signs(cameraState(), state.bus)
-      if (state.bus) buses(dt)
-      highways(cameraState(), dt, draw, targets)
-      local.traffic(draw, cameraState(), state, clock, targets)
-      city(dt, clock, wallTime)
       if (state.ride) {
         const ride = state.ride
         ride.time += dt
@@ -346,7 +362,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
           const d = position(ride, ride.time)
           const raw = ride.path.at(d)
           const rail = ride.mode === 'metro' || ride.mode === 'tram'
-          const bus = rail ? raw : busPose(ride.path, d, 1, raw)
+          const bus = rail ? raw : busPose('ride', ride.path, d, 1, raw)
           const hidden =
             ride.mode === 'metro' &&
             [0, 16, 32].some((off) => !aboveGround(ride.path.at(Math.max(0, d - off))))
@@ -356,7 +372,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
               p.scale = 0.78
               draw.place((ride.mode === 'metro' ? 'spr' : 'valley') + (j ? '' : 'Front'), p, p.angle)
             }
-          } else if (!rail && bus) draw.place('bus', bus, bus.angle)
+          }
           const next = ride.calls.find((p) => p.arrive > ride.time)
           targets.set('ride', {
             ...(bus || raw),
@@ -370,6 +386,20 @@ export function motion(scene, data, state, cameraState, local, atlas) {
           })
         }
       }
+      signs(cameraState(), state.bus)
+      if (state.bus) buses(dt)
+      if (cameraState().d < OVERVIEW_DISTANCE)
+        queue(
+          targets,
+          selected,
+          dt,
+          (p) => draw.place('bus', p, p.angle),
+          (path, d, sign) => busPose(null, path, d, sign, along(path, d, 0, 3.8, sign)),
+        )
+      atlas.traffic(draw, cameraState(), clock, targets)
+      highways(cameraState(), dt, draw, targets)
+      local.traffic(draw, cameraState(), state, clock, targets)
+      city(dt, clock, wallTime)
       state.journeys.step(cameraState(), dt)
       draw.end()
     },

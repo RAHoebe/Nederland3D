@@ -1,4 +1,7 @@
 import { readNSKey } from './read-key.js'
+if (window.top !== window && (await chrome.runtime.sendMessage({ garmin: 'frame' })) !== true)
+  throw new Error('Open via Nederland3D.')
+document.querySelector('main').hidden = false
 const el = (id) => document.getElementById(id)
 const status = (text) => (el('status').textContent = text)
 const local = chrome.storage.local
@@ -30,7 +33,7 @@ async function save(key) {
     controls.forEach((c) => (c.disabled = false))
   }
 }
-document.querySelector('form').onsubmit = (e) => {
+el('key').form.onsubmit = (e) => {
   e.preventDefault()
   save(el('key').value.trim())
 }
@@ -56,6 +59,7 @@ async function options(init = false) {
   const { settings: c, status, busy } = await call('status')
   el('gForget').hidden = !c
   el('gSave').disabled = busy
+  el('gPause').hidden = !busy
   if (init) {
     const files = new Set()
     const { requestedMap } = await chrome.storage.session.get('requestedMap')
@@ -119,3 +123,8 @@ el('gForget').onclick = async () => {
   await options(true)
 }
 await options(true)
+
+el('gPause').onclick = async () => {
+  await call('stop')
+  await options()
+}

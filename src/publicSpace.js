@@ -141,11 +141,21 @@ function refinery(b, x, z, steel) {
     for (const d of [5.36, 9.86]) f(iron, s, 2.82, d, 0.56, 5.56, 0.55)
   }
 }
+import { localObstacles, safeRack } from './streetDetail.js'
 export function streetObjects(data, features, blocks, part, models, rings) {
   geometries.rim ??= new T.TorusGeometry(0.45, 0.05, 4, 12)
   geometries.tyre ??= new T.CylinderGeometry(0.5, 0.5, 1, 10).rotateX(Math.PI / 2)
   const racks = new Map()
-  for (const row of data.rek || []) {
+  const blocked = localObstacles(blocks, rings)
+  const roads = features
+    .filter(([k]) => k >= 20 && k <= 38)
+    .map(([k, p]) => [
+      new Path(p),
+      [10.8, 5.5, 9, 5.5, 8, 5.5, 7.8, 5, 6.6, 4.7, 5.8, 4, 5.5, 6, 6, 2.4, 1.8, 1.6, 4.2][k - 20] / 2,
+    ])
+  for (const raw of data.rek || []) {
+    const row = safeRack(raw, roads, blocked)
+    if (!row) continue
     const u = Math.floor(row[0] / 100),
       v = Math.floor(row[1] / 100),
       id = u * 10000 + v

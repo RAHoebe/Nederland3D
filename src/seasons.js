@@ -79,7 +79,13 @@ function windModel() {
       expires = 0
       since = now
     }
-    if (live && !busy && now > expires && now - since > 1400) {
+    if (
+      (typeof __SIM_ONLY__ === 'undefined' || !__SIM_ONLY__) &&
+      live &&
+      !busy &&
+      now > expires &&
+      now - since > 1400
+    ) {
       const seq = ++request
       busy = true
       fetch(

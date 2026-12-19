@@ -196,7 +196,7 @@ export function thicket(b, x, z, rng) {
       1.1 + rng() * 1.3,
     )
 }
-export function carStock([salvage, a, ring, ...holes], part) {
+export function carStock([salvage, a, ring, ...holes], part, railFree = () => true) {
   const c = Math.cos(a),
     s = Math.sin(a),
     rng = generator(ring[0][0] * 751 + ring[0][1])
@@ -217,6 +217,7 @@ export function carStock([salvage, a, ring, ...holes], part) {
         z = u * s + v * c
       if (
         !fits(x, z) ||
+        !railFree(x, z) ||
         ![-1, 1].every((h) =>
           [-1, 1].every((j) => fits(x + h * c * 1.14 - j * s * 2.32, z + h * s * 1.14 + j * c * 2.32)),
         )

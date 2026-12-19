@@ -21,17 +21,27 @@ export function aircraft(data, now) {
   if (!Number.isFinite(data.time) || Math.abs(data.time * 1000 - now) > 90_000) throw Error()
   const rows = []
   for (const s of data.states || []) {
-    if (s[8] || s[5] == null || s[6] == null || s[10] == null || !(s[9] > 0 && s[9] < 425)) continue
+    if (
+      (s[17] >= 11 && s[17] !== 12) ||
+      s[5] == null ||
+      s[6] == null ||
+      s[10] == null ||
+      !(s[9] > 0 && s[9] < 425)
+    )
+      continue
     const p = {
       ...point(s[5], s[6]),
       ...velocity(s[10], s[9]),
       time: s[3] * 1000,
-      altitude: s[13] ?? s[7],
+      altitude: s[8] ? 0 : (s[13] ?? s[7]),
+      ground: !!s[8],
+      model:
+        { 2: 'sportplane', 8: 'rotor', 9: 'glider', 10: 'balloon', 12: 'sportplane' }[s[17]] || 'vliegtuig',
       id: 'air' + s[0],
       title: String(s[1] || '').trim() || 'Vliegtuig',
       air: true,
     }
-    if (valid(p, now, 45000) && p.altitude > 0) rows.push(p)
+    if (valid(p, now, 45000) && (p.altitude > 0 || p.ground)) rows.push(p)
   }
   return rows
 }
@@ -128,6 +138,4 @@ export function radar(state) {
       timer = setInterval(update, refresh[feed])
     }
   }
-  for (const name of ['people', 'launches', 'water', 'air'])
-    byId(name).onchange = (e) => (state[name] = e.target.checked)
 }

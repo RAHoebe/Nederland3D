@@ -1,10 +1,10 @@
 {
   "name": "nederland3d",
-  "version": "1.4.0",
+  "version": "1.7.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build.mjs",
+    "build": "node build.mjs --inline && node build.mjs --sim",
     "test": "node --test tests/*.mjs"
   },
   "dependencies": {

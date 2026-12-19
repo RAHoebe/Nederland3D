@@ -1,3 +1,6 @@
+import { inStadium } from './objectData.js'
+import { transportModels } from './transportModels.js'
+import { reservations } from './separation.js'
 import { vehicleFit } from './cartoon.js'
 import { elevationAt } from './relief.js'
 import { bridgeLevel } from './bridges.js'
@@ -30,11 +33,20 @@ const shadowPlane = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
 const limbMaterial = new T.MeshLambertMaterial({ color: 0x273953 })
 
 export function vehicles(scene, cameraState, state) {
+  transportModels()
+  const silhouette = new T.MeshBasicMaterial({
+    color: 0x1e2b38,
+    transparent: true,
+    opacity: 0.27,
+    depthWrite: false,
+    side: T.FrontSide,
+  })
   const pools = new Map(),
     transform = new T.Matrix4(),
     sizes = new Map()
   const limbGeo = new T.BoxGeometry(1, 1, 1)
   let view
+  const traffic = reservations()
   function instance(name, geometry, mat, capacity = 1024) {
     if (!pools.has(name)) {
       const mesh = new T.InstancedMesh(geometry, mat, capacity)
@@ -84,6 +96,7 @@ export function vehicles(scene, cameraState, state) {
   }
   return {
     begin() {
+      traffic.clear()
       view = cameraState()
       for (const mesh of pools.values()) mesh.count = 0
     },
@@ -91,7 +104,7 @@ export function vehicles(scene, cameraState, state) {
       if (view.d >= OVERVIEW_DISTANCE) return
       const person = name.startsWith('wandelaar'),
         bike = name.startsWith('fiets')
-      const air = name === 'vliegtuig'
+      const air = /^(vliegtuig|balloon|sportplane|rotor|glider)$/.test(name)
       if ((view.d >= 2800 && name === 'schip') || (view.d >= 6100 && name.startsWith('sloep'))) return
       const range = air
         ? 23000
@@ -99,12 +112,15 @@ export function vehicles(scene, cameraState, state) {
           ? Math.min(1350, 180 + view.d * 0.94)
           : Math.max(850, view.d * 2.2)
       if (Math.hypot(view.x - p.x, view.z - p.z) > range || ((person || bike) && view.d > 2200)) return
+      if ((name.startsWith('car') || name.startsWith('motor') || name === 'bus') && inStadium(p.x, p.z))
+        return false
       const deck =
         air || p.shipLength || name === 'schip' || name.startsWith('sloep')
           ? null
           : bridgeLevel(p.x, p.z, angle, /^(ic|spr|valley)/.test(name) && p.scale !== 0.78)
       transform.makeRotationY(-angle)
       if (deck || p.pitch) transform.multiply(joint.makeRotationZ(deck?.pitch ?? p.pitch))
+      if (p.roll) transform.multiply(joint.makeRotationX(p.roll))
       if (p.shipLength) {
         const size = dimensions(name)
         transform.scale(
@@ -115,16 +131,62 @@ export function vehicles(scene, cameraState, state) {
           ),
         )
       } else if (p.scale) transform.scale(scale.setScalar(p.scale))
-      transform.scale(scale.set(...vehicleFit(name)))
+      transform.scale(scale.set(...(air && p.surface ? [1, 1, 1] : vehicleFit(name))))
       const hill = air ? 0 : (deck?.height ?? elevationAt(p.x, p.z))
-      transform.setPosition(p.x, p.y + hill, p.z)
+      if (person || bike || name.startsWith('car') || name.startsWith('motor') || name === 'bus') {
+        const size = dimensions(name)
+        if (
+          !traffic.take(
+            p.x,
+            p.z,
+            p.y + hill,
+            angle,
+            size.x * scale.x * (p.scale || 1),
+            size.z * scale.z * (p.scale || 1),
+          )
+        )
+          return false
+      }
+      const gear = name === 'vliegtuig' && p.surface ? 3.5 * (p.scale || 1) : 0
+      transform.setPosition(p.x, p.y + hill + gear, p.z)
       pose.copy(transform)
       instance(name, geometries[name], painted)
+      if (gear && p.y - elevationAt(p.x, p.z) < 55) {
+        for (const [x, z] of [
+          [10, 0],
+          [-3, 3],
+          [-3, -3],
+        ]) {
+          joint.makeScale(0.29, 2.52, 0.25).setPosition(x, -2.16, z)
+          transform.multiplyMatrices(pose, joint)
+          instance('gear', limbGeo, limbMaterial, 1024)
+          joint.makeScale(0.94, 0.94, 0.69).setPosition(x, -3.04, z)
+          transform.multiplyMatrices(pose, joint)
+          instance('wheels', geometries.axle, limbMaterial, 1024)
+        }
+      }
       if (person || bike) legs(bike, phase)
       const { x: l, y: h, z: w } = dimensions(name)
       const train = /^(ic|spr|valley)/.test(name)
-      const shadowHeight = air ? 0.26 : train ? 0.38 : p.y + 0.012
-      const dx = air ? 20 : Math.min(1.3, h * 0.37)
+      if (air) {
+        const dx = Math.min(32, Math.max(0, p.y * 0.19)),
+          x = p.x + dx,
+          z = p.z - 0.68 * dx
+        transform.copy(pose)
+        const m = transform.elements
+        m[1] = 0
+        m[5] = 0.0001
+        m[9] = 0
+        transform.setPosition(
+          x,
+          p.surface && p.y - elevationAt(x, z) < 5 ? p.y + 0.03 : elevationAt(x, z) + 0.54,
+          z,
+        )
+        instance('shade-' + name, geometries[name], silhouette, 192)
+        return
+      }
+      const shadowHeight = train ? 0.38 : p.y + 0.012
+      const dx = Math.min(1.3, h * 0.37)
       transform.copy(pose)
       transform.scale(scale.set(l * 1.14 + 0.27, 1, w * 1.31 + 0.3))
       transform.setPosition(

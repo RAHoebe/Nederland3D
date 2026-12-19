@@ -89,8 +89,30 @@ function overview(data, x0, z0, span, localLines) {
     }
     ctx.fill('evenodd')
   }
+  // Natural Earth extends the coastline across administrative borders.
+  for (const p of data.surround?.[0] || []) fill([p], '#b3c998')
+  if (data.surround && (large || Math.abs(x0) > 55000 || z0 > 41000 || z0 < -67000 || span > 50000)) {
+    ctx.save()
+    ctx.beginPath()
+    for (const p of data.surround[0]) {
+      line(p)
+      ctx.closePath()
+    }
+    ctx.clip()
+    for (const [k, p] of data.surround[1]) {
+      if (!k) fill([p], '#d2c8ae')
+      else {
+        ctx.beginPath()
+        line(p)
+        ctx.strokeStyle = k === 1 ? '#e7e2cc' : '#82b9bc'
+        ctx.lineWidth = clamp(span / 1800, 40, 440)
+        ctx.stroke()
+      }
+    }
+    ctx.restore()
+  }
   for (const p of data.coast) fill(p, '#b4cf88')
-  if (data.lake) fill(data.lake, '#77b8c2')
+  // The actual lake shores are present in overviewWater and the closed OSM ways.
   const woods = [
     '',
     '#77b8c2',
@@ -252,15 +274,24 @@ export function national(scene, data, places, state, onLocation) {
       }
     }
   }
-  if (data.lake?.[0]?.length)
-    land[0].holes.push(new T.Path(data.lake[0].map(([x, z]) => new T.Vector2(x, -z))))
-  // The interior ring is the polder inside the IJsselmeer, including Flevoland.
-  for (const ring of data.lake?.slice(1) || [])
-    land.push(new T.Shape(ring.map(([x, z]) => new T.Vector2(x, -z))))
+  // No second, simplified cut-out of the IJsselmeer. It used to flood the
+  // Eemhof and other land between the surveyed banks of the Randmeren.
   const base = new T.Mesh(
     new T.ShapeGeometry(land),
     landscapeMaterial(new T.MeshLambertMaterial({ color: 0x9eca66, side: T.DoubleSide })),
   )
+  // Fill the hinterland under otherwise uncovered farmland in border tiles.
+  const abroad = new T.Mesh(
+    new T.ShapeGeometry(
+      (data.surround?.[0] || []).map((r) => new T.Shape(r.map(([x, z]) => new T.Vector2(x, -z)))),
+    ),
+    landscapeMaterial(new T.MeshLambertMaterial({ color: 0x9eca66, side: T.DoubleSide, depthWrite: false })),
+  )
+  abroad.rotation.x = -Math.PI * 0.5
+  abroad.position.y = -0.18
+  abroad.renderOrder = -82
+  scene.add(abroad)
+  let context
   const sea = new T.Mesh(
     new T.PlaneGeometry(480000, 480000),
     landscapeMaterial(new T.MeshLambertMaterial({ color: 0x3797ad, side: T.DoubleSide, depthWrite: false })),
@@ -370,7 +401,17 @@ export function national(scene, data, places, state, onLocation) {
 
     ocean.visible = far
     ocean.material.color.setHex(0x77b8c2).multiply(atlas?.material.color || daylight)
-    base.visible = sea.visible = d <= BACKDROP_DISTANCE
+    abroad.visible = base.visible = sea.visible = d <= BACKDROP_DISTANCE
+    if (d > BACKDROP_DISTANCE && !context && data.surround) {
+      context = overview({ ...data, coast: [], lake: null, summary: [] }, 0, 0, 1620000, [])
+      context.renderOrder = -89
+      context.position.y = -1.5
+      scene.add(context)
+    }
+    if (context) {
+      context.visible = d > BACKDROP_DISTANCE
+      context.material.color.copy(atlas.material.color)
+    }
     const used = []
     for (const item of labels) {
       const [, name, px, pz] = item.place
@@ -446,6 +487,16 @@ export function national(scene, data, places, state, onLocation) {
             }
           }
         }
+        // Keep a reported position even at yards or across gaps in the simplified rail graph.
+        if (!match && Math.abs(x) < 150000 && Math.abs(z) < 175000) {
+          const a = (((+row.richting || 0) - 90) * Math.PI) / 180
+          match = {
+            path: new Path([-1, 1].map((s) => [x + s * 31 * Math.cos(a), z + s * 31 * Math.sin(a)])),
+            d: 31,
+            sign: 1,
+            isolated: true,
+          }
+        }
         if (!match) continue
         const speed = Math.max(0, +row.snelheid || 0) / 3.6
         const type = row.type === 'SPR' ? 'spr' : 'ic'
@@ -456,15 +507,16 @@ export function national(scene, data, places, state, onLocation) {
           stop,
           id: 'ns' + row.treinNummer,
           title: (row.estimate ? 'Geschat' : row.type || 'NS') + ' ' + row.treinNummer,
-          speed,
+          speed: match.isolated ? 0 : speed,
           type,
         })
       }
     }
     function train(path, id, title, d, sign, type, stop, mark) {
+      if (targets.has(id) || (prior && targets.has('rs' + id.slice(2)))) return
       const p = path.at(d)
       if (
-        (!far && inCore(p.x, p.z) && mark == null && !(p.z < -1180 && p.x < 3300)) ||
+        (!prior && !far && inCore(p.x, p.z) && mark == null && !(p.z < -1180 && p.x < 3300)) ||
         distance(p.x, p.z, view.x, view.z) > view.d * 2.7 + 1250
       )
         return
@@ -486,7 +538,13 @@ export function national(scene, data, places, state, onLocation) {
         angle: p.angle + (sign < 0 ? Math.PI : 0),
         title,
         short: title,
-        source: prior ? (mark != null ? stop.label : 'NS · spoor geschat') : 'Simulatie',
+        source: prior
+          ? title.startsWith('Geschat')
+            ? 'Stationsbord · positie geschat'
+            : mark != null
+              ? 'NS · ' + stop.label
+              : 'NS · gemelde positie · spoor geschat'
+          : 'Simulatie',
         coaches: coaches.length ? coaches : [p],
       })
     }
@@ -502,7 +560,7 @@ export function national(scene, data, places, state, onLocation) {
         }
         train(t.path, t.id, t.title, d, t.sign, t.type, t.stop, t.mark)
       }
-    if (prior || !state.train) return
+    if (prior || state.expectNS || !state.train) return
     if (far) {
       for (const { kind, path, seed } of items)
         if (kind === 40 && path.length > 800 && seed % 9 === 1)
@@ -520,7 +578,7 @@ export function national(scene, data, places, state, onLocation) {
       }
     }
   }
-  // Border routes extend into Belgium and Germany, outside the rendered land.
+  // Cut detailed Dutch traffic at the border of the schematic map.
   const cells = new Map()
   function onLand({ x, z }) {
     const col = Math.floor(x / 500),

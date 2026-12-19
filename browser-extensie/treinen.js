@@ -4,6 +4,7 @@ for (const code of stationCodes) {
   nsPaths.set('arr' + code, 'reisinformatie-api/api/v2/arrivals?station=' + code)
   nsPaths.set('dep' + code, 'reisinformatie-api/api/v2/departures?station=' + code)
 }
+const validRide = (s) => typeof s === 'string' && /^journey[0-9]{1,8}$/.test(s)
 const requestsNS = []
 const nsCache = new Map()
 const ready = chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
@@ -26,10 +27,15 @@ async function railData(feed) {
   while (requestsNS.length && now - requestsNS[0] > 60000) requestsNS.shift()
   if (requestsNS.length >= 24 && feed !== 'trains') return { error: 'limit' }
   requestsNS.push(now)
-  const path = nsPaths.get(feed)
+  const ride = validRide(feed)
+  const path = ride
+    ? 'reisinformatie-api/api/v2/journey?train=' + feed.slice(7) + '&omitCrowdForecast=true'
+    : nsPaths.get(feed)
   const since = encodeURIComponent(new Date(now - 900000).toISOString())
   const url =
-    'https://gateway.apiportal.ns.nl/' + path + (feed === 'trains' ? '' : '&maxJourneys=50&dateTime=' + since)
+    'https://gateway.apiportal.ns.nl/' +
+    path +
+    (feed === 'trains' || ride ? '' : '&maxJourneys=50&dateTime=' + since)
   const result = fetch(url, {
     headers: { 'Ocp-Apim-Subscription-Key': key },
     signal: AbortSignal.timeout(14000),
@@ -40,8 +46,21 @@ async function railData(feed) {
     if (!res.ok) return { error: String(res.status) }
     const p = (await res.json()).payload
     if (feed === 'trains') return { treinen: p.treinen }
+    if (ride)
+      return {
+        stops: (p.stops || []).slice(0, 200).map(({ stop, arrivals, departures, status, cancelled }) => ({
+          name: stop?.name,
+          lat: stop?.lat,
+          lng: stop?.lng,
+          status,
+          cancelled,
+          arrival: arrivals?.[0],
+          departure: departures?.[0],
+        })),
+      }
     return { departures: p.departures, arrivals: p.arrivals }
   })
+  for (const [k, v] of nsCache) if (v.until <= now) nsCache.delete(k)
   nsCache.set(feed, { result, until: now + (feed === 'trains' ? 18500 : 100000) })
   return result
 }
@@ -59,7 +78,7 @@ chrome.runtime.onMessage.addListener(({ rail }, sender, respond) => {
     )
     return true
   }
-  if (rail !== 'status' && !nsPaths.has(rail)) return
+  if (rail !== 'status' && !nsPaths.has(rail) && !validRide(rail)) return
   railData(rail).then(respond, () => respond({ error: 'offline' }))
   return true
 })

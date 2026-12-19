@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Nederland3D • Verkeer en OV",
   "description": "Verkeer, openbaar vervoer en je eigen Garmin-activiteiten op de lokale 3D-kaart.",
-  "version": "1.4.0",
+  "version": "1.6.1",
   "host_permissions": [
     "https://opendata.ndw.nu/*",
     "https://gtfs.ovapi.nl/*",
@@ -27,7 +27,18 @@
   ],
   "permissions": [
     "storage",
-    "alarms"
+    "alarms",
+    "unlimitedStorage"
   ],
-  "options_page": "ns.html"
+  "options_page": "ns.html",
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "ns.html"
+      ],
+      "matches": [
+        "file:///*"
+      ]
+    }
+  ]
 }

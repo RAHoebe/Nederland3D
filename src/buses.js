@@ -94,6 +94,7 @@ export function busNetwork(data) {
           old.duration = 29
           old.cruise = Math.max(0, ((old.goal - old.draw) * old.sign) / 29)
         }
+        delete old.missingSince
         next.set(row.id, old)
         continue
       }
@@ -145,11 +146,23 @@ export function busNetwork(data) {
         duration,
       })
     }
+    // A snapshot can miss individual trips or contain an unusable GPS fix.
+    // Keep the last prediction only up to the next stop and for at most 75 s.
+    if (active)
+      for (const [id, b] of fleet) {
+        if (next.has(id) || (b.route && b.route.mode !== 'bus')) continue
+        b.missingSince ??= clock
+        if (clock - b.missingSince < 75) next.set(id, b)
+      }
     fleet = next
   }
   function step(now, dt, visit, view) {
     const range = view ? Math.max(1700, view.d * 2.7) + 1500 : Infinity
     for (const [id, b] of fleet) {
+      if (b.missingSince != null && now - b.missingSince >= 75) {
+        fleet.delete(id)
+        continue
+      }
       const remaining = Math.max(0, (b.goal - b.draw) * b.sign)
       const distanceDeadline = Math.max(1, b.duration - (now - b.clock))
       const target = Math.min(24, b.cruise * 1.25, remaining / distanceDeadline, Math.sqrt(4.4 * remaining))

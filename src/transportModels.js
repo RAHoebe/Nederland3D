@@ -1,0 +1,115 @@
+import * as T from 'three'
+import { geometries, Batch } from './geometry.js'
+import { local } from './figures.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+
+// One vertex-coloured geometry per model for the same instanced pass as the trains.
+function model(name, build) {
+  const b = new Batch(),
+    pieces = []
+  build(local(b, 0, 0, 0))
+  for (const { type, matrices, colors } of b.items.values()) {
+    const shape = geometries[type]
+    for (let i = 0; i < matrices.length / 16; i++) {
+      const g = shape.index ? shape.toNonIndexed() : shape.clone()
+      g.applyMatrix4(new T.Matrix4().fromArray(matrices, 16 * i))
+      for (const a in g.attributes) if (!['position', 'normal'].includes(a)) g.deleteAttribute(a)
+      const c = new Float32Array(g.attributes.position.count * 3)
+      for (let j = 0; j < c.length; j++) c[j] = colors[3 * i + (j % 3)]
+      g.setAttribute('color', new T.BufferAttribute(c, 3))
+      pieces.push(g)
+    }
+  }
+  const geo = (geometries[name] = mergeGeometries(pieces))
+  for (const key of ['glow', 'finishType'])
+    geo.setAttribute(key, new T.Float32BufferAttribute(new Float32Array(geo.attributes.position.count), 1))
+}
+export function transportModels() {
+  if (geometries.motor) return
+  geometries.axle = new T.CylinderGeometry(0.5, 0.5, 1, 14).rotateX(Math.PI / 2)
+  const rubber = 0x1b2533,
+    white = 0xfff6df,
+    glass = 0x1d526c,
+    red = 0xe34430
+  for (const [i, c] of [red, 0x04a8b7, 0xf5c62a].entries()) {
+    model('motor' + (i || ''), (f) => {
+      for (const h of [-1, 1]) {
+        f(rubber, h * 0.72, 0.34, 0, 0.68, 0.68, 0.24, 0, 0, 'axle')
+        f(0xa6a7a3, h * 0.72, 0.34, 0, 0.43, 0.43, 0.25, 0, 0, 'axle')
+        f(rubber, h * 0.62, 0.58, 0, 0.1, 0.57, 0.13, 0, h * 0.36)
+        f(0x252b37, -0.13, 0.66, h * 0.27, 0.26, 0.66, 0.17, 0, -0.48)
+        f(c, 0.26, 1.08, h * 0.23, 0.57, 0.15, 0.15, 0, -0.45)
+      }
+      f(c, 0.03, 0.69, 0, 1.33, 0.64, 0.56, 0, 0.05, 'ball')
+      f(c, -0.56, 0.86, 0, 0.76, 0.19, 0.52, 0, -0.16)
+      f(white, 0.67, 0.95, 0, 0.15, 0.21, 0.35)
+      f(rubber, 0.02, 1.13, 0, 0.46, 0.78, 0.46, 0, -0.66, 'ball')
+      f(c, 0.28, 1.47, 0, 0.46, 0.46, 0.43, 0, 0, 'ball')
+      f(glass, 0.44, 1.49, 0, 0.21, 0.17, 0.42)
+    })
+    model('racecar' + i, (f) => {
+      f(rubber, 0, 0.2, 0, 4, 0.2, 1.48)
+      for (const h of [-1, 1]) {
+        for (const u of [-1.5, 1.42]) f(rubber, u, 0.37, h * 0.87, 0.74, 0.74, 0.4, 0, 0, 'axle')
+        f(c, -0.45, 0.46, h * 0.56, 1.75, 0.41, 0.62)
+        f(rubber, -1.96, 0.68, h * 0.55, 0.13, 0.8, 0.087)
+      }
+      f(c, 0, 0.51, 0, 4.4, 0.46, 0.61, 0, -0.114)
+      f(white, 2.1, 0.19, 0, 0.48, 0.12, 2)
+      f(c, -2, 1.03, 0, 0.55, 0.13, 1.9)
+      f(rubber, -0.15, 0.84, 0, 0.9, 0.13, 0.5)
+      f(white, -0.25, 0.99, 0, 0.41, 0.43, 0.44, 0, 0, 'ball')
+    })
+  }
+  model('balloon', (f) => {
+    f(0x89532d, 0, 0.67, 0, 2.4, 1.33, 1.9)
+    for (const h of [-1, 1])
+      for (const v of [-1, 1]) f(rubber, h * 1.35, 3.01, v * 0.85, 0.09, 4.5, 0.09, 0, -h * 0.21)
+    f(0xf88628, 0, 2.6, 0, 0.84, 1.89, 0.84, 0, 0, 'pine')
+    f(0x834c38, 0, 5.4, 0, 5.8, 2.1, 5.8, 0, 0, 'pillar')
+    for (let j = 0; j < 12; j++) {
+      const a = (j * Math.PI) / 6
+      f(
+        [red, 0xffd029, white, 0x048e99][j % 4],
+        4.7 * Math.cos(a),
+        14,
+        4.7 * Math.sin(a),
+        7.8,
+        18,
+        4.6,
+        a,
+        0.24,
+        'ball',
+      )
+    }
+    f(red, 0, 21.4, 0, 9, 3.4, 9, 0, 0, 'ball')
+  })
+  for (const glide of [false, true])
+    model(glide ? 'glider' : 'sportplane', (f) => {
+      f(white, 0, 1.16, 0, 8.5, 1.27, 1.33, 0, 0, 'ball')
+      f(glass, 1.1, 1.78, 0, 2.56, 1.08, 1.27, 0, 0, 'ball')
+      f(0x0475af, 0, 1.11, 0, 7.88, 0.18, 1.31)
+      f(white, 0.61, glide ? 1.26 : 2.06, 0, glide ? 1.03 : 1.75, 0.17, glide ? 17 : 10.65)
+      f(red, -3.66, 1.41, 0, 1.26, 0.14, 3.24)
+      f(red, -3.65, 1.83, 0, 1, 1.68, 0.17, 0, 0.32)
+      if (!glide) {
+        f(rubber, 4.52, 1.18, 0, 0.09, 2.04, 0.16)
+        for (const h of [-1, 1]) {
+          f(rubber, 1, 0.51, h * 0.76, 0.13, 0.93, 0.12)
+          f(rubber, 1, 0.25, h * 0.76, 0.5, 0.5, 0.19, 0, 0, 'axle')
+        }
+      }
+    })
+  model('rotor', (f) => {
+    f(0xf5b637, 1, 1.88, 0, 6.1, 2.88, 2.37, 0, 0, 'ball')
+    f(glass, 2.6, 2.14, 0, 3.2, 2.36, 2.2, 0, 0, 'ball')
+    f(0x1a4657, -3.7, 2.15, 0, 7, 0.51, 0.43, 0, -0.09)
+    f(0xf5b637, -6.54, 2.59, 0, 1.16, 2.13, 0.36, 0, 0.28)
+    for (const h of [-1, 1]) {
+      f(rubber, 1, 0.2, h * 0.85, 4.3, 0.16, 0.16)
+      f(rubber, 1, 0.58, h * 0.85, 0.18, 1, 0.15)
+      f(rubber, 0.7, 3.8, 0, 12.4, 0.09, 0.22, h * 0.79)
+    }
+    f(rubber, 0.7, 3.4, 0, 0.31, 1, 0.31)
+  })
+}

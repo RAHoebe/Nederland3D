@@ -347,7 +347,7 @@ function wheel(root, r) {
     }
   }
 }
-function pendulum(root, r, k) {
+function pendulum(root, r, k, name) {
   const length = clamp(r || 11, 6.1, 16),
     y = length + 2.2,
     ship = k === 'pirate_ship'
@@ -387,7 +387,10 @@ function pendulum(root, r, k) {
       rod(b, steel, new T.Vector3(0, y, side * 2.19), new T.Vector3(end * 5, 0.13, side * 3.48), 0.43)
   b.finish(root, false)
   return (t) => {
-    arm.rotation.z = Math.sin(t * Math.sqrt(9.81 / length)) * 1.13
+    arm.rotation.z =
+      name === 'Sky Sifter'
+        ? t * 0.83 + 0.42 * Math.sin(t * 0.83)
+        : Math.sin(t * Math.sqrt(9.81 / length)) * 1.13
     bench.scale.set(...fit(1, 1.49, 1))
   }
 }
@@ -448,15 +451,92 @@ function skydive(root) {
     arm.rotation.z = 1.41 * Math.cos(Math.sqrt(9.81 / 51) * t)
   }
 }
+// Two parallel strands with a chair returning around the end sheaves.
+export function chairlift() {
+  const x = 80326,
+    z = -52371,
+    dx = 332,
+    dz = 392,
+    len = Math.hypot(dx, dz)
+  return animated(
+    x + dx / 2,
+    z + dz / 2,
+    (root) => {
+      root.position.set(x, elevationAt(x, z), z)
+      root.rotation.y = -Math.atan2(dz, dx)
+      const b = new Batch(),
+        sag = (u) => 3 + 18 * Math.min(1, u * 7, (1 - u) * 7)
+      for (let i = 0; i <= 7; i++) {
+        const u = i / 7,
+          h = sag(u)
+        b.box(steel, u * len, h * 0.5, 0, 0.79, h, 0.79)
+        b.box(steel, u * len, h, 0, 0.55, 0.49, 4.55)
+        if (!i || i === 7) b.add('roof', red, u * len, h + 1.6, 0, 7, 2, 12, Math.PI / 2)
+        if (i)
+          for (const v of [-1.85, 1.85])
+            rod(
+              b,
+              steel,
+              new T.Vector3(((i - 1) * len) / 7, sag((i - 1) / 7), v),
+              new T.Vector3(u * len, h, v),
+              0.112,
+            )
+      }
+      b.finish(root, false)
+      const seats = Array.from({ length: 42 }, (_, i) =>
+        object(root, (b) => {
+          const paint = colors[i % colors.length]
+          b.box(paint, 0, -2.16, 0, 0.88, 0.18, 1.9)
+          b.box(paint, -0.39, -1.81, 0, 0.18, 0.72, 1.89)
+          for (const s of [-1, 1]) {
+            b.box(steel, 0, -1.13, s * 0.9, 0.085, 2.26, 0.085)
+            if ((i + s) % 5) person(b, 0, -2.05, s * 0.42, i + s + 2, 0, true, 0.87)
+          }
+          b.box(steel, 0, 0, 0, 0.14, 0.13, 1.95)
+          b.box(steel, 0.4, -1.52, 0, 0.09, 0.09, 1.91)
+        }),
+      )
+      return (t) =>
+        seats.forEach((seat, i) => {
+          const u = ((i * 2) / seats.length + (t * 1.7) / len) % 2,
+            v = 1 - Math.abs(1 - u)
+          seat.position.set(v * len, sag(v), u < 1 ? 1.85 : -1.85)
+          seat.rotation.y = u < 1 ? 0 : Math.PI
+        })
+    },
+    1200,
+    420,
+  )
+}
 function tower(root, r, name) {
   const launch = name === 'Space Shot'
-  const h = launch ? 64 : name === 'Space Kidz' ? 11 : Math.max(26, r * 3.8)
+  const panorama = name === 'Sky Tower'
+  const h = panorama
+    ? 75
+    : name === 'Free Fall'
+      ? 40
+      : launch
+        ? 64
+        : name === 'Space Kidz'
+          ? 11
+          : Math.max(26, r * 3.8)
   const b = new Batch()
   for (let j = 0; j < 12; j++)
     b.add('pillar', j % 2 ? ivory : red, 0, h / 24 + (j * h) / 12, 0, 2.15, h / 12, 2.15)
   b.add('cap', 0xe8a322, 0, h + 1, 0, 3.8, 2, 3.8)
   b.finish(root, false)
   const platform = object(root, (b) => {
+    if (panorama) {
+      b.add('pillar', ivory, 0, 0, 0, 11, 0.93, 11)
+      b.add('pillar', 0x337481, 0, 1.43, 0, 10.75, 2.26, 10.75)
+      b.add('pillar', red, 0, 2.8, 0, 11, 0.7, 11)
+      b.add('pine', ivory, 0, 3.8, 0, 10.7, 1.63, 10.7)
+      for (let j = 0; j < 20; j++) {
+        const a = (j * TAU) / 20
+        b.box(ivory, 5.24 * Math.cos(a), 1.44, 5.24 * Math.sin(a), 0.22, 2.3, 0.16, a)
+      }
+      return
+    }
     b.add('pillar', steel, 0, 0, 0, 5.88, 0.43, 5.88)
     for (let i = 0; i < 12; i++) {
       const a = (TAU * i) / 12
@@ -464,6 +544,11 @@ function tower(root, r, name) {
     }
   })
   return (t) => {
+    if (panorama) {
+      platform.rotation.y = t * 0.21
+      platform.position.y = 2 + 34 * (1 - Math.cos(t * 0.136))
+      return
+    }
     const u = t % 14
     const rise = launch ? 2.45 : 8
     const p =
@@ -805,7 +890,7 @@ export function parkRides(rows = [], models) {
           const frame = wheelRide
             ? wheel(root, r)
             : swing
-              ? pendulum(root, r, k)
+              ? pendulum(root, r, k, name)
               : k === 'drop_tower'
                 ? tower(root, r, name)
                 : k === 'bungee_jumping'

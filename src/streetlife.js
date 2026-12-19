@@ -1,3 +1,5 @@
+import { bridgeTraffic } from './streetDetail.js'
+import { elevationAt } from './relief.js'
 import { dimensions } from './vessels.js'
 import { Path, clamp, generator } from './geometry.js'
 import { streetLevel } from './crossings.js'
@@ -11,9 +13,15 @@ const margin = { auto: 2.55, fiets: 1.04, voet: 0.41, winkel: 0.42 }
 export function streetLife(data, state, draw, camera, targets, local) {
   const rand = generator(2181),
     people = []
-  for (const [type, points] of data.streets) {
-    const route = new Path(points),
-      walk = type === 'winkel' || type === 'voet',
+  const segments = data.streets.map(([type, p]) => ({
+    type,
+    path: new Path(p),
+    kind: type === 'auto' ? 30 : 36,
+  }))
+  bridgeTraffic(segments)
+  for (const { type, path: route, disabled } of segments) {
+    if (disabled) continue
+    const walk = type === 'winkel' || type === 'voet',
       cycle = type === 'fiets'
     const spacing = { auto: 560, fiets: 320, voet: 285, winkel: 8.5 }[type]
     const middle = route.at(route.length / 2)
@@ -33,7 +41,9 @@ export function streetLife(data, state, draw, camera, targets, local) {
           ? 'wandelaar' + Math.floor(rand() * 4)
           : cycle
             ? 'fiets' + Math.floor(rand() * 2)
-            : 'car' + Math.floor(rand() * 8),
+            : people.length % 29 === 1
+              ? 'motor'
+              : 'car' + Math.floor(rand() * 8),
         phase: rand() * 6.28,
         visible: 1,
         id: 'street' + people.length,
@@ -170,7 +180,7 @@ export function streetLife(data, state, draw, camera, targets, local) {
   const tracking = new Map()
   function livePoint(row, dt, now) {
     const prev = tracking.get(row.id)
-    const age = clamp((now - row.time) / 1000, 0, row.air ? 34 : 52)
+    const age = clamp((now - row.time) / 1000, 0, row.ground ? 2 : row.air ? 34 : 52)
     let p = { x: row.x + row.vx * age, z: row.z + row.vz * age, angle: row.angle }
     if (prev && distance(p, prev) < (row.air ? 1800 : 140)) {
       const pull = 1 - Math.exp(-dt * 1.23)
@@ -241,7 +251,11 @@ export function streetLife(data, state, draw, camera, targets, local) {
         }
         occupied.push(p)
       }
-      p.y = row.air ? Math.min(425, 127 + row.altitude * 0.026) : 0.113
+      p.y = row.air ? Math.min(425, 127 + row.altitude * 0.026, 0.48 + row.altitude) : 0.113
+      if (row.air) {
+        p.surface = row.ground || row.altitude < 100
+        if (p.surface) p.y = Math.max(p.y, elevationAt(p.x, p.z) + 0.49)
+      }
       if (!row.air) {
         const { length, beam } = dimensions(row)
         p.shipLength = (p.length || length) * 0.9
@@ -255,7 +269,7 @@ export function streetLife(data, state, draw, camera, targets, local) {
           occupied.push(p)
         }
       }
-      draw.place(row.air ? 'vliegtuig' : p.shipLength > 10 ? 'schip' : 'sloep0', p, p.angle)
+      draw.place(row.air ? row.model || 'vliegtuig' : p.shipLength > 10 ? 'schip' : 'sloep0', p, p.angle)
       targets.set(row.id, {
         ...p,
         kind: row.air ? 'flight' : 'boat',
@@ -263,7 +277,9 @@ export function streetLife(data, state, draw, camera, targets, local) {
         live: true,
         source:
           (row.air
-            ? 'OpenSky · ' + Math.round(row.altitude) + ' m'
+            ? row.ground
+              ? 'OpenSky · Op de grond'
+              : 'OpenSky · ' + Math.round(row.altitude) + ' m'
             : 'Open Waters · ' + Math.round(row.speed * 3.6) + ' km/u') +
           ' · ' +
           new Date(row.time).toLocaleTimeString('nl-NL'),
@@ -285,6 +301,19 @@ export function streetLife(data, state, draw, camera, targets, local) {
         targets.set('launch' + i, { ...p, kind: 'boat', title: 'Sloep · ' + name, source: 'Simulatie' })
       })
     if (state.air && !state.flights) {
+      for (const [model, title, x, z, y, speed] of [
+        ['balloon', 'Luchtballon', -1690, 350, 112, 3.8],
+        ['sportplane', 'Sportvliegtuig', -2300, -2533, 184, 39],
+      ]) {
+        const p = {
+          x: x + wrap(clock * speed, 6100),
+          z: z + 500 * Math.sin((clock * speed) / 1900),
+          angle: Math.atan(0.26 * Math.cos((clock * speed) / 1900)),
+          y,
+        }
+        draw.place(model, p, p.angle)
+        targets.set(model, { ...p, kind: 'flight', title, source: 'Simulatie' })
+      }
       const s = wrap(clock * 47 + 2250, 9080)
       const p = { x: s - 2930, z: -1360 + s * 0.216, y: 248, angle: Math.atan(0.216) }
       if (!onMap(p)) return

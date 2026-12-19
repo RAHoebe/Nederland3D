@@ -10,28 +10,19 @@ button{color:white;background:#08726c;cursor:pointer;font-weight:650}#forget{bac
 #status{color:#05746c;font-weight:bold}
 hr{border:none;border-top:1px solid #d5e6e3;margin:32px 0} select{font:inherit;width:100%;padding:10px;border:1px solid #add0c5;border-radius:12px;margin:6px 0 12px;color:#143934}
 input[type=checkbox]{width:auto}input[type=color]{height:42px;padding:4px}#gForget{background:#ffebe7;color:#9e3624}#gStatus{color:#05746c;font-weight:bold}button:disabled{opacity:.55}
+body{background:#fffef6;color:#153e41}main{margin:0 auto;padding:10px 16px;box-shadow:none;background:transparent}h1{font-size:21px}article{gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr))}section h2{margin:6px 0}p{margin:6px 0 12px}hr{margin:18px 0}input,button,select{padding:9px}button{margin:3px 0}#gStatus{min-height:22px}#gPause{background:#70412c}
 </style>
-<main><h1>Nederland3D · Treinen</h1>
-<p id="status" role="status">Status controleren…</p>
-<article><section><h2>NS-sleutel bewaren</h2>
-<p>Kies je lokale bestand of voer alleen je eigen NS-sleutel in. De extensie controleert de sleutel bij NS voordat ze deze bewaart.</p>
-<input id="file" type="file" accept=".txt" aria-label="NS-sleutel uit bestand">
-<form autocomplete="off"><input required type="password" maxlength="160" id="key" autocomplete="off" placeholder="Eigen NS API-sleutel" aria-label="Eigen NS API-sleutel"><button>Controleren en bewaren</button></form></section>
-<section><h2>Alleen in dit browserprofiel</h2>
-<p>Bij het openen van Nederland3D.html maakt de extensie voortaan automatisch verbinding. De kaart krijgt alleen de treinposities en stationsgegevens.</p>
-<p>De extensie bewaart de NS-sleutel in lokale extensieopslag, zonder synchronisatie of extra versleuteling. Gebruik dit op een vertrouwd apparaat.</p>
-<button id="forget" hidden>Sleutel wissen</button></section></article>
-<hr><h1>Garmin Connect</h1>
+<main hidden><h1>Garmin Connect</h1>
 <p id="gStatus" role="status">Geen Garmin-account verbonden.</p>
 <form id="gForm" autocomplete="off">
 <label>Alleen deze lokale kaart mag tracks opvragen<select id="gFile" required></select></label>
 <article><section>
 <h2>Persoonlijke API-sleutel</h2>
-<p>Open de kaart in een ander tabblad en sta in de extensie toegang tot bestands-URL’s toe. Kies daarna je sleutelbestand of voer de sleutel in.</p>
+<p>Sta toegang tot bestands-URL’s toe. Kies daarna je sleutelbestand of voer de sleutel in.</p>
 <input id="gImport" type="file" accept=".txt,.env" aria-label="Garmin-sleutel uit bestand">
 <input type="password" id="gKey" placeholder="Garmin Connect Personal API key" autocomplete="off" aria-label="Garmin API-sleutel">
 <label>Vanaf<input type="date" id="gSince"></label>
-<label>Nieuwste activiteiten<select id="gLimit"><option>25</option><option selected>100</option><option>250</option><option>500</option></select></label>
+<label>Aantal activiteiten<select id="gLimit"><option>25</option><option selected>100</option><option>250</option><option>500</option><option value="0">Alle activiteiten</option></select></label>
 <label><input type="checkbox" id="gAuto"> Elke zes uur bijwerken</label>
 </section>
 <section>
@@ -39,8 +30,18 @@ input[type=checkbox]{width:auto}input[type=color]{height:42px;padding:4px}#gForg
 <label>Kleur<select id="gPreset"><option value="#ff7a18">Glow orange</option><option value="#00d5ff">Helderblauw</option><option value="#b5ee71">Limoengroen</option><option value="#f45de5">Roze</option><option value="">Eigen kleur</option></select></label>
 <label>Eigen kleur<input type="color" id="gColor" value="#ff7a18"></label>
 <label>Breedte van de lijnen<input type="range" min="0.25" max="1" step="0.005" value="0.35" id="gWidth"></label>
-<p>De extensie bewaart uitsluitend de sleutel, de instellingen en vereenvoudigde routegegevens in dit browserprofiel. Buiten het kaartgebied worden GPS-punten weggelaten. De sleutel en routes zijn lokaal versleuteld. Iemand met toegang tot dit profiel kan ze wel gebruiken.</p>
+<p>De extensie bewaart uitsluitend de sleutel, de instellingen en titels en vereenvoudigde routegegevens in dit browserprofiel. Ook buitenlandse tracks worden bewaard. De gedetailleerde kaart beslaat Nederland. De sleutel en routes zijn lokaal versleuteld. Iemand met toegang tot dit profiel kan ze wel gebruiken.</p>
 </section></article>
-<button id="gSave">Bewaren en bijwerken</button> <button type="button" id="gForget" hidden>Garmin ontkoppelen en tracks wissen</button>
-</form></main>
+<button id="gSave">Bewaren en bijwerken</button> <button type="button" id="gPause" hidden>Ophalen stoppen</button> <button type="button" id="gForget" hidden>Garmin ontkoppelen en tracks wissen</button>
+</form><hr><h1>Treinen</h1>
+<p id="status" role="status">Status controleren…</p>
+<article><section><h2>NS-sleutel bewaren</h2>
+<p>Kies je lokale bestand of voer alleen je eigen NS-sleutel in. De extensie controleert de sleutel bij NS voordat ze deze bewaart.</p>
+<input id="file" type="file" accept=".txt" aria-label="NS-sleutel uit bestand">
+<form autocomplete="off"><input required type="password" maxlength="160" id="key" autocomplete="off" placeholder="Eigen NS API-sleutel" aria-label="Eigen NS API-sleutel"><button>Controleren en bewaren</button></form></section>
+<section><h2>Alleen in dit browserprofiel</h2>
+<p>Bij het openen van Nederland3D.html maakt de extensie voortaan automatisch verbinding. De kaart krijgt de beschikbare landelijke posities en stationsinformatie. Bij het aanklikken van een trein vraagt de extensie ook de ritgegevens op voor de volgende stations, tijden en sporen.</p>
+<p>De extensie bewaart de NS-sleutel in lokale extensieopslag, zonder synchronisatie of extra versleuteling. Gebruik dit op een vertrouwd apparaat.</p>
+<button id="forget" hidden>Sleutel wissen</button></section></article>
+</main>
 <script type="module" src="ns.js"></script></html>

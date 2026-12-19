@@ -1,3 +1,4 @@
+import { fadeRoute } from './routeFade.js'
 import { reliefScale } from './relief.js'
 import { bridgeLevel } from './bridges.js'
 import { Line2 } from 'three/addons/lines/Line2.js'
@@ -112,11 +113,41 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
     panel.append(node)
     return node
   }
+  // Rebuild only as a vehicle passes a stop. A position update should not steal focus.
+  const stopList = el('busCalls')
+  let shownStops
+  function updateStops(p) {
+    if (p.kind !== 'bus') return
+    const calls = state.ride?.calls || data.calls[p.index]
+    if (!calls?.length) {
+      stopList.hidden = true
+      shownStops = null
+      return
+    }
+    const first = calls.findIndex((c) => (state.ride ? c.arrive > state.ride.time : c[0] > p.d + 2))
+    if (shownStops?.calls === calls && shownStops.first === first) return
+    shownStops = { calls, first }
+    const title = document.createElement('strong')
+    title.textContent = first < 0 ? 'Eindhalte bereikt' : 'Volgende haltes'
+    stopList.hidden = false
+    stopList.replaceChildren(title)
+    if (first < 0) return
+    for (const c of calls.slice(first)) {
+      const id = c.id ?? c[1]
+      const name = data.sites[id]?.[3]
+      if (!name) continue
+      const btn = document.createElement('button')
+      btn.textContent = name
+      btn.title = 'Vertrektijden bij ' + name
+      btn.onclick = () => board(id)
+      stopList.append(btn)
+    }
+  }
   function header(title, sub) {
     panel.hidden = false
     panel.replaceChildren()
-    row('×', () => focus(null), 'cross').setAttribute('aria-label', 'Reisvenster sluiten')
-    row(title, null, 'journeyTitle')
+    el('detailBody').scrollTop = 0
+    el('title').textContent = title
     row(sub, null, 'journeySub')
   }
   function board(id, ferry = false) {
@@ -245,6 +276,7 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
   )
   const overlay = [...strokes, markers]
   overlay.forEach((m, i) => {
+    fadeRoute(m.material)
     m.visible = false
     m.renderOrder = 10 + i
     scene.add(m)
@@ -252,7 +284,8 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
   let previousPath, previousCalls, lastHeight
   function outline(selected) {
     const t = moving.targets.get(selected)
-    const path = t?.path || route?.path
+    const rail = t?.kind === 'train' && state.railInfo?.route
+    const path = rail?.path || t?.path || route?.path
     const show = path?.points?.length > 1 && !(t?.ferry && selected === 'ride')
     for (const m of overlay) m.visible = !!show
     if (!show) return
@@ -281,7 +314,7 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
       line.geometry.dispose()
       line.geometry = new LineGeometry().setPositions(coords)
     }
-    const calls = route?.calls || stops?.map(([d]) => path.at(d)) || []
+    const calls = rail?.calls || route?.calls || stops?.map(([d]) => path.at(d)) || []
     markers.geometry.dispose()
     markers.geometry = new T.BufferGeometry().setFromPoints(
       calls.map(({ x, z }) => new T.Vector3(x, elevationAt(x, z) + 0.39, z)),
@@ -359,6 +392,26 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
   }
   return {
     terminals,
+    updateStops,
+    inspect({ name, label, x, z, description }) {
+      focus(null)
+      header(name, name === label ? 'Op de kaart · OpenStreetMap' : label + ' · OpenStreetMap')
+      if (description) row(description)
+      row((52.154 - z / 111270).toFixed(5) + '° N   ' + (5.387 + x / 68430).toFixed(5) + '° O')
+      row(
+        'Van dichtbij bekijken',
+        () =>
+          setView([
+            x,
+            z,
+            /School|Kerk|Sporthal|Begraaf|Theater|Manege/.test(label) ? 108 : 28,
+            -0.58,
+            0.54,
+            2,
+          ]),
+        'primary',
+      )
+    },
     pick,
     outline,
     step,
@@ -369,6 +422,8 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
       if (id >= 0) board(id, ferry)
     },
     clear() {
+      stopList.hidden = true
+      shownStops = null
       state.ride = null
       route = null
       panel.hidden = true

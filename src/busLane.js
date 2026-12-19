@@ -67,7 +67,9 @@ export function onRoad(path, d, sign, lookup) {
   const f = (d - i) / Math.max(0.001, Math.min(3, path.length - i))
   const a = at(i),
     b = at(i + 3)
-  if (!a || !b || Math.hypot(b.x - a.x, b.z - a.z) > 8) return null
+  // At junctions the samples on either side can be on different roads.
+  // Project the axle centre itself before giving up on a valid lane.
+  if (!a || !b || Math.hypot(b.x - a.x, b.z - a.z) > 8) return at(d)
   const u = at(i - 3) ?? a,
     v = at(i + 6) ?? b
   const dx = (b.x - u.x) * (1 - f) + (v.x - a.x) * f
@@ -82,7 +84,7 @@ export function onRoad(path, d, sign, lookup) {
   }
   // Keep the interpolated centre inside the road strip at tight turns.
   const road = lookup(p)
-  if (!road) return null
+  if (!road) return at(d)
   const lateral = (p.z - road.z) * road.c - (p.x - road.x) * road.s
   const limit = Math.max(0.2, road.w / 2 - 1.28)
   const adjust = clamp(lateral, -limit, limit) - lateral
@@ -92,7 +94,7 @@ export function onRoad(path, d, sign, lookup) {
   }
   // With ambiguous parallel roads and sharp bends, never cross open ground.
   const final = adjust ? lookup(p) : road
-  if (!final || Math.hypot(p.x - final.x, p.z - final.z) > final.w * 0.5) return null
+  if (!final || Math.hypot(p.x - final.x, p.z - final.z) > final.w * 0.5) return at(d)
   return p
 }
 
@@ -133,5 +135,35 @@ export function timetable(length, speed, calls = []) {
             : speed * (elapsed - ramp / 2)
       return { d: d + dist, speed: speed * Math.min(1, elapsed / ramp, remaining / ramp) }
     },
+  }
+}
+
+// A rejected reservation must not blink a bus out of existence at a busy
+// platform. Move its render position back along its own route, then let it
+// catch up at a bounded speed. The feed and timetable remain unchanged.
+export function busQueue() {
+  let offsets = new Map()
+  return (targets, selected, dt, place, project) => {
+    const next = new Map()
+    const reserve = (id, bus) => {
+      if (bus?.mode !== 'bus' || !bus.path) return
+      const old = offsets.get(id)
+      const sign = bus.sign || 1
+      const start = old?.path === bus.path ? Math.max(0, old.lag - 3 * dt) : 0
+      const limit = Math.min(60, sign === 1 ? bus.d : bus.path.length - bus.d)
+      for (let lag = Math.min(start, limit); lag <= limit; lag += 2) {
+        const d = bus.d - sign * lag
+        const at = lag > 0 ? project(bus.path, d, sign) : bus
+        if (!at || place(at) === false) continue
+        if (lag > 0) {
+          next.set(id, { path: bus.path, lag })
+          Object.assign(bus, at, { d })
+        }
+        return
+      }
+    }
+    reserve(selected, targets.get(selected))
+    for (const [id, bus] of targets) if (id !== selected) reserve(id, bus)
+    offsets = next
   }
 }

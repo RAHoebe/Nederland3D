@@ -58,7 +58,47 @@ export function buildPlaces(scene, inventory) {
       block(sandstone, x, h - 0.18, z, l + 0.52, 0.23, w + 0.52)
     }
     if (type === 'amc') amc(batch, group)
-    else if (type === 'bijenkorf') bijenkorf(batch, group)
+    else if (place.city === 'Zaltbommel' && place.name.includes('Maartenskerk')) {
+      nave(-6, 0, 66, 29, 14)
+      nave(-10, 0, 39, 26, 12, quarter)
+      for (const sign of [-1, 1]) {
+        nave(-2, sign * 11.1, 49, 21.5, 9.3)
+        for (let i = 0; i < 7; i++) block(0xaa7353, 21 - i * 7.7, 7.3, sign * 16, 0.95, 14.6, 1.8)
+      }
+      // Three recessed stages and a pierced parapet, deliberately no spire.
+      const x = 32
+      block(0x9b5137, x, 29.8, 0, 14.65, 59.6, 14.65)
+      for (const i of [-1, 1])
+        for (const j of [-1, 1]) {
+          block(0xb56343, x + 7 * i, 27.7, 7 * j, 2.4, 55.4, 2.4)
+          block(0xd3ad84, x + 7 * i, 58.4, 7 * j, 1.58, 6, 1.58)
+          batch.add('cap', slate, x + 7 * i, 62, 7 * j, 1.5, 2, 1.5)
+        }
+      for (const y of [2, 18, 34, 55, 59]) block(0xd5b18a, x, y, 0, 15.95, 0.67, 15.95)
+      for (let j = 0; j < 4; j++) {
+        const a = quarter * j,
+          c = Math.cos(a),
+          s = Math.sin(a)
+        const face = (color, y, u, w, h, d = 0.3) =>
+          block(color, x + 7.4 * c - u * s, y, 7.4 * s + u * c, d, h, w, a)
+        for (const y of [10, 27, 46])
+          for (let i = -1; i <= 1; i++) {
+            face(y === 46 ? coal : 0x713e30, y, 3.55 * i, 2.55, 11.3)
+            face(0xcca57b, y, 3.55 * i, 0.22, 11.5, 0.45)
+            for (const k of [-1, 1]) face(0xd4b088, y + 6.05, 3.55 * i + k * 0.54, 0.86, 0.92)
+          }
+        for (let i = -6; i <= 6; i++) face(sandstone, 57.3, 1.08 * i, 0.37, 3.4)
+        for (let i = 0; i < 12; i++) {
+          const t = (i * Math.PI) / 6
+          face(coal, 37 + 1.93 * Math.sin(t), 1.93 * Math.cos(t), 1.65, 1.65, 0.85)
+          face(sandstone, 37 + 1.99 * Math.sin(t), 1.99 * Math.cos(t), 0.27, 0.28, 1)
+        }
+        face(coal, 37, 0, 3.15, 3.15, 0.88)
+        face(sandstone, 37.66, 0, 0.2, 1.7, 1)
+        face(sandstone, 37, 0.58, 1.29, 0.21, 1)
+      }
+      block(slate, x, 59.7, 0, 14, 0.26, 14)
+    } else if (type === 'bijenkorf') bijenkorf(batch, group)
     else if (type === 'dam') {
       const wall = 0xcab493,
         trim = 0xefe2c8,
@@ -737,8 +777,13 @@ export function buildPlaces(scene, inventory) {
           batch.add('roof', sandstone, -L * 0.5, 15.8, 0, 25, 5.2, 3, quarter)
           cross(-L * 0.5, 22, 0)
         } else {
-          const base = clamp(W * 0.246, 3.8, 7.3)
-          spire(-L * 0.39, type === 'steeple' ? -W * 0.26 : 0, base, h * 1.63)
+          const base = place.tower?.width || clamp(W * 0.246, 3.8, 8.7)
+          spire(
+            place.tower?.x ?? -L * 0.39,
+            place.tower?.z ?? (type === 'steeple' ? -W * 0.26 : 0),
+            base,
+            place.tower?.height || h * 1.63,
+          )
         }
       } else if (type === 'lantern') {
         batch.add('pillar', 0xf3ddbf, L * 0.34, h + 0.9, 0, 4.2, 5.6, 4.2)
