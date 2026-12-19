@@ -35,7 +35,16 @@ export function cityBlocks(scene, data, getTile) {
           : industrial
             ? 0xa35a42
             : [0xb16547, 0x964936, 0xe2c69a, 0xc17b60, 0xe1d6c6][id % 5]
-    const roof = name === 'Historisch' ? 0x524d4a : glass ? 0x8c9ca3 : industrial ? 0x647881 : 0x7d8184
+    const fort = name === 'Kazemat'
+    const roof = fort
+      ? 0x78944c
+      : name === 'Historisch'
+        ? 0x524d4a
+        : glass
+          ? 0x8c9ca3
+          : industrial
+            ? 0x647881
+            : 0x7d8184
     color.setHex(roof)
     let room = 0,
       rooftop
@@ -62,6 +71,36 @@ export function cityBlocks(scene, data, getTile) {
       const angle = Math.atan2(c.y - a.y, c.x - a.x)
       const u = (a.x + c.x) / 2,
         v = (a.y + c.y) / 2
+      if (fort) {
+        const face = angle + (clockwise ? 0 : Math.PI)
+        const f = local(b, u, 0, v, face)
+        f(0x858679, 0, h * 0.5, 0, len + 0.16, h, 0.44)
+        f(0x78944c, 0, h - 0.06, 0, len + 0.25, 0.32, 0.6)
+        if (len < 5) continue
+        const earth = Math.sin(face) < -0.2
+        if (earth) {
+          for (let j = 0; j < 5; j++)
+            f(
+              0x749445,
+              0,
+              (h - 0.32) * 0.5 * (1 - j / 5),
+              0.44 + j * 0.62,
+              len + 0.24,
+              (h - 0.32) * (1 - j / 5),
+              0.73,
+            )
+        } else {
+          const n = Math.max(1, Math.floor(len / 4.7))
+          for (let i = 0; i < n; i++) {
+            const t = len * ((i + 0.5) / n - 0.5)
+            f(0xb8b4a1, t, h * 0.43, 0.24, 2.12, h * 0.8, 0.18)
+            f(0x34433e, t, h * 0.4, 0.36, 1.67, h * 0.72, 0.14)
+            f(0x64795e, t, h * 0.32, 0.46, 1.54, h * 0.56, 0.09)
+            f(0xada88e, t, h * 0.83, 0.45, 2.54, 0.21, 0.56)
+          }
+        }
+        continue
+      }
       b.box(
         wall,
         u,
@@ -95,6 +134,7 @@ export function cityBlocks(scene, data, getTile) {
         }
       }
     }
+    if (fort) continue
     if (plant && longest > 8) {
       loadingBays(b, ...door, longest, h, [0x933f2f, 0x325363, 0x296957][id % 3])
       for (const f of faces) {

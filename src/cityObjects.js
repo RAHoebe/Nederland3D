@@ -178,7 +178,32 @@ export function coreReplacements(data) {
   })
   return ids
 }
-export function buildingObjects(t, blocks, part, skip, rings) {
+// Fort roof outlets are mapped as chimneys, usually without any height.
+// Resolve them against the real defence perimeter before industrial rendering.
+export function fortOutlets(t, localData) {
+  const sites = [...(t.sites || []), ...(t.outworks || [])].filter(
+    ([kind]) => kind === 'fort' || kind === 'bunker',
+  )
+  const vents = []
+  if (sites.length && localData.e) {
+    localData.e = localData.e.filter((row) => {
+      const [kind, x, z, , h] = row
+      if (
+        kind !== 'chimney' ||
+        h > 10 ||
+        !sites.some(([, , u, v, l, w, , r]) =>
+          r?.length >= 3 ? inside(x, z, r) : Math.hypot(x - u, z - v) < Math.min(30, l * 0.5),
+        )
+      )
+        return true
+      vents.push([x, z])
+      return false
+    })
+  }
+  return vents
+}
+export function buildingObjects(t, blocks, part, skip, rings, outlines = [], vents = []) {
+  const barracks = new Map()
   for (const [x, z, ring, fronts, name] of t.grandstand || []) {
     for (const [i, [u, v]] of blocks.entries())
       if (inside(u, v, ring) || Math.hypot(u - x, v - z) < 22) skip.add(i)
@@ -222,7 +247,42 @@ export function buildingObjects(t, blocks, part, skip, rings) {
         // Keep the actual moat clear. Fit earth-covered barracks to mapped footprints.
         let count = 0
         for (const [i, [u, v, l, w, b]] of blocks.entries()) {
-          if (l * w < 125 || l * w > 5500 || skip.has(i) || !inside(u, v, r)) continue
+          if (!inside(u, v, r)) continue
+          const footprint = outlines.find(([id]) => id === i)?.[1]
+          if (
+            footprint &&
+            l * w > 125 &&
+            l * w < 18000 &&
+            !barracks.has(i) &&
+            (name === 'Fort bij Nigtevecht' || (!skip.has(i) && l * w <= 5500))
+          ) {
+            const h = clamp(blocks[i][5], 3.7, 5.4)
+            blocks[i][5] = h
+            barracks.set(i, [i, footprint, 'Kazemat', 'concrete'])
+            const b = part(u, v).basic
+            for (const [vx, vz] of vents) {
+              if (!inside(vx, vz, footprint)) continue
+              b.add('pillar', 0x777362, vx, h + 0.44, vz, 0.65, 0.82, 0.65)
+              b.add('pillar', 0x333932, vx, h + 0.9, vz, 0.52, 0.24, 0.52)
+              b.add('pillar', 0x585e51, vx, h + 1.09, vz, 0.81, 0.14, 0.81)
+            }
+            skip.add(i)
+            count++
+            continue
+          }
+          if (name === 'Fort bij Nigtevecht' && l * w < 155 && l * w > 38) {
+            skip.add(i)
+            // Paired mapped rings at the two former lifting turrets.
+            if (Math.hypot(u + 25253, v + 13559) < 5 || Math.hypot(u + 25355, v + 13424.5) < 5) {
+              if (l * w < 80) continue
+              const shell = part(u, v).basic
+              shell.add('pillar', 0x818478, u, 1.22, v, 8.5, 2.44, 8.5)
+              shell.add('pillar', 0x414742, u, 2.45, v, 6.1, 0.08, 6.1)
+              shell.add('pillar', 0x6a764f, u, 2.53, v, 4.7, 0.18, 4.7)
+            } else casemate(local(part(u, v).basic, u, 0, v, b), l, w)
+            continue
+          }
+          if (l * w < 125 || l * w > 5500 || skip.has(i)) continue
           skip.add(i)
           count++
           casemate(local(part(u, v).basic, u, 0, v, b + (l < w ? Q : 0)), Math.max(l, w), Math.min(w, l))
@@ -270,6 +330,7 @@ export function buildingObjects(t, blocks, part, skip, rings) {
     }
     arena(local(part(x, z).basic, x, 0, z, a), L, W, n)
   }
+  return [...barracks.values()]
 }
 export function artworks(t, part, blocked) {
   for (const [x, z, k, n, height] of t.art || []) {

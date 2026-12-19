@@ -1,7 +1,7 @@
 import { junctions, position } from './junctions.js'
 import { botanicalGardens } from './parkScenery.js'
 import { matchLine, wayIndex } from './trackMatch.js'
-import { buildingObjects, artworks } from './cityObjects.js'
+import { buildingObjects, artworks, fortOutlets } from './cityObjects.js'
 import { habitats } from './habitats.js'
 import { plazas, hof, bridgeTraffic, localObstacles, protectBanks } from './streetDetail.js'
 import { athletics, airfield, flightsAndRacing } from './raceways.js'
@@ -588,6 +588,7 @@ export function localMap(scene, encoded, woods = {}, core) {
     if (key === '0,-1') features.push([18, hof, [], 0xb7a58d, 19.5])
     const env = landscape(key)
     const local = distant ? {} : { ...extraData(key) }
+    const vents = fortOutlets(obj, local)
     const outside = distant ? {} : { ...outsideData(key) },
       lines = localLines(outside, tx, tz)
     for (const [p] of obj.linie || []) lines.push([4, p])
@@ -794,7 +795,7 @@ export function localMap(scene, encoded, woods = {}, core) {
       for (const [i, [u, v, w, d]] of blocks.entries())
         if (Math.hypot(u - x, v - z) < r * 0.62 && Math.max(w, d) < r * 2.85) skip.add(i)
     }
-    buildingObjects(obj, blocks, part, skip, rings)
+    const barracks = buildingObjects(obj, blocks, part, skip, rings, outlines, vents)
     siteBuildings(community, blocks, part, skip, traits)
     if (key === '80,-53' || key === '80,-52') {
       const paths = features.filter(([k]) => k >= 20).map(([, p]) => new Path(p))
@@ -859,6 +860,7 @@ export function localMap(scene, encoded, woods = {}, core) {
           f.kind === 3 && !f.historic ? 'glass' : 'brick',
         ]
       })
+    footprints.push(...barracks)
     const shaped = cityBlocks(group, { blocks, footprints }, part)
     for (const [id, b] of blocks.entries()) {
       if (skip.has(id) || shaped.has(id)) continue

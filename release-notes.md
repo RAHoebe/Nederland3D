@@ -2,6 +2,10 @@
 
 [Demo](https://rahoebe.github.io/Nederland3D/) · [Downloads](https://github.com/RAHoebe/Nederland3D/releases) · [Handleiding en bronnen](handleiding.md)
 
+## 1.7.2
+
+Fort bij Nigtevecht volgt de geknikte gebouwcontour uit de kaart. Het heeft een grasdak, lage afvoeren en twee open koepelposities. De hoogtes en geveldetaillering zijn benaderingen. Ook bij andere forten, waaronder Fort bij Abcoude en Lunet I, krijgen kleine afvoeren geen industriële standaardhoogte meer.
+
 ## 1.7.1
 
 - Open een camerastand via een link of kopieer je eigen uitzicht vanuit Mijn favorieten. Het fragment `#view=52.154,5.387,300,0,40,3,42&light=day` bevat achtereenvolgens breedtegraad, lengtegraad, camera-afstand in meter, draaihoek en kantelhoek in graden, hoogte van het kijkdoel in meter en beeldhoek in graden. Alleen de eerste twee zijn verplicht. Kies voor licht uit `day`, `twilight` en `night`.

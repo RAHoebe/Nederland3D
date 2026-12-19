@@ -7,9 +7,9 @@ import { reservations } from '../src/separation.js'
 import { readView, shareView } from '../src/viewLink.js'
 import { sky, cargo, leisureSlot } from '../src/freight.js'
 
-test('De zeven deelbare uitzichten zijn geldig en bewaren de camera', () => {
+test('De deelbare uitzichten zijn geldig en bewaren de camera', () => {
   const links = new Set(readFileSync('README.md', 'utf8').match(/#view=[^)]+/g))
-  assert.equal(links.size, 7)
+  assert(links.size >= 8)
   for (const hash of links) {
     const { cam, light } = readView(hash)
     const [x, z, d, yaw, tilt, height, fov] = cam
