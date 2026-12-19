@@ -56,7 +56,14 @@ test('All Blender meshes have finite vertices and valid triangle indices', () =>
   }
 })
 
-test('Standalone HTML embeds the current models, map and background worker', () => {
+test('Live loader references the current models, map and background worker', () => {
+  function asset(id) {
+    const node = {}
+    runInNewContext(read('live-kaart/' + id + '.js'), {
+      document: { getElementById: (name) => (name === id ? node : null) },
+    })
+    return node.textContent
+  }
   const html = read('Nederland3D.html')
   for (const [id, file] of [
     ['data', 'data/amersfoort.json'],
@@ -65,13 +72,15 @@ test('Standalone HTML embeds the current models, map and background worker', () 
     ['network', 'data/netwerk.json'],
     ['models', 'models/modellen.json'],
   ]) {
-    const encoded = html
-      .split('<script id="' + id + '" type="application/octet-stream">')[1]
-      .split('</script>')[0]
+    assert(html.includes('live-kaart/' + id + '.js?'))
+    const encoded = asset(id)
     assert(gunzipSync(Buffer.from(encoded, 'base64')).toString() === read(file), id)
   }
-  assert(html.includes(readFileSync(new URL('../data/ov.json.gz', import.meta.url)).toString('base64')))
-  assert(html.includes(read('src/feeds.js')))
+  assert.equal(
+    asset('busRegion'),
+    readFileSync(new URL('../data/ov.json.gz', import.meta.url)).toString('base64'),
+  )
+  assert.equal(asset('feeds'), read('src/feeds.js'))
 })
 
 const worker = {}

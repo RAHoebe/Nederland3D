@@ -2,7 +2,7 @@
 
 **[Open de 3D-kaart](https://rahoebe.github.io/Nederland3D/)** · [Releasegeschiedenis](release-notes.md)
 
-De demo laadt ongeveer 616 MB. Gebruik een desktopbrowser met WebGL 2.
+De demo laadt kaartdetails per gebied en simuleert het verkeer. Gebruik een desktopbrowser met WebGL 2.
 
 [![Giraffen en bezoekers in DierenPark Amersfoort](dierenpark-amersfoort.jpg)](https://rahoebe.github.io/Nederland3D/#view=52.1494345,5.3435541,47,-98.549,21.772,3,43)
 
@@ -14,10 +14,15 @@ Deel je eigen camerastand via **Verkennen → Mijn favorieten → Kopieer link n
 
 ## Lokaal installeren
 
-Kies bij de [nieuwste release](https://github.com/RAHoebe/Nederland3D/releases/latest) één download.
+Kies een [download](https://github.com/RAHoebe/Nederland3D/releases/latest). Pak een zip volledig uit en laat de bijbehorende map naast het startbestand staan.
 
-- **Nederland3D-sim.html** werkt zelfstandig. Open het bestand in je browser.
-- **Nederland3D-offline.html** bevat de hele kaart en ondersteunt ook de extensie.
-- **Nederland3D-lokaal-…zip** start het snelst. Pak de zip uit en open **Nederland3D.html**. Laat de map `kaart` ernaast staan.
+| Versie | Snelle start vanuit de zip | Hele kaart in één bestand |
+| --- | --- | --- |
+| Simulatie zonder extensie of Garmin | `Nederland3D-sim.html` met `sim-kaart/` | `Nederland3D-sim-offline.html` |
+| Met optionele livegegevens | `Nederland3D.html` met `live-kaart/` | `Nederland3D-offline.html` |
 
-Voor livegegevens en Garmin laad je de map `browser-extensie` uit de zip via **Uitgepakte extensie laden** in de ontwikkelaarsmodus van Chrome of Edge. Sta toegang tot bestands-URL’s toe en vernieuw de kaart. [Installatie en databronnen](handleiding.md#extensie-en-databronnen)
+## Wat voegt de extensie toe?
+
+Volg bussen, trams, metro’s, schepen en vliegtuigen op basis van gemelde posities. Verkeersmetingen bepalen de drukte en snelheid van de gesimuleerde auto’s. Met een eigen NS-sleutel zie je treinposities en de volgende stations. Met een eigen Garmin-sleutel kun je activiteiten zoeken, routes afspelen en zien waar je vaak komt. Je tracks blijven lokaal opgeslagen.
+
+Laad `browser-extensie` uit de **Nederland3D-lokaal**-zip in Chrome of Edge via **Ontwikkelaarsmodus → Uitgepakte extensie laden**. Sta toegang tot bestands-URL’s toe en vernieuw de kaart. [Installatie en databronnen](handleiding.md#extensie-en-databronnen)

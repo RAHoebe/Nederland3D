@@ -431,21 +431,22 @@ export function localMap(scene, encoded, woods = {}, core) {
   const index = JSON.parse(encoded)
   const requested = new Set()
   const loaded = new Map()
-  // The download can be one self-contained HTML or the smaller loader with local 20 km packs.
+  // The download can be one self-contained HTML or the smaller loader with local 5 km packs.
   window.nlKaart = (name, pack) => {
     if (!Object.hasOwn(index, name)) return
     loaded.set(name, pack)
-    if (loaded.size > 12) {
+    if (loaded.size > 48) {
       const oldest = loaded.keys().next().value
       loaded.delete(oldest)
       requested.delete(oldest)
     }
   }
+  const zoneSize = globalThis.nlAssetRoot ? 5 : 20
   function lookup(u, v, key) {
     const encoded = lookupPack(u, v, key)
     if (encoded) return encoded
     // Pure water and reed cells can be absent from the building/road archive.
-    const zone = Math.floor(u / 20) + '_' + Math.floor(v / 20)
+    const zone = Math.floor(u / zoneSize) + '_' + Math.floor(v / zoneSize)
     if (!index[zone] || typeof index[zone] === 'object' || loaded.has(zone)) {
       if (
         hasDetails(key) ||
@@ -462,20 +463,20 @@ export function localMap(scene, encoded, woods = {}, core) {
     }
   }
   function lookupPack(u, v, key) {
-    const zone = Math.floor(u / 20) + '_' + Math.floor(v / 20)
+    const zone = Math.floor(u / zoneSize) + '_' + Math.floor(v / zoneSize)
     const info = index[zone]
     if (!info) return
     if (typeof info === 'object') return info[key]
-    if (typeof __SIM_ONLY__ !== 'undefined' && __SIM_ONLY__) return
+    if (typeof __SIM_ONLY__ !== 'undefined' && __SIM_ONLY__ && !globalThis.nlAssetRoot) return
     if (loaded.has(zone)) return loaded.get(zone)[key]
     if (requested.has(zone)) return
     requested.add(zone)
     const script = document.createElement('script')
-    script.src = './kaart/' + zone + '.js'
+    script.src = (globalThis.nlAssetRoot || './kaart/') + zone + '.js'
     script.onload = () => script.remove()
     script.onerror = () => {
       script.remove()
-      document.getElementById('scale').textContent = 'Map kaart ontbreekt'
+      document.getElementById('scale').textContent = 'Kaartdeel ontbreekt'
     }
     document.head.append(script)
   }
@@ -537,12 +538,20 @@ export function localMap(scene, encoded, woods = {}, core) {
         const zones = new Set()
         for (const [x, z] of section) {
           if (!inRegion(x, z)) continue
-          for (let a = Math.floor((x - 15) / 20000); a <= Math.floor((x + 15) / 20000); a++)
-            for (let b = Math.floor((z - 15) / 20000); b <= Math.floor((z + 15) / 20000); b++) {
+          for (
+            let a = Math.floor((x - 15) / (zoneSize * 1000));
+            a <= Math.floor((x + 15) / (zoneSize * 1000));
+            a++
+          )
+            for (
+              let b = Math.floor((z - 15) / (zoneSize * 1000));
+              b <= Math.floor((z + 15) / (zoneSize * 1000));
+              b++
+            ) {
               const zone = a + '_' + b
               if (typeof index[zone] === 'number' || typeof index[zone] === 'string') {
                 zones.add(zone)
-                lookupPack(20 * a, 20 * b, '')
+                lookupPack(zoneSize * a, zoneSize * b, '')
               }
             }
         }

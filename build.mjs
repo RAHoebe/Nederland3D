@@ -1,3 +1,4 @@
+import { splitMap } from './tools/split-map.mjs'
 import { build } from 'esbuild'
 import { readFile, writeFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
@@ -101,12 +102,9 @@ if (simulation) {
   if (unexpected || !html.includes("connect-src 'none'") || html.includes('content="Nederland3D"'))
     throw new Error('Controle simulatieversie mislukt: ' + (unexpected?.[0] ?? 'netwerkbeleid'))
 }
-if (!simulation) {
-  await writeFile('Nederland3D.html', html)
-  console.log('Nederland3D.html', Math.round(Buffer.byteLength(html) / 1024), 'KiB')
-}
+await splitMap(html, tiles, plots, version, simulation)
 if (simulation || process.argv[2] === '--inline') {
-  const dest = process.argv[3] || (simulation ? 'Nederland3D-sim.html' : 'Nederland3D-offline.html')
+  const dest = process.argv[3] || (simulation ? 'Nederland3D-sim-offline.html' : 'Nederland3D-offline.html')
   const { open } = await import('node:fs/promises')
   const out = await open(dest, 'w')
   const marker = '<script id="cells" type="application/json">'

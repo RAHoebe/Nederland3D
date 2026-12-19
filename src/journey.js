@@ -1,3 +1,4 @@
+import { loadAsset } from './lazy.js'
 import { fadeRoute } from './routeFade.js'
 import { reliefScale } from './relief.js'
 import { bridgeLevel } from './bridges.js'
@@ -150,8 +151,21 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
     el('title').textContent = title
     row(sub, null, 'journeySub')
   }
+  let boardRequest = 0
   function board(id, ferry = false) {
     focus(null)
+    const current = ++boardRequest
+    if (!ferry && globalThis.nlAssetRoot && ((!schedule && !el('tijden').textContent) || data.busPending)) {
+      header(data.sites[id][3], 'Vertrektijden laden…')
+      Promise.all([loadAsset('tijden'), loadAsset('busRegion')]).then((result) => {
+        if (current !== boardRequest || panel.hidden || el('title').textContent !== data.sites[id][3]) return
+        if (result.every(Boolean)) {
+          data.busPending = false
+          board(id, false)
+        } else row('Dienstregeling ontbreekt.')
+      })
+      return
+    }
     const stops = ferry ? quays : data.sites
     const [x, z] = stops[id],
       name = stops[id][ferry ? 2 : 3]

@@ -6,9 +6,10 @@ const memory = new Map()
 const cell = (x, z) => Math.floor(x / 1000) + ',' + Math.floor(z / 1000)
 export function districtData(key) {
   let row = memory.get(key)
-  if (!row) {
+  if (!row || (row.pending && globalThis.nlStreek?.[key])) {
     const code = globalThis.nlStreek?.[key]
     row = code ? JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob(code), (c) => c.charCodeAt(0))))) : {}
+    if (!code && globalThis.nlAssetRoot) row.pending = true
     if (memory.size > 175) memory.delete(memory.keys().next().value)
     memory.set(key, row)
   }

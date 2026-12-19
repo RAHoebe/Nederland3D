@@ -284,6 +284,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
     for (const id of valleyProgress.keys()) if (!active.has(id)) valleyProgress.delete(id)
   }
   function buses(dt) {
+    if (data.busPending) return
     if (lastOV !== state.ov) {
       lastOV = state.ov
       if (lastOV && !regionalBuses) regionalBuses = busNetwork({ ...data, lines: linesNL() })

@@ -1,3 +1,4 @@
+import { loadAsset } from './lazy.js'
 import { readView, shareView } from './viewLink.js'
 import { loadParkDetails } from './objectData.js'
 import { setRouteRange } from './routeFade.js'
@@ -522,7 +523,16 @@ function placePicker() {
     }
     host.append(node)
   }
-  function otherResults(query) {
+  async function otherResults(query) {
+    if (!worker && globalThis.nlAssetRoot && !el('gazetteer').textContent) {
+      const current = request
+      const ready = await loadAsset('gazetteer')
+      if (current !== request) return
+      if (!ready) {
+        more.textContent = 'Extra zoekindex niet beschikbaar.'
+        return
+      }
+    }
     if (!worker) {
       const url = URL.createObjectURL(new Blob([el('searchWorker').textContent], { type: 'text/javascript' }))
       worker = new Worker(url)
@@ -938,6 +948,15 @@ function start() {
   haltData.remove()
   data.calls = calls
   busStops = data.sites = sites
+  if (globalThis.nlAssetRoot) {
+    data.busPending = true
+    requestAnimationFrame(() =>
+      loadAsset('busRegion').then((ok) => {
+        if (ok) data.busPending = false
+        else el('scale').textContent = 'Busgegevens ontbreken'
+      }),
+    )
+  }
   let regional
   data.loadBuses = () => {
     if (regional) return regional
@@ -963,7 +982,11 @@ function start() {
     setReliefScale(localStorage.getItem('nl3d-relief'))
   } catch {}
   waterWidths(readPacked('waterHints'))
-  loadBanks(readPacked('oevers'))
+  const banks = readPacked('oevers'),
+    woods = readPacked('bos'),
+    buildings = readPacked('panden')
+  if (globalThis.nlAssetRoot) Object.assign(window, { oevers: banks[0], bos: woods, panden: buildings })
+  loadBanks(banks)
   surroundings(readPacked('omgeving'))
   const net = JSON.parse(
     strFromU8(gunzipSync(Uint8Array.from(atob(el('network').textContent), (c) => c.charCodeAt(0)))),
@@ -977,8 +1000,8 @@ function start() {
   const regionScene = new T.Group(),
     home = new T.Group()
   scene.add(regionScene, home)
-  townData(readPacked('historie'), readPacked('panden'), regionScene)
-  const local = localMap(regionScene, el('cells').textContent, readPacked('bos'), data)
+  townData(readPacked('historie'), buildings, regionScene)
+  const local = localMap(regionScene, el('cells').textContent, woods, data)
   el('cells').remove()
   const tiles = buildWorld(home, data, inventory)
   // Decode the national packs and build static geometry before opening a GPU context.

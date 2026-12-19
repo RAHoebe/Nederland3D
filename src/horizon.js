@@ -1,3 +1,4 @@
+import { loadAsset } from './lazy.js'
 import { OVERVIEW_DISTANCE } from './mapScale.js'
 import * as T from 'three'
 import { gunzipSync } from 'fflate'
@@ -30,6 +31,10 @@ export function skyline(scene) {
   return (x, z, d) => {
     if (blocks) blocks.visible = false
     if (d < 2550 || d > 47000) return
+    if (!blocks && globalThis.nlAssetRoot && !document.getElementById('horizon').textContent) {
+      loadAsset('horizon')
+      return
+    }
     if (!blocks) setup()
     blocks.visible = true
     const band = Math.floor(3 * Math.log2(d))

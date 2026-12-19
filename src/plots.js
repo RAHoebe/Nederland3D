@@ -9,21 +9,24 @@ const requested = new Set(),
   cache = new Map(),
   loaded = new Set()
 export function available(tx, tz) {
-  const k = Math.floor(tx / 40) + '_' + Math.floor(tz / 40)
+  const k =
+    Math.floor(tx / (globalThis.nlAssetRoot ? 5 : 40)) +
+    '_' +
+    Math.floor(tz / (globalThis.nlAssetRoot ? 5 : 40))
   if (!globalThis.nlPerceelIndex?.[k]) return true
   if (globalThis.nlPercelen[k]) {
     if (loaded.delete(k)) loaded.add(k)
     return true
   }
-  if (typeof __SIM_ONLY__ !== 'undefined' && __SIM_ONLY__) return true
+  if (typeof __SIM_ONLY__ !== 'undefined' && __SIM_ONLY__ && !globalThis.nlAssetRoot) return true
   if (!requested.has(k)) {
     requested.add(k)
     const s = document.createElement('script')
-    s.src = './kaart/tuin/' + k + '.js'
+    s.src = (globalThis.nlAssetRoot || './kaart/') + 'tuin/' + k + '.js'
     s.onload = () => {
       s.remove()
       loaded.add(k)
-      if (loaded.size > 8) {
+      if (loaded.size > 24) {
         const oldest = loaded.values().next().value
         loaded.delete(oldest)
         requested.delete(oldest)
@@ -74,7 +77,12 @@ export function plotAt(x, z) {
     k = tx + ',' + tz
   let index = cache.get(k)
   if (!index) {
-    const text = globalThis.nlPercelen?.[Math.floor(tx / 40) + '_' + Math.floor(tz / 40)]?.[k]
+    const text =
+      globalThis.nlPercelen?.[
+        Math.floor(tx / (globalThis.nlAssetRoot ? 5 : 40)) +
+          '_' +
+          Math.floor(tz / (globalThis.nlAssetRoot ? 5 : 40))
+      ]?.[k]
     if (!text) return
     index = decodePlots(text, tx, tz)
     if (cache.size >= 64) cache.delete(cache.keys().next().value)

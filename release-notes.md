@@ -2,6 +2,12 @@
 
 [Demo](https://rahoebe.github.io/Nederland3D/) · [Downloads](https://github.com/RAHoebe/Nederland3D/releases) · [Handleiding en bronnen](handleiding.md)
 
+## 1.8.0
+
+- De simulatie en de liveversie hebben elk een snelle startversie in een zip en een volledig zelfstandig kaartbestand.
+- GitHub Pages gebruikt de lichte simulatie. De browser laadt kaartdetails en percelen in gebieden van 5 bij 5 km. De zoekindex, vertrektijden en verre bebouwing worden pas geladen wanneer ze nodig zijn.
+- Gebruik voor de simulatie in één bestand voortaan `Nederland3D-sim-offline.html`. De naam `Nederland3D-sim.html` hoort nu bij de versie met de map `sim-kaart`.
+
 ## 1.7.2
 
 Fort bij Nigtevecht volgt de geknikte gebouwcontour uit de kaart. Het heeft een grasdak, lage afvoeren en twee open koepelposities. De hoogtes en geveldetaillering zijn benaderingen. Ook bij andere forten, waaronder Fort bij Abcoude en Lunet I, krijgen kleine afvoeren geen industriële standaardhoogte meer.

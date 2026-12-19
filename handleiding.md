@@ -1,5 +1,11 @@
 # Nederland3D · Handleiding
 
+## Bestanden openen
+
+Pak de zip voor een snelle start volledig uit. Open `Nederland3D.html` naast `live-kaart/` of `Nederland3D-sim.html` naast `sim-kaart/`. Beide werken lokaal zonder server. Wie de broncode kloont, bouwt eerst met `npm ci` en `npm run build`.
+
+De twee bestanden met `-offline.html` bevatten alle kaartgegevens. Alleen de versies zonder `-sim` kunnen met de extensie verbinding maken. Livegegevens ophalen vereist internet.
+
 ## Wegwijs
 
 Klik op een bus, tram of metro om de volgende haltes te zien. Klik op een halte voor de geplande vertrektijden. Het informatiepaneel staat rechts onder **Verkennen** en toont ook treinen, veren en aangeklikte kaartobjecten. Met de pijl klap je de informatie dicht terwijl je blijft meereizen. Met het kruis sluit je de selectie. Bij een kort gemist bericht houdt de kaart een bus tot 75 seconden vast. De vermelding **Laatste positie** geeft dat aan. De gekleurde OV- en Garmin-lijnen vervagen in de verte.
@@ -273,4 +279,4 @@ npm run build
 
 [atelier.py](models/atelier.py) genereert de oorspronkelijke modellen vanuit Blender Python. Het uitvoeren daarvan **overschrijft** het bewerkte Blender-bestand en de geëxporteerde geometrie. Bewaar eigen wijzigingen eerst apart.
 
-Ontwikkelen kan met Node.js 22 of nieuwer. Voer `npm ci` uit en daarna `npm run build` om alle drie de HTML-bestanden te maken. Voer vervolgens `npm test` uit om de koppeling met de kaart, de geometrie, gebundelde data en verkeersverwerking te controleren. De bundel bevat de licenties van Three.js, fflate en Nunito. Wijzigingen in de extensie vereisen opnieuw laden via het extensiemenu.
+Ontwikkelen kan met Node.js 22 of nieuwer. Voer `npm ci` uit en daarna `npm run build` om de vier HTML-bestanden en de mappen `live-kaart` en `sim-kaart` te maken. Voer vervolgens `npm test` uit om de koppeling met de kaart, de geometrie, gebundelde data en verkeersverwerking te controleren. De bundel bevat de licenties van Three.js, fflate en Nunito. Wijzigingen in de extensie vereisen opnieuw laden via het extensiemenu.

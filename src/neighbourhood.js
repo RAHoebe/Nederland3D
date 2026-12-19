@@ -13,7 +13,7 @@ export function neighbourhood(key) {
     ? JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob(raw), (c) => c.charCodeAt(0)))))
     : {}
   if (cache.size > 95) cache.delete(cache.keys().next().value)
-  cache.set(key, tile)
+  if (raw || !globalThis.nlAssetRoot) cache.set(key, tile)
   return tile
 }
 export const siteLabels = {
