@@ -4,11 +4,11 @@
 
 De demo laadt kaartdetails per gebied en simuleert het verkeer. Gebruik een desktopbrowser met WebGL 2.
 
-[![Giraffen en bezoekers in DierenPark Amersfoort](dierenpark-amersfoort.jpg)](https://rahoebe.github.io/Nederland3D/#view=52.1494345,5.3435541,47,-98.549,21.772,3,43)
+[![Naarden-Vesting met de stervormige wallen en dubbele vestinggracht](naarden-vesting.jpg)](https://rahoebe.github.io/Nederland3D/#view=52.2966493,5.1632829,2615.02,-11.459,65.89,3,42&light=day)
 
 ## Spring naar een uitzicht
 
-[Giraffen in DierenPark Amersfoort](https://rahoebe.github.io/Nederland3D/#view=52.1494345,5.3435541,47,-98.549,21.772,3,43) · [Koppelpoort in de schemering](https://rahoebe.github.io/Nederland3D/#view=52.1589699,5.3852318,86,-132.926,15.47&light=twilight) · [Giethoorn](https://rahoebe.github.io/Nederland3D/#view=52.7229045,6.0900542,186,62.452,28.075,4) · [Schiphol](https://rahoebe.github.io/Nederland3D/#view=52.3137016,4.7615433,930,20.054,42.399) · [Circuit Zandvoort](https://rahoebe.github.io/Nederland3D/#view=52.3881512,4.5425312,1515,5.73,60.161) · [Vesting Bourtange](https://rahoebe.github.io/Nederland3D/#view=53.0067096,7.1920855,820,7.448,67.609) · [Fort bij Nigtevecht](https://rahoebe.github.io/Nederland3D/#view=52.2753804,5.0171476,239,-144.958,40.68,3,43) · [Rijnbrug bij Rhenen](https://rahoebe.github.io/Nederland3D/#view=51.9524093,5.5763029,343,75.057,13.751,10)
+[Naarden-Vesting](https://rahoebe.github.io/Nederland3D/#view=52.2966493,5.1632829,2615.02,-11.459,65.89,3,42&light=day) · [Giraffen in DierenPark Amersfoort](https://rahoebe.github.io/Nederland3D/#view=52.1494345,5.3435541,47,-98.549,21.772,3,43) · [Koppelpoort in de schemering](https://rahoebe.github.io/Nederland3D/#view=52.1589699,5.3852318,86,-132.926,15.47&light=twilight) · [Giethoorn](https://rahoebe.github.io/Nederland3D/#view=52.7229045,6.0900542,186,62.452,28.075,4) · [Schiphol](https://rahoebe.github.io/Nederland3D/#view=52.3137016,4.7615433,930,20.054,42.399) · [Circuit Zandvoort](https://rahoebe.github.io/Nederland3D/#view=52.3881512,4.5425312,1515,5.73,60.161) · [Vesting Bourtange](https://rahoebe.github.io/Nederland3D/#view=53.0067096,7.1920855,820,7.448,67.609) · [Fort bij Nigtevecht](https://rahoebe.github.io/Nederland3D/#view=52.2753804,5.0171476,239,-144.958,40.68,3,43) · [Rijnbrug bij Rhenen](https://rahoebe.github.io/Nederland3D/#view=51.9524093,5.5763029,343,75.057,13.751,10)
 
 Deel je eigen camerastand via **Verkennen → Mijn favorieten → Kopieer link naar dit uitzicht**.
 
