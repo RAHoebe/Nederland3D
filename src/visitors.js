@@ -67,13 +67,13 @@ export function party(path, seed, wide, rest = false, destination = null) {
         })
       }
       return (t) => {
-        const time = (t + phase) % period,
-          back = time > turn + pause,
-          dt = back ? time - turn - pause : time
-        const stopped = dt >= turn
         for (const [i, p] of group.entries()) {
+          const time = (t + phase + period - p.lag / speed) % period,
+            back = time > turn + pause,
+            dt = back ? time - turn - pause : time
+          const stopped = dt >= turn
           const at = Math.min(d - 0.46, Math.max(0.46, Math.min(dt, turn) * speed))
-          const along = Math.max(0.31, Math.min(d - 0.31, at - p.lag + 0.18 * Math.cos(t + p.phase)))
+          const along = Math.max(0.31, Math.min(d - 0.31, at))
           const away = back ? d - along : along
           const angle = path.at(away).angle
           const end = destination && away > d - 2

@@ -1,3 +1,4 @@
+import { readView, shareView } from './viewLink.js'
 import { loadParkDetails } from './objectData.js'
 import { setRouteRange } from './routeFade.js'
 import { loadCamps } from './camping.js'
@@ -1034,6 +1035,27 @@ function start() {
     },
     lighting,
   )
+  function openView() {
+    const link = readView(location.hash)
+    if (!link) return
+    chooseLocation('Verkennen', link.cam)
+    goal = cameraState(link.cam)
+    lighting(link.light)
+    view = { ...goal }
+  }
+  openView()
+  window.addEventListener('hashchange', openView)
+  el('copyView').onclick = async () => {
+    const url = shareView(view, el('lightMode').value)
+    const button = el('copyView')
+    try {
+      await navigator.clipboard.writeText(url)
+      button.textContent = 'Link gekopieerd'
+      setTimeout(() => (button.textContent = 'Kopieer link naar dit uitzicht'), 2200)
+    } catch {
+      window.prompt('Kopieer deze link naar de simulatie', url)
+    }
+  }
   view = { ...goal }
   let previous = performance.now(),
     lastShadow = 0,

@@ -5,7 +5,7 @@ export function reservations() {
   const at = (x, z) => Math.floor(x / 16) * 100000 + Math.floor(z / 16)
   return {
     clear: () => grid.clear(),
-    take(x, z, h, a, l, w) {
+    take(x, z, h, a, l, w, owner, probe = false) {
       const c = Math.cos(a),
         s = Math.sin(a),
         key = at(x, z)
@@ -16,6 +16,7 @@ export function reservations() {
           const group = grid.get(key + i * 100000 + j)
           if (!group) continue
           for (const q of group) {
+            if (owner && q.owner === owner) continue
             const dx = x - q.x,
               dz = z - q.z
             if (
@@ -35,8 +36,9 @@ export function reservations() {
               return false
           }
         }
+      if (probe) return true
       if (!grid.has(key)) grid.set(key, [])
-      grid.get(key).push({ x, z, h, l, w, c, s })
+      grid.get(key).push({ x, z, h, l, w, c, s, owner })
       return true
     },
   }

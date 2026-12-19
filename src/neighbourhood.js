@@ -72,11 +72,12 @@ export function alignTraffic(data, features, moving, seed, models) {
         dog.update = (view, t) => {
           update(view, t)
           if (!dog.group.visible) return
-          const d = (t * 1.14 + path.length * start) % path.length
-          const q = path.at(d + 0.83, -0.93 + 0.09 * Math.sin(t * 2))
+          const phase = (t * 1.14 + path.length * start) % (2 * path.length)
+          const back = phase > path.length
+          const d = back ? 2 * path.length - phase : phase
+          const q = path.at(d + (back ? -0.83 : 0.83), -0.93 + 0.09 * Math.sin(t * 2))
           dog.group.position.set(q.x, elevationAt(q.x, q.z) + 0.18, q.z)
-          dog.group.rotation.y = -q.angle
-          dog.group.scale.setScalar(Math.min(1, d / 4, (path.length - d) / 4))
+          dog.group.rotation.y = -q.angle + (back ? Math.PI : 0)
         }
         dog.visitor = true
         models.push(dog)

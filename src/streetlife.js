@@ -1,3 +1,5 @@
+import { cargo, sky } from './freight.js'
+import { junctions, position } from './junctions.js'
 import { bridgeTraffic } from './streetDetail.js'
 import { elevationAt } from './relief.js'
 import { dimensions } from './vessels.js'
@@ -16,24 +18,27 @@ export function streetLife(data, state, draw, camera, targets, local) {
   const segments = data.streets.map(([type, p]) => ({
     type,
     path: new Path(p),
-    kind: type === 'auto' ? 30 : 36,
+    kind: type === 'auto' ? 30 : type === 'fiets' ? 35 : 36,
   }))
   bridgeTraffic(segments)
-  for (const { type, path: route, disabled } of segments) {
+  const network = junctions()
+  network.update([{ moving: segments }])
+  for (const road of segments) {
+    const { type, path: route, disabled } = road
     if (disabled) continue
     const walk = type === 'winkel' || type === 'voet',
       cycle = type === 'fiets'
     const spacing = { auto: 560, fiets: 320, voet: 285, winkel: 8.5 }[type]
-    const middle = route.at(route.length / 2)
+
     const count = Math.floor((route.length * 4) / spacing + rand())
     for (let i = 0; i < count; i++) {
       const sign = walk && rand() < 0.48 ? -1 : 1
       const speed = (walk ? 1.05 : cycle ? 3.7 : 6.4) * (1 + rand() * 0.45)
       people.push({
-        route,
-        middle,
+        road,
+        seed: Math.imul(people.length + 1, 2654435761),
         type,
-        sign,
+        dir: sign,
         speed,
         d: (route.length * (i + rand() * 0.55)) / count,
         side: type === 'winkel' ? 0.32 + rand() * 0.87 : walk ? 0.31 : cycle ? 0.37 : 1.2,
@@ -45,7 +50,6 @@ export function streetLife(data, state, draw, camera, targets, local) {
               ? 'motor'
               : 'car' + Math.floor(rand() * 8),
         phase: rand() * 6.28,
-        visible: 1,
         id: 'street' + people.length,
       })
     }
@@ -100,27 +104,15 @@ export function streetLife(data, state, draw, camera, targets, local) {
       const car = item.type === 'auto',
         cycle = item.type === 'fiets'
       if (car ? !state.car : !state.people || view.d > 2200) continue
-      const { route, sign } = item
-      const reach = route.length * 0.5 + (car ? Math.max(860, view.d * 1.6) : 620)
-      if (Math.abs(view.x - item.middle.x) > reach || Math.abs(view.z - item.middle.z) > reach) {
-        item.d = wrap(item.d + item.speed * dt, route.length)
-        item.last = null
-        continue
-      }
       const radius = margin[item.type]
       const strolling = item.type === 'winkel' || item.type === 'voet'
       const paused = strolling && Math.sin(clock * 0.31 + item.speed * 168) > 0.891
-      const to = item.d + (paused ? 0 : item.speed * dt)
-      const d = wrap(to, route.length)
-      const p = along(
-        route,
-        sign > 0 ? d : route.length - d,
-        item.side,
-        car ? 1.82 : cycle ? 0.85 : 0.37,
-        sign,
-      )
+      const step = paused ? 0 : item.speed * dt
+      const next = network.advance(item, step)
+      const p = position(next, item.side, item.last, step)
+      p.y = 0.18
       if (Math.hypot(view.x - p.x, view.z - p.z) > (car ? Math.max(860, view.d * 1.6) : 620)) {
-        item.d = d
+        Object.assign(item, next)
         item.last = null
         continue
       }
@@ -147,32 +139,33 @@ export function streetLife(data, state, draw, camera, targets, local) {
             const neighbours = cells.get(cell + 65536 * x + z)
             if (!neighbours) continue
             for (const other of neighbours) {
-              const gap = distance(other, p) - other.r - radius
-              if (gap < 0.15) overlap = true
-              if (gap < (car ? 2.45 : 0.51)) danger = true
+              const gap = distance(other, p) - other.r - Math.min(radius, car ? 1 : cycle ? 0.35 : 0.26)
+              if (gap < 0.03) overlap = true
+              if (gap < (car ? 0.26 : 0.04)) danger = true
             }
           }
         return overlap ? 2 : danger ? 1 : 0
       }
       streetLevel(p)
       const danger = clearance(p)
-      if (!danger) {
-        item.d = d
-        if (!paused) item.phase += (dt * (cycle ? 6 : 5.7) * item.speed) / (cycle ? 4 : 1.25)
-      }
       const pos = danger && item.last ? item.last : p
       const overlap = danger && clearance(pos) === 2
-      item.visible = overlap ? 0 : clamp(item.visible + dt * 3.2, 0, 1)
-      if (overlap || !item.visible) continue
+      if (overlap) continue
       const cell = own(pos.x, pos.z)
+      pos.r = Math.min(radius, car ? 1 : cycle ? 0.35 : 0.26)
+      pos.scale = strolling && item.speed < 1.135 ? 0.71 : 1
+      if (draw.place(item.model, pos, pos.angle, paused || danger ? 0 : item.phase, item) === false) {
+        if (pos !== item.last && item.last && !clearance(item.last))
+          draw.place(item.model, item.last, item.last.angle, 0, item)
+        continue
+      }
+      if (!danger) {
+        Object.assign(item, next)
+        if (!paused) item.phase += (dt * (cycle ? 6 : 5.7) * item.speed) / (cycle ? 4 : 1.25)
+      }
       item.last = pos
-      pos.r = radius
       if (!cells.has(cell)) cells.set(cell, [])
       cells.get(cell).push(pos)
-      pos.scale = Math.min(1, item.visible, Math.min(item.d, route.length - item.d) / (car ? 6 : 2))
-      if (pos.scale < 0.05) continue
-      if (strolling && item.speed < 1.135) pos.scale *= 0.71
-      draw.place(item.model, pos, pos.angle, paused ? 0 : item.phase)
       if (car) targets.set(item.id, { ...pos, kind: 'car', title: 'Stadsverkeer', source: 'Simulatie' })
     }
   }
@@ -285,6 +278,7 @@ export function streetLife(data, state, draw, camera, targets, local) {
           new Date(row.time).toLocaleTimeString('nl-NL'),
       })
     }
+    if (state.water && !state.boats?.length) cargo(eye, clock, local, draw, targets, occupied)
     if (eye.d < 2800 && state.water)
       for (const [x, z, , , angle] of moorings) {
         const p = { x, z, y: 0.117, scale: 0.76 }
@@ -292,6 +286,7 @@ export function streetLife(data, state, draw, camera, targets, local) {
       }
     if (eye.d < 6100 && state.water && state.launches)
       launches.forEach(({ path, offset, speed, name, model }, i) => {
+        if (i % 2) return
         const d = wrap(clock * speed + offset, path.length)
         const p = along(path, d, 0, 2.1)
         p.y = 0.125 + Math.sin(clock * 1.38 + i) * 0.04
@@ -300,31 +295,7 @@ export function streetLife(data, state, draw, camera, targets, local) {
         draw.place(model, p, p.angle)
         targets.set('launch' + i, { ...p, kind: 'boat', title: 'Sloep · ' + name, source: 'Simulatie' })
       })
-    if (state.air && !state.flights) {
-      for (const [model, title, x, z, y, speed] of [
-        ['balloon', 'Luchtballon', -1690, 350, 112, 3.8],
-        ['sportplane', 'Sportvliegtuig', -2300, -2533, 184, 39],
-      ]) {
-        const p = {
-          x: x + wrap(clock * speed, 6100),
-          z: z + 500 * Math.sin((clock * speed) / 1900),
-          angle: Math.atan(0.26 * Math.cos((clock * speed) / 1900)),
-          y,
-        }
-        draw.place(model, p, p.angle)
-        targets.set(model, { ...p, kind: 'flight', title, source: 'Simulatie' })
-      }
-      const s = wrap(clock * 47 + 2250, 9080)
-      const p = { x: s - 2930, z: -1360 + s * 0.216, y: 248, angle: Math.atan(0.216) }
-      if (!onMap(p)) return
-      draw.place('vliegtuig', p, p.angle)
-      targets.set('plane', {
-        ...p,
-        kind: 'flight',
-        title: 'Passagiersvliegtuig',
-        source: 'Simulatie · vlieghoogte op schaal',
-      })
-    }
+    if (state.air && !state.flights?.length) sky(eye, clock, draw, targets)
   }
   return (dt, clock, now) => {
     crowd(dt, clock)

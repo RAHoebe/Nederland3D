@@ -1,0 +1,28 @@
+name: Bouw de drie downloads voor een conceptrelease
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.21.0'
+      - run: |
+          test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+          npm ci
+          npm run build
+          npm test
+          zip -q -r "Nederland3D-lokaal-$GITHUB_REF_NAME.zip" Nederland3D.html kaart browser-extensie README.md handleiding.md release-notes.md dierenpark-amersfoort.jpg
+          sha256sum Nederland3D*.html *.zip
+      - name: Plaats downloads bij de conceptrelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true
+          gh release upload "$GITHUB_REF_NAME" Nederland3D-offline.html Nederland3D-sim.html "Nederland3D-lokaal-$GITHUB_REF_NAME.zip"

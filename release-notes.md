@@ -1,0 +1,70 @@
+# Nederland3D · Releasegeschiedenis
+
+[Demo](https://rahoebe.github.io/Nederland3D/) · [Downloads](https://github.com/RAHoebe/Nederland3D/releases) · [Handleiding en bronnen](handleiding.md)
+
+## 1.7.1
+
+- Open een camerastand via een link of kopieer je eigen uitzicht vanuit Mijn favorieten. Het fragment `#view=52.154,5.387,300,0,40,3,42&light=day` bevat achtereenvolgens breedtegraad, lengtegraad, camera-afstand in meter, draaihoek en kantelhoek in graden, hoogte van het kijkdoel in meter en beeldhoek in graden. Alleen de eerste twee zijn verplicht. Kies voor licht uit `day`, `twilight` en `night`.
+- Wandelaars bewegen in hun kijkrichting. Lokaal verkeer volgt aansluitende wegdelen en kan bij een splitsing afslaan of rechtdoor gaan. Bij onvoldoende ruimte proberen weggebruikers te wachten.
+- Gesimuleerde binnenvaart volgt lokale vaarwegen uit OpenStreetMap. Vliegtuigen vliegen verspreid over het land. De kaart toont ongeveer de helft van de recreatieboten.
+
+## 1.7.0
+
+- Alle drie de versies tonen het versienummer in Instellingen.
+- De OV-informatie staat rechts in een inklapbaar paneel. Vanuit een bus kun je doorklikken naar de vertrektijden van de volgende haltes.
+- De kaart toont meer details bij dierentuinen, bomentuinen, ziekenhuizen, de Grebbelinie en de legakkers.
+- De gekoppelde versies ondersteunen uitgebreide Garmin-zoekfuncties en verbeterde ritweergave.
+
+Dienstregelingen zijn momentopnames. Gebouwen, dieren en verkeer zijn deels gesimuleerd. De handleiding bevat de bronnen en de uitleg over instellingen en privacy.
+
+## 1.6
+
+- Klik op een trein om de rit en de volgende stations te bekijken. Je kunt bij een Garmin-track de rechtermuisknop ingedrukt houden en omhoog of omlaag slepen. De rijrichting stuurt de draaiing.
+- Zoek **Giraffen Amersfoort**, **Olifanten Amersfoort** en **Dierentuin ARTIS** om bewegende dieren te zien. Verblijven gebruiken geregistreerde locaties en diersoorten. Bij ontbrekende omheiningen zoekt de kaart een vrije plek bij het betreffende kaartpunt.
+- Zoek **Rugby Bokkeduinen**, **Atletiek Altis Amersfoort**, **Johan Cruijff ArenA**, **De Kuip Rotterdam**, **Circuit Zandvoort** en **TT Circuit Assen**. Zet **Auto’s** aan voor de racewagens en de motoren. Wedstrijden zijn simulaties.
+- Probeer **Taxibanen Schiphol**, **Polderbaan Schiphol** en **Vertrekhal en platform Schiphol** met de vliegtuigen ingeschakeld. De kaart gebruikt waar beschikbaar de [OpenSky-categorie](https://openskynetwork.github.io/opensky-api/rest.html) en grondstatus. Je ziet onder andere lichte toestellen, zweefvliegtuigen, helikopters en ballonnen. Een ontbrekende categorie kan een ander model opleveren. Lokale animaties tonen taxiën, landen en opstijgen wanneer er in de buurt geen actuele grond- of laagvliegende toestellen bekend zijn.
+- Kijk op **De Hof Amersfoort**, **Markt Bourtange** en **Vrijthof Maastricht** naar de bestrating, voetgangers, fietsenrekken en terrassen. Een ingetekend terras krijgt voorrang boven een benadering bij horeca met geregistreerde buitenzitplaatsen. Beelden en monumenten hebben modellen per soort. De openbare kaart bevat geen volledige inventaris van ieder terras, beeld of dierenverblijf.
+- Probeer ook **Parkeergarage Asch van Wijck**, **Moskee An-Nasr**, **Longquan Tempel Utrecht**, **Stadsschouwburg Utrecht**, **Strand van Ameland** en **Nijkerkernauw en De Eemhof**. De kaart geeft voorrang aan de plaatselijke oeverlijnen. Aan de kust zijn de zandstroken aangevuld en blijven zwemmers dichter bij de oever.
+- De aardwerken bij **Fort Vechten** en **Fort Rijnauwen** volgen de gracht waar die te reconstrueren is. Bij **Reduit Fort Vechten** zie je het [vijfhoekige binnenfort](https://020apps.nl/mip/beschrijvingen/Bunnik.pdf#page=136). Dijkhoogtes, kazematten en de inrichting van de [Utrechtse fortenkring](https://www.hollandsewaterlinies.nl/nl/ontdek-het-verhaal/regio/utrechtse-fortenkring) en andere waterlinies zijn benaderingen op basis van kaartkenmerken.
+
+## 1.5
+
+- Zoek naar **Attractiepark Slagharen**, **Gold Rush Slagharen** of **Sky Tower Slagharen**. De kaart combineert ingetekende banen met een gesimuleerde stoeltjeslift, westerngevels, een draaiende uitkijktoren, het [reuzenrad](https://www.slagharen.com/attractiepark/attracties/big-wheel) en [Sky Sifter](https://www.slagharen.com/blog/Sky-Sifter--Alles-wat-je-moet-weten-voor-je-instapt-).
+- Bekijk **Concertgebouw Amsterdam**, **Stadsschouwburg Amsterdam**, **Koninklijk Theater Carré** met de Amstelsluizen, **Hoogovens IJmuiden** en de [Sint-Maartenskerk in Zaltbommel](https://www.monumenten.nl/monument/40183). Voor andere kerken, theaters en sporthallen gebruikt de kaart onder meer de functie, het grondvlak en beschikbare torengegevens.
+- Zoek op **Sovjet Ereveld Leusden**, **Veld met kruisen Margraten** en **Amerikaanse begraafplaats Margraten**. De erevelden hebben eigen gedenktekens en een gestileerd patroon van rijen. De graven zijn illustratief. Zie het [Sovjet Ereveld](https://sovjet-ereveld.nl/) en de [American Battle Monuments Commission](https://www.abmc.gov/history/discover-the-history-of-netherlands-american-cemetery/).
+- In **Vondelpark Amsterdam** zie je op gedeelde paden wandelaars en fietsers. In parken kun je picknicks en honden tegenkomen. Bekijk **Manege De Nieuwe Heuvel Lunteren** en **De Hoge Veluwe · heide**. Bezoekers en dieren bewegen in een simulatie.
+- **Bourtange** heeft een autoluw centrum en een doorlopende ondergrond rond de grachten. De kaart houdt op andere wegen rekening met beschikbare toegangsregels. **Ponlijn Leusden** toont een deel van het [goederenspoor naar Pon](https://www.prorail.nl/series/spoor-in-de-spotlight/de-ponlijn). De aanvullende spoorlaag gebruikt nog ingetekende rails en zijsporen. Opgebroken tracés worden niet toegevoegd.
+- Buiten Nederland toont het overzicht de kust, grotere wegen, steden en rivieren op basis van [Natural Earth](https://www.naturalearthdata.com/). Alleen binnen Nederland is de gedetailleerde kaart beschikbaar.
+
+Zoek rechtstreeks op **Koopgoot Amicitia**, **De Schammer**, **Sport en school**, **Kinderboerderij De Vosheuvel**, **Zwemmen Henschotermeer**, **Golfclub Hoogland**, **Windpark bij Zeewolde**, **RWZI Amersfoort**, **Korfbalwedstrijd**, **Stallen op het erf** of **Buiten eten**. De extra kaartlaag [kaart/leven.js](kaart/leven.js) bevat ruim 361.000 locaties en 11.594 gebouwcontouren die bij scholen horen. Eén school kan meerdere gebouwen hebben. Pleinen, speelplekken, sportvelden, golfterreinen en stranden volgen de beschikbare OpenStreetMap-gegevens. De precieze inrichting en gevels zijn gestileerd.
+
+- Bij **Amicitia** zie je de verdiepte winkelstraat, trappen, luifel en gevelletters. Voor het model gebruikten we onder meer [gevelbeelden van de Stadsring](https://www.fundainbusiness.nl/winkel/amersfoort/object-43147865-stadsring-180-188/) en [beelden van de koopgoot](https://www.ad.nl/amersfoort/eigenaar-wil-het-toch-weer-proberen-geen-woningen-maar-winkels-in-zieltogende-koopgoot-amicitia~a76f0193/). Rond de binnenstad zijn 406 grotere bouwblokken automatisch gecontroleerd binnen een straal van 845 meter. Voor 51 daarvan is een extra grondvorm opgenomen.
+- Wandelende dieren, strandbezoekers, zwemmers en wedstrijden zijn simulaties. Van 27.943 geschikte sportvelden in de basislaag zijn er 13.972 geselecteerd voor spel. Zoom in op het veld. Zoek ook op **Veluws wild**, **Bosvos**, **Weidekoeien** en **Schaapskudde**. Bij de keuze van leefgebieden zijn de beschrijvingen van [ree](https://www.zoogdiervereniging.nl/zoogdiersoorten/ree), [vos](https://www.zoogdiervereniging.nl/zoogdiersoorten/vos) en [wolf](https://www.bij12.nl/onderwerp/wolf/verspreiding-wolf-in-nederland/) gebruikt. De kaart toont geen waarnemingen of actuele verblijfplaatsen.
+- Bij **Windturbines** staat uit welke richting het waait. Bij live volgen en voldoende inzoomen vraagt de browser voor het kaartmidden, afgerond op 0,1 graad, de wind op 80 meter hoogte op bij [Open-Meteo](https://open-meteo.com/en/docs). Bij gelijkblijvende locatie wordt de wind na 15 minuten ververst. De gondels draaien tegen de wind in. Dit is een regionale modelwaarde. In de simulatie of bij uitval kies je de richting zelf, standaard zuidwest (225°).
+
+## 1.4
+
+Lokale Garmin-tracks, veerdiensten, reliëf, betere wandelpaden, pleinen en fietsenstallingen. De kaart kreeg meer details op militaire terreinen en in de industrie.
+
+## 1.3
+
+Kustduinen, historische kernen, scheepvaart, interactieve ritten en verbeterd openbaar vervoer. Latere uitbreidingen brachten 3DBAG-gebouwen, natuurgebieden, dieren, sportvelden, vakantieparken, attracties, perceelgrenzen en bruggen.
+
+## 1.2
+
+Landelijke kaart met verkeersmetingen, stations, erfgoed en tuinen. Verdere verbeteringen aan winkelpuien, bushaltes en rijbanen.
+
+## 1.1 · ontwikkelversie
+
+Het kaartgebied groeide tot 50 km rond Amersfoort, aangevuld met landelijke snelwegen en spoorwegen.
+
+## 1.0.0
+
+De eerste zelfstandige versie van Nederland3D bevat Amersfoort Centraal, de binnenstad, de A28 en Hoevelaken.
+
+- De NS-sleutel kun je in je eigen browserprofiel bewaren. De extensie haalt treinposities en stationsborden op.
+- Het venster Databronnen heeft op brede schermen twee kolommen.
+- Bussen volgen hoogteverschillen bij vier spoorkruisingen. In de stad rijden en lopen ongeveer viermaal zoveel weggebruikers.
+- De kaart gebruikt de bestemming, richting en het actuele of geplande perron bij Amersfoort Centraal. Spoor 4 en 5 hebben elk afzonderlijke stopplaatsen voor a en b. De exacte posities blijven schattingen.
+
+Pak Nederland3D-v1.0.0.zip uit en dubbelklik op Nederland3D.html. De simulatie werkt zonder server. Volg voor live gegevens de stappen in de [handleiding](handleiding.md). Werk een bestaande extensie bij via de herlaadknop in het extensiebeheer. Er worden geen persoonlijke sleutels meegeleverd.

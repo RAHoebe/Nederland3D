@@ -1,3 +1,4 @@
+import { junctions, position } from './junctions.js'
 import { botanicalGardens } from './parkScenery.js'
 import { matchLine, wayIndex } from './trackMatch.js'
 import { buildingObjects, artworks } from './cityObjects.js'
@@ -1159,7 +1160,11 @@ export function localMap(scene, encoded, woods = {}, core) {
         }
       }
   }
+  const network = junctions()
+  let previousClock
   function traffic(draw, view, state, clock, targets) {
+    const dt = Math.max(0, Math.min(0.2, clock - (previousClock ?? clock)))
+    previousClock = clock
     for (const tile of visible)
       for (const model of tile.wildlife) {
         if (
@@ -1189,82 +1194,98 @@ export function localMap(scene, encoded, woods = {}, core) {
         const key = Math.floor(x / 6) * 100000 + Math.floor(z / 6)
         occupied.set(key, [{ x, z, r: 3.26 }])
       }
+    network.update(visible)
     for (const t of visible)
-      for (const { path, kind, seed, density, edge, dog, disabled, plaza, runner } of t.moving) {
+      for (const road of t.moving) {
+        const { path, kind, seed, density, dog, disabled, plaza, runner } = road
         if (disabled) continue
         const walk = kind === 33 || kind === 36 || kind === 37,
-          cycle = kind === 35,
-          highway = kind === 20
+          cycle = kind === 35
         if (walk || cycle ? !state.people : !state.car) continue
-        const n =
-          runner || plaza
-            ? 1
-            : Math.floor(
-                path.length /
-                  (density || (walk ? (kind === 33 ? 8 : 127) : highway ? 41 : cycle ? 94 : 153)) +
-                  seed,
-              )
-        for (let i = 0; i < n; i++) {
-          const mix = walk ? generator(Math.round(seed * 973598) + i * 7919) : null
-          const pace = runner ? 3.5 + seed * 2 : dog ? 1.14 : walk ? 0.85 + mix() * 0.68 : 0
-          const dir = !runner && !plaza && !dog && walk && mix() > 0.5 ? -1 : 1
-          const pause = !runner && !plaza && !dog && walk && mix() < 0.18
-          const d =
-            (clock * (walk ? (pause ? 0 : pace) : cycle ? 4 : highway ? 26 : 7) +
-              path.length * (seed + (i + (walk && !dog ? mix() * 0.89 : 0)) / n)) %
-            path.length
-          const p = path.at(
-            d,
-            edge ??
-              (highway
-                ? ((i % 3) - 1) * 3.1
-                : walk
-                  ? (mix() - 0.5) * (kind === 33 ? 4.7 : 1)
-                  : cycle
-                    ? 0.41
-                    : 1.26),
-          )
+        if (!road.agents) {
+          road.agents = []
+          const n =
+            runner || plaza
+              ? 1
+              : Math.floor(
+                  path.length / (density || (walk ? (kind === 33 ? 8 : 127) : cycle ? 94 : 153)) + seed,
+                )
+          for (let i = 0; i < n; i++) {
+            const mix = generator(Math.round(seed * 973598) + i * 7919)
+            const speed = runner ? 3.5 + seed * 2 : dog ? 1.14 : walk ? 0.85 + mix() * 0.68 : cycle ? 4 : 7
+            const dir = !runner && !plaza && !dog && walk && mix() > 0.5 ? -1 : 1
+            const pause = !runner && !plaza && !dog && walk && mix() < 0.18
+            const offset = path.length * (seed + (i + (walk && !dog ? mix() * 0.89 : 0)) / n)
+            const model = walk
+              ? 'wandelaar' + ((i + Math.floor(seed * 12)) % 4)
+              : cycle
+                ? 'fiets' + (i % 2)
+                : (i + Math.floor(seed * 1000)) % 23 === 1
+                  ? 'motor'
+                  : 'car' + ((i + Math.floor(seed * 8)) % 8)
+            road.agents.push({
+              road,
+              dir,
+              seed: Math.floor(mix() * 4294967296),
+              d: offset % path.length,
+              offset,
+              speed: pause ? 0 : speed,
+              model,
+              side: walk ? (kind === 33 ? 0.3 + mix() * 1.9 : 0.33 + mix() * 0.18) : cycle ? 0.41 : 1.26,
+              scale: walk && !runner && !plaza && mix() < 0.22 ? 0.65 : 1,
+              phase: seed * 3 + i,
+            })
+          }
+        }
+        for (const a of road.agents) {
+          const fixed = runner || plaza || dog
+          if (!fixed && !a.road.links) {
+            a.road = road
+            a.d = a.offset % path.length
+            a.last = null
+          }
+          const step = dt * a.speed
+          const next = fixed
+            ? { road, dir: 1, d: (a.offset + clock * a.speed) % path.length }
+            : network.advance(a, step)
+          if (dog) {
+            const phase = (a.offset + clock * a.speed) % (2 * path.length)
+            if (phase > path.length) {
+              next.d = 2 * path.length - phase
+              next.dir = -1
+            }
+          }
+          const p = position(next, a.side, fixed ? null : a.last, step)
           if (
             (!runner && !plaza && inCore(p.x, p.z)) ||
             Math.hypot(view.x - p.x, view.z - p.z) > (walk || cycle ? 1320 : 1850)
-          )
+          ) {
+            Object.assign(a, next)
+            a.last = null
             continue
-          if (
-            buses.some(
-              (q) =>
-                Math.abs(p.x - q.x) < 11 &&
-                Math.abs(p.z - q.z) < 11 &&
-                Math.hypot(q.x - p.x, q.z - p.z) < 9.2,
-            )
-          )
-            continue
-          const r = walk ? 0.5 : cycle ? 1.18 : 2.6
-          const key = Math.floor(p.x / 6) * 100000 + Math.floor(p.z / 6)
-          let conflict = false
-          for (let u = -1; u <= 1; u++)
-            for (let v = -1; v <= 1; v++) {
-              const cell = occupied.get(key + u * 100000 + v)
-              if (cell?.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < q.r + r)) conflict = true
-            }
-          if (conflict) continue
-          if (!occupied.has(key)) occupied.set(key, [])
-          p.r = r
-          occupied.get(key).push(p)
-          if (walk && dir < 0) p.angle += Math.PI
+          }
           p.y = runner ? 0.3 : 0.17
-          p.scale =
-            runner || plaza
-              ? 1
-              : Math.min(1, d / 4, (path.length - d) / 4) * (walk && mix() < 0.22 ? 0.65 : 1)
-          if (p.scale < 0.02) continue
-          const model = walk
-            ? 'wandelaar' + ((i + Math.floor(seed * 12)) % 4)
-            : cycle
-              ? 'fiets' + (i % 2)
-              : (i + Math.floor(seed * 1000)) % 23 === 1
-                ? 'motor'
-                : 'car' + ((i + Math.floor(seed * 8)) % 8)
-          draw.place(model, p, p.angle, pause ? 0 : clock * 5 + seed * 3 + i)
+          p.scale = a.scale
+          const r = walk ? 0.28 : cycle ? 0.38 : 1.04
+          function place(q, phase) {
+            if (buses.some((b) => Math.hypot(b.x - q.x, b.z - q.z) < 9.2)) return false
+            const key = Math.floor(q.x / 6) * 100000 + Math.floor(q.z / 6)
+            for (let u = -1; u <= 1; u++)
+              for (let v = -1; v <= 1; v++) {
+                const cell = occupied.get(key + u * 100000 + v)
+                if (cell?.some((b) => Math.hypot(q.x - b.x, q.z - b.z) < b.r + r)) return false
+              }
+            if (draw.place(a.model, q, q.angle, phase, fixed ? undefined : a) === false) return false
+            if (!occupied.has(key)) occupied.set(key, [])
+            q.r = r
+            occupied.get(key).push(q)
+            return true
+          }
+          if (place(p, step ? a.phase : 0)) {
+            Object.assign(a, next)
+            a.last = p
+            a.phase += dt * 5
+          } else if (!fixed && a.last) place(a.last, 0)
         }
       }
   }

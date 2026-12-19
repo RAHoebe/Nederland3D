@@ -197,6 +197,10 @@ export function motorways(scene, items, state) {
     }
     for (let i = cars.length - 1; i >= 0; i--) {
       const car = cars[i]
+      const before = car.road,
+        distance = car.d,
+        lane = car.lane,
+        lateral = car.offset
       if (!active.has(car.road) || !proceed(car, Math.max(0, Math.min(car.clearance, car.speed * dt)))) {
         cars[i] = cars.at(-1)
         cars.pop()
@@ -217,8 +221,11 @@ export function motorways(scene, items, state) {
       )
       const offset = r.kind === 21 ? 0 : car.lane * 3.12
       car.offset += clamp(offset - car.offset, -dt * 2, dt * 2)
-      const p = r.path.at(car.d, car.offset)
-      if (Math.hypot(x - p.x, z - p.z) > Math.max(1450, Math.min(2300, d * 1.65))) continue
+      let p = r.path.at(car.d, car.offset)
+      if (Math.hypot(x - p.x, z - p.z) > Math.max(1450, Math.min(2300, d * 1.65))) {
+        car.last = null
+        continue
+      }
       const elevated = p.x > 2120 && p.x < 2980 && p.z > -2200 && p.z < -1460
       p.y = 0.29 + (elevated ? elevation(p.z) : 0)
       if (elevated)
@@ -229,7 +236,18 @@ export function motorways(scene, items, state) {
       const start = r.incoming ? 1 : car.d / 16
       const end = r.next.length ? 1 : (r.path.length - car.d) / 20
       p.scale = clamp(Math.min(start, end), 0.01, 1)
-      if (draw.place(car.id % 21 === 5 ? 'motor' : 'car' + car.color, p, p.angle) === false) continue
+      const model = car.id % 21 === 5 ? 'motor' : 'car' + car.color
+      if (draw.place(model, p, p.angle, 0, car) === false) {
+        if (!car.last) continue
+        car.road = before
+        car.d = distance
+        car.offset = lateral
+        car.lane = lane
+        car.speed = Math.max(0, car.speed - 5 * dt)
+        p = car.last
+        if (draw.place(model, p, p.angle, 0, car) === false) continue
+      }
+      car.last = p
       targets.set('road' + car.id, {
         ...p,
         kind: 'car',

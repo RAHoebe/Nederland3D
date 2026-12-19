@@ -46,7 +46,10 @@ export function vehicles(scene, cameraState, state) {
     sizes = new Map()
   const limbGeo = new T.BoxGeometry(1, 1, 1)
   let view
-  const traffic = reservations()
+  // Reserve the last frame too. A vehicle cannot drive into another's
+  // waiting spot just because it happened to be drawn first this frame.
+  let traffic = reservations(),
+    previous = reservations()
   function instance(name, geometry, mat, capacity = 1024) {
     if (!pools.has(name)) {
       const mesh = new T.InstancedMesh(geometry, mat, capacity)
@@ -96,11 +99,14 @@ export function vehicles(scene, cameraState, state) {
   }
   return {
     begin() {
+      const spare = previous
+      previous = traffic
+      traffic = spare
       traffic.clear()
       view = cameraState()
       for (const mesh of pools.values()) mesh.count = 0
     },
-    place(name, p, angle, phase = 0) {
+    place(name, p, angle, phase = 0, owner) {
       if (view.d >= OVERVIEW_DISTANCE) return
       const person = name.startsWith('wandelaar'),
         bike = name.startsWith('fiets')
@@ -135,17 +141,10 @@ export function vehicles(scene, cameraState, state) {
       const hill = air ? 0 : (deck?.height ?? elevationAt(p.x, p.z))
       if (person || bike || name.startsWith('car') || name.startsWith('motor') || name === 'bus') {
         const size = dimensions(name)
-        if (
-          !traffic.take(
-            p.x,
-            p.z,
-            p.y + hill,
-            angle,
-            size.x * scale.x * (p.scale || 1),
-            size.z * scale.z * (p.scale || 1),
-          )
-        )
-          return false
+        const length = size.x * scale.x * (p.scale || 1)
+        const width = size.z * scale.z * (p.scale || 1)
+        if (owner && !previous.take(p.x, p.z, p.y + hill, angle, length, width, owner, true)) return false
+        if (!traffic.take(p.x, p.z, p.y + hill, angle, length, width, owner)) return false
       }
       const gear = name === 'vliegtuig' && p.surface ? 3.5 * (p.scale || 1) : 0
       transform.setPosition(p.x, p.y + hill + gear, p.z)

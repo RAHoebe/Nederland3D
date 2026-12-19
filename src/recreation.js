@@ -1,3 +1,4 @@
+import { leisureSlot } from './freight.js'
 import { inside } from './grounds.js'
 import { Path, Batch, generator, TAU } from './geometry.js'
 import { elevationAt } from './relief.js'
@@ -317,6 +318,7 @@ export function recreation(data, part, rings, wildlife, blocks, features, obstru
     wildlife.push(fisher(x, z, a))
   }
   for (const row of data.boat || []) {
+    if(leisureSlot(row[1],row[2])) continue
     const craft = boat(row)
     craft.leisure = true
     wildlife.push(craft)

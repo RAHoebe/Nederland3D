@@ -1,3 +1,4 @@
+import { leisureSlot } from './freight.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Batch, geometries, Path, generator } from './geometry.js'
@@ -146,6 +147,7 @@ function hull(type, far = false) {
 export function fleet(data, models) {
   const kinds = Array.from({ length: 5 }, () => [])
   for (const [x, z, len, angle, motor] of data.vloot || []) {
+    if (leisureSlot(x, z)) continue
     const random = generator(x * 79837 + z * 131),
       phase = random() * 6.28,
       r = motor ? 8 : 11
@@ -162,7 +164,7 @@ export function fleet(data, models) {
   for (const pts of data.vaart || []) {
     const path = new Path(pts)
     if (path.length < 26) continue
-    for (let i = 0; i < Math.ceil(path.length / 155); i++)
+    for (let i = leisureSlot(...pts[0].slice(0, 2)); i < Math.ceil(path.length / 155); i += 2)
       kinds[3 + (i % 2)].push({ path, phase: (i + 0.15) / Math.ceil(path.length / 155), speed: 2.5 })
   }
   const group = new T.Group(),
