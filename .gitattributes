@@ -12,6 +12,7 @@ data/stations.json linguist-generated=true -diff
 data/stopplaatsen.json linguist-generated=true -diff
 data/perrons.json linguist-generated=true -diff
 kaart/*.js linguist-generated=true -diff
+live-kaart/** linguist-generated=true -diff -text
 data/ov.json.gz binary
 data/meters.json linguist-generated=true -diff
 data/erfgoed.json linguist-generated=true -diff

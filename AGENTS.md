@@ -10,6 +10,7 @@
 ## Publiceren
 
 - Neem nooit sleutels, lokale configuratie of persoonlijke Garmin-gegevens op in Git, releases of Pages.
-- Houd de gegenereerde assetmappen en de twee grote zelfstandige HTML-bestanden buiten Git. Lever ze bij een release als download aan.
+- Houd `Nederland3D.html` en de bijbehorende map `live-kaart/` samen in Git zodat een nieuwe clone direct werkt. Controleer dit door het startbestand vóór het bouwen in een schone clone te openen.
+- Houd `sim-kaart/` en de twee grote zelfstandige HTML-bestanden buiten Git. Lever ze bij een release als download aan.
 - Publiceer op GitHub Pages uitsluitend `Nederland3D-sim.html` als `index.html` met de map `sim-kaart`. Gebruik hiervoor na publicatie van de release de workflow `pages.yml` vanaf `main`.
 - Maak voor nieuwe versies een conceptrelease met de versie-tag. Start `release.yml` op die tag om de vier downloads te bouwen, testen en uploaden. Controleer de bestanden voordat je de release publiceert.

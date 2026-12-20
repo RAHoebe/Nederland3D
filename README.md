@@ -14,7 +14,15 @@ Deel je eigen camerastand via **Verkennen → Mijn favorieten → Kopieer link n
 
 ## Lokaal installeren
 
-Kies een [download](https://github.com/RAHoebe/Nederland3D/releases/latest). Pak een zip volledig uit en laat de bijbehorende map naast het startbestand staan.
+**Via Git** kun je de kaart direct openen zonder Node.js of bouwstap.
+
+```sh
+git clone https://github.com/RAHoebe/Nederland3D.git
+```
+
+Open `Nederland3D/Nederland3D.html` in Chrome of Edge. De map `live-kaart/` staat ernaast. De kaart start met simulatie. Persoonlijke sleutels en Garmin-activiteiten blijven buiten Git.
+
+**Via een zip** kies je een [download](https://github.com/RAHoebe/Nederland3D/releases/latest). Pak de zip volledig uit en laat de bijbehorende map naast het startbestand staan.
 
 | Versie | Snelle start vanuit de zip | Hele kaart in één bestand |
 | --- | --- | --- |
@@ -25,4 +33,4 @@ Kies een [download](https://github.com/RAHoebe/Nederland3D/releases/latest). Pak
 
 Volg bussen, trams, metro’s, schepen en vliegtuigen op basis van gemelde posities. Verkeersmetingen bepalen de drukte en snelheid van de gesimuleerde auto’s. Met een eigen NS-sleutel zie je treinposities en de volgende stations. Met een eigen Garmin-sleutel kun je activiteiten zoeken, routes afspelen en zien waar je vaak komt. Je tracks blijven lokaal opgeslagen.
 
-Laad `browser-extensie` uit de **Nederland3D-lokaal**-zip in Chrome of Edge via **Ontwikkelaarsmodus → Uitgepakte extensie laden**. Sta toegang tot bestands-URL’s toe en vernieuw de kaart. [Installatie en databronnen](handleiding.md#extensie-en-databronnen)
+Laad `browser-extensie` uit de clone of de **Nederland3D-lokaal**-zip in Chrome of Edge via **Ontwikkelaarsmodus → Uitgepakte extensie laden**. Sta toegang tot bestands-URL’s toe en vernieuw de kaart. [Installatie en databronnen](handleiding.md#extensie-en-databronnen)
