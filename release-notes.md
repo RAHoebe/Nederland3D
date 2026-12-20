@@ -4,17 +4,16 @@
 
 ## 1.10.2
 
-Alle bruggen blijven dicht. Het wegdek loopt door, de slagbomen en waarschuwingslichten zijn verwijderd en wegverkeer wacht niet meer op een brugopening. Schutsluizen blijven in werking.
+Alle bruggen blijven dicht. Het wegdek loopt door en het verkeer hoeft niet meer op een brugopening te wachten. De slagbomen en waarschuwingslichten zijn verwijderd. Schutsluizen blijven in werking.
 
 - Parallelle rijbanen en fietspaden delen de brug waar ze op elkaar aansluiten. De leuningen staan aan de buitenkant.
-- Pijlers en geleidewerken die als gebouw geregistreerd zijn, krijgen geen woonhuis meer.
-- Deze release bevat ook de [luchtfotocorrecties voor bruggen en fietspaden](https://github.com/RAHoebe/Nederland3D/blob/v1.10.2/luchtfotocontrole.md) uit de tussenversie 1.10.1.
+- De kaart herkent brugpijlers en geleidewerken die in de bron als gebouw staan en tekent daar geen woonhuizen meer.
 
 [Vondelbrug in Utrecht](https://rahoebe.github.io/Nederland3D/#view=52.0780676,5.1219993,73,25,53,2,42&light=day) · [Kwekersweg in Amersfoort](https://rahoebe.github.io/Nederland3D/#view=52.1620615,5.3788457,72,-26,45,2,42&light=day) · [Schroebrug in Middelburg](https://rahoebe.github.io/Nederland3D/#view=51.4941995,3.6134212,90,35,52,2,42&light=day) · [Magere Brug in Amsterdam](https://rahoebe.github.io/Nederland3D/#view=52.3635803,4.9023734,100,-52,42,2,42&light=day)
 
-## 1.10.1 (tussenversie)
+### Correcties na de luchtfotocontrole
 
-Bij de luchtfotocontrole zijn 151 meldingen bij bruggen en 56 mogelijke onderbrekingen van fietspaden onderzocht.
+We hebben 207 locaties met luchtfoto’s gecontroleerd. Het ging om 151 meldingen bij bruggen en 56 mogelijke onderbrekingen van fietspaden.
 
 - Bij 142 brugmeldingen is de weergave aangepast. Gevels volgen de gemeten contouren, poorten hebben een vrije doorgang en ondergrondse bouwdelen blokkeren het wegdek niet meer.
 - Bij fietspaden zijn acht trappen, twee oversteken en een verhard pad op de Herikhuizerweg toegevoegd. Waar de bron een fietsgoot vermeldt, is die ook getekend.
@@ -22,7 +21,7 @@ Bij de luchtfotocontrole zijn 151 meldingen bij bruggen en 56 mogelijke onderbre
 
 [Nobelpoort in Zierikzee](https://rahoebe.github.io/Nederland3D/#view=51.6539461,3.9198365,90,-24,42,6,42&light=day) · [Amsterdamse Poort in Haarlem](https://rahoebe.github.io/Nederland3D/#view=52.3806109,4.6464476,90,-24,42,6,42&light=day) · [Fietsbrug in Houten](https://rahoebe.github.io/Nederland3D/#view=52.0161371,5.1818122,72,-24,49,2,42&light=day)
 
-[Alle 207 beoordelingen en luchtfoto’s](https://github.com/RAHoebe/Nederland3D/blob/v1.10.1/luchtfotocontrole.md) · [Installatie en handleiding](https://github.com/RAHoebe/Nederland3D/blob/v1.10.1/handleiding.md)
+[Alle 207 beoordelingen en luchtfoto’s](https://github.com/RAHoebe/Nederland3D/blob/v1.10.2/luchtfotocontrole.md) · [Installatie en handleiding](https://github.com/RAHoebe/Nederland3D/blob/v1.10.2/handleiding.md)
 
 Pak de lokale zip volledig uit voor de kaart met optionele livegegevens en Garmin. De simulatie-zip werkt zonder extensie. Voor beide varianten is er ook een zelfstandig HTML-bestand.
 

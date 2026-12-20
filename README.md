@@ -14,11 +14,11 @@ Alle bruggen blijven dicht. Auto’s, fietsers en voetgangers kunnen zonder slag
 
 ### Correcties na de luchtfotocontrole
 
-Na controle van 207 locaties met luchtfoto’s is de kaart bij 142 brugmeldingen aangepast. Wegen en fietspaden lopen nu door de poorten heen. Bij fietspaden zijn ook acht trappen, twee oversteken en een verhard pad toegevoegd.
+We hebben 207 locaties met luchtfoto’s gecontroleerd. Bij 142 van de 151 brugmeldingen is de kaart aangepast. Zo lopen wegen en fietspaden nu door de poorten heen. Bij 11 van de 56 fietspadmeldingen zijn verbindingen toegevoegd, waaronder acht trappen, twee oversteken en een verhard pad op de Herikhuizerweg.
 
 [Nobelpoort in Zierikzee](https://rahoebe.github.io/Nederland3D/#view=51.6539461,3.9198365,90,-24,42,6,42&light=day) · [Amsterdamse Poort in Haarlem](https://rahoebe.github.io/Nederland3D/#view=52.3806109,4.6464476,90,-24,42,6,42&light=day) · [Fietsbrug in Houten](https://rahoebe.github.io/Nederland3D/#view=52.0161371,5.1818122,72,-24,49,2,42&light=day)
 
-[Bekijk alle 207 locaties met luchtfoto’s, brongegevens en correcties](luchtfotocontrole.md)
+[Bekijk alle 207 locaties met luchtfoto’s, brongegevens en correcties](luchtfotocontrole.md) · [Alle wijzigingen in 1.10.2](release-notes.md#1102)
 
 ## Meer op de kaart
 
