@@ -5,15 +5,7 @@ import { lanePosition, throughLane, section, laneWidth } from '../src/lanes.js'
 import { motorwayGraph, proceed } from '../src/motorways.js'
 import { normalizeRoads } from '../src/wegcorrectie.js'
 import repairs from '../data/wegcorrecties.json' with { type: 'json' }
-import {
-  bridgePhase,
-  stopsAtBridge,
-  lockState,
-  lockList,
-  addLocks,
-  movable,
-  drawOpening,
-} from '../src/waterwerken.js'
+import { lockState, lockList, addLocks } from '../src/waterwerken.js'
 import { cargoCycle } from '../src/overslag.js'
 import { dispatchRoute, dispatch } from '../src/hulpdiensten.js'
 import { period, crowd, marketOpen } from '../src/stadsleven.js'
@@ -79,31 +71,6 @@ test('Twee aansluitingen op hetzelfde korte segment worden samen hersteld', () =
   const before = JSON.stringify(rows)
   normalizeRoads('32,18', rows, repairs)
   assert.equal(JSON.stringify(rows), before)
-})
-test('Brug sluit eerst voor verkeer en laat het schip bij volledige opening door', () => {
-  const span = {
-    n: 34,
-    path: new Path([
-      [-565.5, -881.9],
-      [-549.5, -911.9],
-    ]),
-    height: () => 0.3,
-    k: 28,
-    width: 7.75,
-  }
-  span.opening = movable(span)
-  assert.equal(span.opening.name, 'Kwekersweg')
-  const models = []
-  drawOpening(span, models)
-  for (let t = 0; t < 84; t += 0.25) {
-    const f = bridgePhase(t)
-    if (f.open > 0) assert.ok(f.closed && f.bar === 1)
-    if (f.ship > 0.38 && f.ship < 0.62) assert.equal(f.open, 1)
-    const now = t - span.opening.phase + 84
-    assert.equal(stopsAtBridge({ span, d: 17 }, now), f.closed)
-    models[0].update({}, now, { water: true })
-    assert.equal(models[0].group.children.at(-1).visible, f.ship > 0 && f.ship < 1)
-  }
 })
 test('Schutten gebeurt tussen twee gesloten deuren en het schip volgt het water', () => {
   assert.ok(lockList().length > 350)

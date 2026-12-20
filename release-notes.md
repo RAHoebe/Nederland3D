@@ -2,7 +2,17 @@
 
 [Demo](https://rahoebe.github.io/Nederland3D/) · [Downloads](https://github.com/RAHoebe/Nederland3D/releases) · [Handleiding en bronnen](handleiding.md)
 
-## 1.10.1
+## 1.10.2
+
+Alle bruggen blijven dicht. Het wegdek loopt door, de slagbomen en waarschuwingslichten zijn verwijderd en wegverkeer wacht niet meer op een brugopening. Schutsluizen blijven in werking.
+
+- Parallelle rijbanen en fietspaden delen de brug waar ze op elkaar aansluiten. De leuningen staan aan de buitenkant.
+- Pijlers en geleidewerken die als gebouw geregistreerd zijn, krijgen geen woonhuis meer.
+- Deze release bevat ook de [luchtfotocorrecties voor bruggen en fietspaden](https://github.com/RAHoebe/Nederland3D/blob/v1.10.2/luchtfotocontrole.md) uit de tussenversie 1.10.1.
+
+[Vondelbrug in Utrecht](https://rahoebe.github.io/Nederland3D/#view=52.0780676,5.1219993,73,25,53,2,42&light=day) · [Kwekersweg in Amersfoort](https://rahoebe.github.io/Nederland3D/#view=52.1620615,5.3788457,72,-26,45,2,42&light=day) · [Schroebrug in Middelburg](https://rahoebe.github.io/Nederland3D/#view=51.4941995,3.6134212,90,35,52,2,42&light=day) · [Magere Brug in Amsterdam](https://rahoebe.github.io/Nederland3D/#view=52.3635803,4.9023734,100,-52,42,2,42&light=day)
+
+## 1.10.1 (tussenversie)
 
 Bij de luchtfotocontrole zijn 151 meldingen bij bruggen en 56 mogelijke onderbrekingen van fietspaden onderzocht.
 

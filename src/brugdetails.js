@@ -1,4 +1,5 @@
 import * as T from 'three'
+import supports from '../data/brugsteunen.json' with { type: 'json' }
 import { clamp, Path } from './geometry.js'
 import { local } from './figures.js'
 import { bridgeLevel } from './bridges.js'
@@ -224,6 +225,29 @@ function structure(batch, item) {
     const h = y - 0.85
     f(0x878d88, 0, h / 2, 0, Math.min(3, w), h, Math.min(d, 6))
     f(0xb3b4ac, 0, h - 0.21, 0, Math.min(3, w) + 1, 0.48, Math.min(9, d))
+  }
+}
+// Some surveyed bridge supports carry a building tag. Match the position,
+// footprint dimensions and orientation before omitting a generic house.
+// Deck supports themselves are drawn by drawBridges, outside the traffic surface.
+export function bridgeSupports(key, part, blocks, skip) {
+  const rows = supports[key]
+  if (!rows) return
+  for (const [x, z, l, w, a, kind] of rows) {
+    const id = blocks.findIndex(
+      ([u, v, L, W, b]) =>
+        Math.hypot(u - x, v - z) < 1.15 &&
+        Math.abs(Math.max(L, W) - l) < 1.4 &&
+        Math.abs(Math.min(L, W) - w) < 1.4 &&
+        (l - w < 2 || Math.abs(Math.cos(b + (L < W ? Math.PI / 2 : 0) - a)) > 0.93),
+    )
+    if (id < 0 || skip.has(id)) continue
+    skip.add(id)
+    if (kind === 'training_wall' || kind === 'fender') {
+      const f = local(part(x, z).basic, x, 0, z, a)
+      f(0x70665b, 0, 0.32, 0, l, 0.96, w)
+      f(0xb7b2a1, 0, 0.84, 0, l + 0.05, 0.14, w + 0.05)
+    }
   }
 }
 export function bridgeBuildings(part, blocks, skip, reviews) {

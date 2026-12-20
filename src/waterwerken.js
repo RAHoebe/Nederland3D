@@ -64,7 +64,7 @@ export function lockState(t) {
     reverse,
   }
 }
-function launch(b, len, beam, sail = false) {
+function launch(b, len, beam) {
   const f = local(b, 0, 0, 0)
   f(0x23546a, 0, 0.24, 0, len, 0.92, beam, 0, 0, 'ball')
   f(0xfaf1d9, 0, 0.55, 0, len * 0.8, 0.18, beam * 0.81)
@@ -72,16 +72,8 @@ function launch(b, len, beam, sail = false) {
   f(0x295363, len * 0.11, 0.93, 0, len * 0.24, 0.6, beam * 0.63)
   f(0xf3ecd1, len * 0.11, 1.26, 0, len * 0.28, 0.14, beam * 0.7)
   person(b, -len * 0.18, 0.69, 0, 2, 0, true, 0.82)
-  if (sail) {
-    f(0xe5e4d8, 0, 5.25, 0, 0.093, 10.5, 0.093)
-    for (let j = 0; j < 24; j++) {
-      const w = 3.6 * (1 - j / 24)
-      f(j === 5 ? 0xf66b39 : 0xfffdf1, -w / 2, 1.66 + j * 0.35, 0, w, 0.37, 0.075)
-    }
-  }
 }
-const red = 0xc23c30,
-  white = 0xf5ebcf,
+const white = 0xf5ebcf,
   steel = 0x304851
 export function addLocks(key, models) {
   for (const [x, z, L, W, a] of locks(key)) {
@@ -126,110 +118,4 @@ export function addLocks(key, models) {
       },
     })
   }
-}
-export function bridgePhase(t) {
-  const u = ((t % 84) + 84) % 84
-  return {
-    closed: u < 51,
-    bar: smooth(u / 4) - smooth((u - 47) / 4),
-    open: smooth((u - 8) / 9) - smooth((u - 37) / 9),
-    ship: smooth((u - 11) / 33),
-  }
-}
-export function movable(span) {
-  if (span.k < 22 || span.k > 38 || span.n < 7 || span.n > 270) return
-  const p = span.path.at(span.n / 2)
-  let best,
-    score = Infinity
-  for (const [k, x, z, l, , angle, name, type] of around(p.x, p.z)) {
-    if (k !== 'bridge' || l < 6 || l > 66 || !['lift', 'swing', 'bascule', 'drawbridge', ''].includes(type))
-      continue
-    const q = span.path.project(x, z)
-    if (
-      q.error > Math.min(3.2, span.width * 0.49) ||
-      Math.abs(Math.cos(span.path.at(q.distance).angle - angle)) < 0.945
-    )
-      continue
-    if (Math.min(q.distance, span.n - q.distance) < l * 0.32) continue
-    const rank = q.error + Math.abs(q.distance - span.n / 2) * 0.03
-    if (rank >= score) continue
-    score = rank
-    const half = Math.min(l * 0.5, q.distance, span.n - q.distance)
-    best = {
-      from: q.distance - half,
-      to: q.distance + half,
-      type: type || 'bascule',
-      name,
-      x,
-      z,
-      phase: Math.abs(Math.round(x / 100) + Math.round(z / 100)) % 84,
-    }
-  }
-  return best
-}
-export function stopsAtBridge(deck, t, margin = 3) {
-  const m = deck?.span?.opening
-  return !!m && deck.d > m.from - margin && deck.d < m.to + margin && bridgePhase(t + m.phase).closed
-}
-export function drawOpening(span, models) {
-  const m = span.opening,
-    L = m.to - m.from,
-    w = span.width
-  const center = (m.to + m.from) / 2,
-    p = span.path.at(center),
-    a = span.path.at(m.from),
-    b = span.path.at(m.to)
-  const group = new T.Group(),
-    deck = new T.Group()
-  group.position.set(p.x, span.height(center) + 0.15, p.z)
-  group.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x)
-  group.add(deck)
-  const pivot = m.type === 'lift' ? 0 : -L / 2
-  const parts = new Batch(),
-    base = new Batch()
-  parts.box(span.foot ? 0xa57a4c : 0x566879, -pivot, -0.24, 0, L + 0.04, 0.48, w)
-  const arms = [],
-    lights = []
-  for (const s of [-1, 1]) {
-    parts.box(0xfff0cc, -pivot, 0.018, s * (w / 2 - 0.32), L, 0.04, 0.12)
-    parts.box(steel, -pivot, -0.39, s * w * 0.45, L, 0.46, 0.32)
-    for (let j = 0; j <= L; j += 1.8)
-      parts.box(white, j - L / 2 - pivot, 0.54, s * (w / 2 - 0.09), 0.095, 1.09, 0.095)
-    for (const h of [0.59, 1.08]) parts.box(0xe4e9dc, -pivot, h, s * (w / 2 - 0.09), L, 0.08, 0.08)
-    if (m.type === 'lift')
-      for (const u of [-1, 1]) base.box(steel, (u * L) / 2, 6, s * (w / 2 + 0.5), 0.72, 13, 0.72)
-    base.box(0x8c9188, s * (L / 2 + 0.73), -1.6, 0, 1.34, 2.4, w + 1)
-    base.box(steel, s * (L / 2 + 1), 1.25, (s * w) / 2, 0.27, 2.51, 0.27)
-    const arm = object(group, (b) => {
-      for (let j = 0; j < 10; j++)
-        b.box(j % 2 ? white : red, 0, 0, (-s * w * (j + 0.5)) / 10, 0.16, 0.17, w / 10)
-    })
-    arm.position.set(s * (L / 2 + 1), 1.18, (s * w) / 2)
-    arms.push({ arm, s })
-    const lamp = object(group, (b) => b.add('ball', 0xff301e, 0, 0, 0, 0.39, 0.39, 0.39))
-    lamp.position.set(s * (L / 2 + 1), 2.4, (s * w) / 2)
-    lights.push(lamp)
-  }
-  parts.finish(deck)
-  base.finish(group)
-  const ship = object(group, (b) => launch(b, Math.min(8, L * 0.66), Math.min(2.6, L * 0.28), true))
-  ship.rotation.y = -Math.PI / 2
-  const model = {
-    group,
-    update(view, t, state) {
-      group.visible = true
-      const f = bridgePhase(t + m.phase)
-      deck.position.set(pivot, m.type === 'lift' ? f.open * 12 : 0, 0)
-      deck.rotation.z = m.type === 'bascule' || m.type === 'drawbridge' ? f.open * 1.38 : 0
-      deck.rotation.y = m.type === 'swing' ? f.open * 1.54 : 0
-      for (const { arm, s } of arms) arm.rotation.x = s * (1 - f.bar) * 1.53
-      for (const lamp of lights) lamp.visible = f.closed && Math.sin(t * 7) > -0.4
-      ship.visible =
-        (!span.foot || m.name === 'Magere Brug') && state.water !== false && f.ship > 0 && f.ship < 1
-      ship.position.set(0, elevationAt(p.x, p.z) - group.position.y + 0.16, (f.ship - 0.5) * (w + 58))
-      ship.scale.setScalar(Math.min(1, f.ship * 12, (1 - f.ship) * 12))
-    },
-  }
-  model.update({}, 0, {})
-  models.push(model)
 }

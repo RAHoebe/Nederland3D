@@ -6,7 +6,13 @@ De demo laadt kaartdetails per gebied en simuleert het verkeer. Gebruik een desk
 
 [![Naarden-Vesting met de stervormige wallen en dubbele vestinggracht](naarden-vesting.jpg)](https://rahoebe.github.io/Nederland3D/#view=52.2966493,5.1632829,2615.02,-11.459,65.89,3,42&light=day)
 
-## Nieuw in [1.10.1](https://github.com/RAHoebe/Nederland3D/releases/tag/v1.10.1)
+## Nieuw in [1.10.2](https://github.com/RAHoebe/Nederland3D/releases/tag/v1.10.2)
+
+Alle bruggen blijven dicht. Auto’s, fietsers en voetgangers kunnen zonder slagbomen oversteken. Leuningen staan langs de buitenranden van aansluitende brugdekken.
+
+[Vondelbrug in Utrecht](https://rahoebe.github.io/Nederland3D/#view=52.0780676,5.1219993,73,25,53,2,42&light=day) · [Kwekersweg in Amersfoort](https://rahoebe.github.io/Nederland3D/#view=52.1620615,5.3788457,72,-26,45,2,42&light=day) · [Schroebrug in Middelburg](https://rahoebe.github.io/Nederland3D/#view=51.4941995,3.6134212,90,35,52,2,42&light=day) · [Magere Brug in Amsterdam](https://rahoebe.github.io/Nederland3D/#view=52.3635803,4.9023734,100,-52,42,2,42&light=day)
+
+### Correcties na de luchtfotocontrole
 
 Na controle van 207 locaties met luchtfoto’s is de kaart bij 142 brugmeldingen aangepast. Wegen en fietspaden lopen nu door de poorten heen. Bij fietspaden zijn ook acht trappen, twee oversteken en een verhard pad toegevoegd.
 

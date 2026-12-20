@@ -1,4 +1,3 @@
-import { movable, drawOpening } from './waterwerken.js'
 import urban from '../data/singelbruggen.json' with { type: 'json' }
 import { inside } from './grounds.js'
 import railRamps from '../data/spoordijken.json' with { type: 'json' }
@@ -88,7 +87,7 @@ export function profile([k, p, name, up, down]) {
       owner: cellPoint(path.at(up + span / 2)),
     }
   }
-  // Kwekersweg has a nearly flat movable deck and two parallel footways.
+  // Kwekersweg has a nearly flat deck and two parallel footways.
   const mid = path.at(n / 2)
   const kwekersweg = Math.hypot(mid.x + 558, mid.z + 897) < 9
   const rise = kwekersweg
@@ -112,6 +111,51 @@ export function profile([k, p, name, up, down]) {
 }
 function cellPoint(p) {
   return cell(p.x, p.z)
+}
+// A crossing may be mapped as separate ways for each carriageway and
+// cycleway. Match only parallel neighbours on the same level. A railing
+// belongs on the outer edge, never in the middle of a continuous deck.
+export function sharedEdges(span, d, nearby) {
+  const p = span.path.at(d)
+  const edges = [null, null]
+  if (span.k === 40 || !nearby) return edges
+  for (const other of nearby) {
+    if (other === span || other.k === 40) continue
+    const { distance, error } = other.path.project(p.x, p.z)
+    const reach = (span.width + other.width) / 2
+    if (error < 0.08 || error > reach + (other.kwekersweg && span.kwekersweg ? 1.1 : 0.12)) continue
+    const q = other.path.at(distance)
+    if (Math.abs(Math.cos(p.angle - q.angle)) < 0.965) continue
+    const dx = q.x - p.x,
+      dz = q.z - p.z
+    const offset = dz * Math.cos(p.angle) - dx * Math.sin(p.angle)
+    if (Math.abs(dx * Math.cos(p.angle) + dz * Math.sin(p.angle)) > 1.3 || Math.abs(offset) < 0.08) continue
+    if (Math.abs(span.height(d) - other.height(distance)) > 1.35) continue
+    const i = Number(offset > 0)
+    if (!edges[i] || error < edges[i].error) edges[i] = { other, error, distance }
+  }
+  return edges
+}
+function neighbours(row, span, d) {
+  const p = span.path.at(d)
+  const candidates = row.bins.get(Math.floor(p.x / 60) * 100000 + Math.floor(p.z / 60))
+  const edges = sharedEdges(span, d, candidates)
+  // Mapped approaches can fan out a little before the end of one slab.
+  // Don't leave a single section of fence across the approach to a shared deck.
+  if (candidates?.size > 1 && Math.min(d, span.n - d) < 3 && span.k !== 40) {
+    const inset = Math.min(7, span.n / 4)
+    const inner = sharedEdges(span, d < span.n / 2 ? inset : span.n - inset, candidates)
+    for (const [i, match] of inner.entries()) {
+      if (edges[i] || !match || Math.abs(match.other.n - span.n) > 3) continue
+      const { distance, error } = match.other.path.project(p.x, p.z)
+      if (
+        error < (span.width + match.other.width) / 2 + 1.25 &&
+        Math.abs(span.height(d) - match.other.height(distance)) < 1.35
+      )
+        edges[i] = { other: match.other, distance, error }
+    }
+  }
+  return edges
 }
 function spans(key) {
   const row = districtData(key)
@@ -152,7 +196,6 @@ function spans(key) {
       .filter((b) => b.n > 1)
     row.bins = new Map()
     for (const b of row.spans) {
-      b.opening = movable(b)
       for (let i = 0; i < Math.ceil(b.n / 24); i++) {
         const p = b.path.at(i * 24 + 12)
         for (let u = Math.floor((p.x - 24) / 60); u <= Math.floor((p.x + 24) / 60); u++)
@@ -163,10 +206,24 @@ function spans(key) {
           }
       }
     }
+    // Use the adjacent road profile for a footway or cycleway on the
+    // same short bridge, so its original footbridge arch cannot protrude
+    // into the carriageway. Independent bridges retain their own profile.
+    for (const span of row.spans) {
+      if (!span.foot) continue
+      const match = neighbours(row, span, span.n / 2).find(
+        (e) => e && !e.other.foot && Math.abs(e.other.n - span.n) < 3,
+      )
+      if (!match) continue
+      const road = match.other
+      const reverse = Math.cos(road.path.at(match.distance).angle - span.path.at(span.n / 2).angle) < 0
+      span.sharedRoad = true
+      span.height = (d) => road.height(road.n * (reverse ? 1 - d / span.n : d / span.n))
+    }
   }
   return row
 }
-// Include the approach to a movable span, but not neighbouring quay buildings.
+// Include the approach to a span, but not neighbouring quay buildings.
 export function onBridge(x, z, w, d) {
   const bin = spans(cell(x, z)).bins.get(Math.floor(x / 60) * 100000 + Math.floor(z / 60))
   if (!bin) return false
@@ -207,13 +264,13 @@ export function underDeck(x, z, u, v, rail = false) {
   const margin = at.span.foot ? 1.18 : Math.min(3.2, at.span.width * 0.46)
   return at.span.path.project(x, z).error <= margin && at.span.path.project(u, v).error <= margin
 }
-export function drawBridges(key, group, distant = false, models) {
+export function drawBridges(key, group, distant = false) {
   drawHighways(key, group, distant)
   const batch = new Batch()
-  riverFrame(key, batch, spans(key).spans)
-  for (const span of spans(key).spans) {
+  const row = spans(key)
+  riverFrame(key, batch, row.spans)
+  for (const span of row.spans) {
     const { n, path, k, foot, width: w, height, rhine, kwekersweg, owner, up, down } = span
-    const opening = models && !distant && span.opening
     if (owner !== key || (distant && n < 28)) continue
     const motor = k === 20 || k === 21 ? matchingRoad(path, k) : null
     if (motor) continue
@@ -250,7 +307,7 @@ export function drawBridges(key, group, distant = false, models) {
       }
     }
 
-    const wood = foot && !kwekersweg && n < 45,
+    const wood = foot && !kwekersweg && !span.sharedRoad && n < 45,
       rail = k === 40
     const thickness = wood ? 0.22 : Math.min(1.46, 0.24 + n * 0.008)
     const steps = Math.max(4, Math.ceil(n / (rhine ? 7 : wood ? 1.73 : 5)))
@@ -258,15 +315,10 @@ export function drawBridges(key, group, distant = false, models) {
     const beam = wood ? 0x603f2a : rhine ? 0x3f6478 : 0x687d82
     const railing = wood ? 0xf2e5c4 : rhine ? 0xc0dfdd : 0xb9c6bc
     const slices = Array.from({ length: steps + 1 }, (_, i) => (i * n) / steps)
-    if (opening) {
-      drawOpening(span, models)
-      slices.push(opening.from, opening.to)
-      slices.sort((a, b) => a - b)
-    }
     for (let i = 1; i < slices.length; i++) {
       const a = slices[i - 1],
         b = slices[i]
-      if (b - a < 0.0001 || (opening && a >= opening.from && b <= opening.to)) continue
+      if (b - a < 0.0001) continue
       function strip(col, h, width, offset = 0, y = 0) {
         const p = path.at(a, offset),
           q = path.at(b, offset)
@@ -292,7 +344,19 @@ export function drawBridges(key, group, distant = false, models) {
         const fill = height((a + b) / 2) - elevationAt(q.x, q.z)
         if (fill > 0.3) strip(0x89a965, fill + 0.5, w + 1.5, 0, -fill * 0.5 - 0.38)
       }
-      strip(paint, thickness, w, 0, -thickness / 2)
+      const shared = neighbours(row, span, (a + b) / 2)
+      // Clip an overlapping side path to its part of the common deck.
+      let left = -w / 2,
+        right = w / 2
+      if (span.sharedRoad) {
+        for (const [side, e] of shared.entries()) {
+          if (!e || e.other.foot) continue
+          const border = Math.max(w * 0.15, e.error - e.other.width / 2 - 0.04)
+          if (side) right = border
+          else left = -border
+        }
+      }
+      strip(paint, thickness, right - left, (left + right) / 2, -thickness / 2)
       if (k === 20 || k === 21) {
         const lanes = Math.round((w - 2.32) / laneWidth)
         for (const s of [-1, 1]) strip(0xffefcd, 0.027, 0.16, (s * lanes * laneWidth) / 2, 0.014)
@@ -301,6 +365,14 @@ export function drawBridges(key, group, distant = false, models) {
             if (a % 12 < 4) strip(0xffefcd, 0.027, 0.16, d, 0.014)
           }
       } else if (!foot && !rail && k < 31) strip(0xffefcd, 0.027, 0.117, 0, 0.014)
+      // Mark the boundary of opposing carriageways without erecting a central fence.
+      if (!foot && !rail && k >= 22 && k < 31) {
+        for (const [side, e] of shared.entries()) {
+          if (!e || e.other.foot) continue
+          if (Math.cos(e.other.path.at(e.distance).angle - path.at((a + b) / 2).angle) < -0.96)
+            strip(0xe4d2b2, 0.028, 0.29, (side ? 1 : -1) * e.error * 0.5, 0.02)
+        }
+      }
       if (rail && !distant) {
         for (let d = Math.ceil(a / 0.93) * 0.93; d < b; d += 0.93) {
           const p = path.at(d)
@@ -323,6 +395,7 @@ export function drawBridges(key, group, distant = false, models) {
           strip(0xffedc4, 0.03, 0.13, side * 3.47, 0.015)
           strip(0xeee9cf, 0.19, 0.38, side * 4.29, 0.09)
         }
+        if (shared[Number(side > 0)]) continue
         strip(beam, thickness + 0.15, 0.23, edge, -thickness * 0.5)
         strip(railing, 0.099, 0.108, edge, 1.04)
         if (!distant) strip(beam, 0.056, 0.092, edge, 0.57)
@@ -352,7 +425,6 @@ export function drawBridges(key, group, distant = false, models) {
         )
     for (const f of piers) {
       if (span.railway && span.railway !== 555577668) continue
-      if (opening && n * f > opening.from - 1 && n * f < opening.to + 1) continue
       if (up != null && (n * f < up + 6 || n * f > n - down - 6 || n - up - down < 49)) continue
       const d = n * f,
         p = path.at(d),

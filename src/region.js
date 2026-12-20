@@ -1,5 +1,5 @@
 import { blockReviews, reviewCrossings, bridgeSquares } from './kaarttoets.js'
-import { bridgeBuildings, stairs } from './brugdetails.js'
+import { bridgeBuildings, bridgeSupports, stairs } from './brugdetails.js'
 import fixes from '../data/wegcorrecties.json' with { type: 'json' }
 import { normalizeRoads, cleanLine, reviewedLinks } from './wegcorrectie.js'
 import { atCell, boulesCourts, stoutenburg } from './leisureSites.js'
@@ -7,7 +7,7 @@ import { springGarden, corso, flowerBanks } from './bloemen.js'
 import { dispatch } from './hulpdiensten.js'
 import { terminal } from './overslag.js'
 import { streetscape, crowd } from './stadsleven.js'
-import { addLocks, locks, daily, stopsAtBridge } from './waterwerken.js'
+import { addLocks, locks, daily } from './waterwerken.js'
 import { waterSports, addLaunchWater } from './waterSports.js'
 import { outbuildings, shed, blockUses } from './berging.js'
 import { excursions, excursions3D, golfSurfaces } from './ontdekken.js'
@@ -47,7 +47,7 @@ import { landmarksForPark } from './parkBuildings.js'
 import { visitors } from './visitors.js'
 import { industry, workshops } from './industry.js'
 import { hasHighways } from './highways.js'
-import { urbanDecks, bridgeLevel, districtData, underDeck, drawBridges, onBridge } from './bridges.js'
+import { urbanDecks, districtData, underDeck, drawBridges, onBridge } from './bridges.js'
 import { gardenPlans, finishGardens, available } from './plots.js'
 import { outsideData, localLines, joinWays, estates, grove, thicket, carStock } from './countryside.js'
 import { recreation, tractor } from './recreation.js'
@@ -968,14 +968,15 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
       b[1] += tz * 1000
     }
     const bridgeReviews = blockReviews(key, blocks)
+    const skip = new Set()
+    bridgeSupports(key, part, blocks, skip)
     alignHomes(
       blocks,
       features.filter(([k]) => k >= 22 && k <= 33).map(([, p]) => p),
     )
     const roofs = surveyedRoofs(mergeSurvey(roofData(key), local), extra, blocks),
       surveyed = new Set(roofs.map(([id]) => id))
-    const skip = new Set(),
-      describe = localHistory(key),
+    const describe = localHistory(key),
       traits = []
     for (const [id, b] of blocks.entries()) {
       const [x, z] = b
@@ -1484,7 +1485,7 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
       }
     }
     lift(group)
-    drawBridges(key, group, false, wildlife)
+    drawBridges(key, group)
     addLocks(key, wildlife)
     for (const model of wildlife) group.add(model.group)
     return { tx, tz, group, mesh, moving, rings, piers, parts, lane, wildlife, bulbs: extra.bulbs }
@@ -1744,17 +1745,6 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
             q.r = r
             occupied.get(key).push(q)
             return true
-          }
-          // A signal is a planned wait, not a failed route. Preserve the
-          // position and identity until the barriers have risen again.
-          if (
-            !fixed &&
-            a.last &&
-            stopsAtBridge(bridgeLevel(p.x, p.z, p.angle), clock, walk || cycle ? 1.5 : 3.6)
-          ) {
-            place(a.last, 0)
-            a.wait = 0
-            continue
           }
           const allowed = fixed || network.mayEnter(a)
           let moved = allowed && place(p, step ? a.phase : 0)

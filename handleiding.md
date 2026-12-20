@@ -19,7 +19,7 @@ Met de knop naast dag/nacht wissel je tussen zomer, herfst, winter en lente. Bij
 Probeer in **Verkennen** de volgende voorbeelden.
 
 - **Markt · Hof Amersfoort** en **Winkelstraat · Langestraat Amersfoort**. Vergelijk overdag met de avond.
-- **Beweegbare brug · Kwekersweg** en **Magere Brug**. De slagbomen, het brugdek en het passerende schip volgen een cyclus. **Schutsluis · Laaksluis Vathorst** en **Eemnessersluis** tonen deuren, peilverandering en een boot die met het water meebeweegt.
+- **Brug · Kwekersweg** en **Magere Brug · Amsterdam**. Alle bruggen blijven dicht. Je ziet een doorlopend dek zonder slagbomen. Wegverkeer hoeft niet meer op een brugopening te wachten. **Schutsluis · Laaksluis Vathorst** en **Eemnessersluis** tonen deuren, peilverandering en een boot die met het water meebeweegt.
 - **Containerkranen · Maasvlakte** en **Containeroverslag · Utrecht**. De kraan pakt containers op en laadt ze op een vrachtwagen.
 - **Brandweer · Leusden**, **Politie · Leusden** en **Ambulance · Amersfoort West**. De ritten en incidenten zijn fictief. De voertuigen volgen verbonden straten binnen de lokale kaartcel. Klik op een voertuig om het te volgen.
 - **Rijstroken** geeft vier voorbeelden van verbredingen en versmallingen op de A1, A27 en A28.

@@ -2,7 +2,6 @@ import * as T from 'three'
 import { Path, Batch, clamp, light } from './geometry.js'
 import { person, object, local } from './figures.js'
 import { bridgeLevel } from './bridges.js'
-import { stopsAtBridge } from './waterwerken.js'
 import { elevationAt } from './relief.js'
 
 const labels = { fire_station: 'Brandweer', police: 'Politie', ambulance: 'Ambulance' }
@@ -157,10 +156,7 @@ export function dispatch(rows, features, coreRoads, models) {
           Math.sqrt(Math.max(0, 6 * (path.length - 6 - d))),
           2 + d * 0.62,
         )
-        const next = Math.min(path.length - 6, d + speed * dt)
-        const p = path.at(next, 1.14),
-          deck = bridgeLevel(p.x, p.z, p.angle)
-        if (!stopsAtBridge(deck, t, 6)) d = next
+        d = Math.min(path.length - 6, d + speed * dt)
         if (d >= path.length - 6.02 && !wait) wait = 13
         const q = path.at(d, 1.14),
           a = path.at(d - 2),

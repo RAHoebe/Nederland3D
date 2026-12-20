@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'unsafe-inline'; worker-src blob:; frame-src chrome-extension:; style-src 'self' file: 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src https://gateway.apiportal.ns.nl https://api.pdok.nl https://api.open-meteo.com">
 <title>Nederland3D · Spoor en stad</title>
-<link rel="stylesheet" href="./live-kaart/theme.css?v=1.10.1">
+<link rel="stylesheet" href="./live-kaart/theme.css?v=1.10.2">
 </head>
 <body>
 <canvas id="view" aria-label="3D-kaart van Nederland. Sleep om te verplaatsen, sleep met de rechtermuisknop om te draaien en kantelen. Scroll om te zoomen."></canvas>
@@ -110,7 +110,7 @@
   <div id="moreResults" aria-live="polite"></div>
 </dialog>
 <dialog id="panel" aria-labelledby="heading">
-  <div class="row"><h2 id="heading">Instellingen <span id="releaseTag">v1.10.1</span></h2><button id="close" data-icon="close" aria-label="Sluiten"></button></div>
+  <div class="row"><h2 id="heading">Instellingen <span id="releaseTag">v1.10.2</span></h2><button id="close" data-icon="close" aria-label="Sluiten"></button></div>
 <!-- connected -->  <div id="prefTabs"><button id="mainTab" aria-pressed="true">Kaart en bronnen</button><button id="linkTab" aria-pressed="false">Garmin en NS</button></div>
   <section id="gPrefs" hidden><p id="gHelp">Laad de Nederland3D-extensie en geef toegang tot bestands-URL’s om Garmin en NS te koppelen.</p><iframe hidden id="linksFrame" title="Garmin en NS instellen"></iframe></section><!-- end connected -->
   <div id="mainPrefs"><!-- connected --><div class="mode"><button class="primary" id="extension" aria-pressed="false">Volg aangevinkte bronnen</button>
@@ -214,31 +214,31 @@
 
 <script>window.nlAssetRoot="./live-kaart/";window.nlPercelen={};window.nlTuin=(k,t)=>window.nlPercelen[k]=t</script><!-- TUIN_PACKS -->
 
-<script defer src="./live-kaart/basis.js?v=1.10.1"></script>
-<script defer src="./live-kaart/veren.js?v=1.10.1"></script>
-<script defer src="./live-kaart/bos.js?v=1.10.1"></script>
-<script defer src="./live-kaart/recreatie.js?v=1.10.1"></script>
-<script defer src="./live-kaart/omgeving.js?v=1.10.1"></script>
-<script defer src="./live-kaart/duinen.js?v=1.10.1"></script>
-<script defer src="./live-kaart/kust.js?v=1.10.1"></script>
-<script defer src="./live-kaart/oevers.js?v=1.10.1"></script>
-<script defer src="./live-kaart/waterHints.js?v=1.10.1"></script>
-<script defer src="./live-kaart/historie.js?v=1.10.1"></script>
-<script defer src="./live-kaart/parkdetails.js?v=1.10.1"></script>
-<script defer src="./live-kaart/panden.js?v=1.10.1"></script>
-<script defer src="./live-kaart/relief.js?v=1.10.1"></script>
-<script defer src="./live-kaart/trainSchedule.js?v=1.10.1"></script>
-<script defer src="./live-kaart/meters.js?v=1.10.1"></script>
-<script defer src="./live-kaart/network.js?v=1.10.1"></script>
-<script defer src="./live-kaart/models.js?v=1.10.1"></script>
-<script defer src="./live-kaart/busData.js?v=1.10.1"></script>
-<script defer src="./live-kaart/data.js?v=1.10.1"></script>
-<script defer src="./live-kaart/bushaltes.js?v=1.10.1"></script>
-<script defer src="./live-kaart/bouwnamen.js?v=1.10.1"></script>
-<script defer src="./live-kaart/grenzen.js?v=1.10.1"></script>
-<script defer src="./live-kaart/searchWorker.js?v=1.10.1"></script>
-<script defer src="./live-kaart/feeds.js?v=1.10.1"></script>
-<script defer onerror="document.getElementById('loading').textContent='Pak de volledige zip uit of bouw de kaart met npm run build.'" src="./live-kaart/app.js?v=1.10.1"></script>
+<script defer src="./live-kaart/basis.js?v=1.10.2"></script>
+<script defer src="./live-kaart/veren.js?v=1.10.2"></script>
+<script defer src="./live-kaart/bos.js?v=1.10.2"></script>
+<script defer src="./live-kaart/recreatie.js?v=1.10.2"></script>
+<script defer src="./live-kaart/omgeving.js?v=1.10.2"></script>
+<script defer src="./live-kaart/duinen.js?v=1.10.2"></script>
+<script defer src="./live-kaart/kust.js?v=1.10.2"></script>
+<script defer src="./live-kaart/oevers.js?v=1.10.2"></script>
+<script defer src="./live-kaart/waterHints.js?v=1.10.2"></script>
+<script defer src="./live-kaart/historie.js?v=1.10.2"></script>
+<script defer src="./live-kaart/parkdetails.js?v=1.10.2"></script>
+<script defer src="./live-kaart/panden.js?v=1.10.2"></script>
+<script defer src="./live-kaart/relief.js?v=1.10.2"></script>
+<script defer src="./live-kaart/trainSchedule.js?v=1.10.2"></script>
+<script defer src="./live-kaart/meters.js?v=1.10.2"></script>
+<script defer src="./live-kaart/network.js?v=1.10.2"></script>
+<script defer src="./live-kaart/models.js?v=1.10.2"></script>
+<script defer src="./live-kaart/busData.js?v=1.10.2"></script>
+<script defer src="./live-kaart/data.js?v=1.10.2"></script>
+<script defer src="./live-kaart/bushaltes.js?v=1.10.2"></script>
+<script defer src="./live-kaart/bouwnamen.js?v=1.10.2"></script>
+<script defer src="./live-kaart/grenzen.js?v=1.10.2"></script>
+<script defer src="./live-kaart/searchWorker.js?v=1.10.2"></script>
+<script defer src="./live-kaart/feeds.js?v=1.10.2"></script>
+<script defer onerror="document.getElementById('loading').textContent='Pak de volledige zip uit of bouw de kaart met npm run build.'" src="./live-kaart/app.js?v=1.10.2"></script>
 <!-- three
 The MIT License
 

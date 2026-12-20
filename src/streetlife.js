@@ -1,6 +1,4 @@
 import { crowd as bustle } from './stadsleven.js'
-import { bridgeLevel } from './bridges.js'
-import { stopsAtBridge } from './waterwerken.js'
 import { survey } from './amenities.js'
 import { excludeSingletrack, cycleDensity, cycleOffset, outdoors } from './trails.js'
 import { cargo, sky } from './freight.js'
@@ -182,11 +180,6 @@ export function streetLife(data, state, draw, camera, targets, local) {
         q.r = Math.min(radius, car ? 1 : cycle ? 0.35 : 0.26)
         q.scale ??= strolling && item.speed < 1.135 ? 0.71 : 1
         return draw.place(item.model, q, q.angle, phase, item) !== false
-      }
-      if (item.last && stopsAtBridge(bridgeLevel(p.x, p.z, p.angle), clock, car ? 3.6 : 1.5)) {
-        place(item.last, 0)
-        item.wait = 0
-        continue
       }
       let moved = allowed && place(p, paused ? 0 : item.phase)
       if (!moved && allowed && !car && !paused) {
