@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nederland3D · Luchtfotocontrole</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#153b3e;background:#f4f6f2;font:16px/1.5 system-ui,sans-serif}
+header{background:#153b3e;color:white;display:flex;align-items:center;justify-content:space-between;padding:15px 4vw}header b{font-size:21px}
+main{width:min(1210px,94%);margin:24px auto}h1{font-size:26px;margin:0}button,select,input{font:inherit;border:1px solid #c1d2cd;background:white;border-radius:9px;color:inherit;padding:8px 11px}button{cursor:pointer}
+nav,.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:15px 0}
+#places{flex:1;min-width:190px;max-width:100%}#q{width:205px}
+article{display:grid;grid-template-columns: minmax(0,1.08fr) minmax(0,1fr);background:white;border:1px solid #dfe6de;border-radius:16px;overflow:hidden}
+figure{margin:0;position:relative;background:#10292e;align-self:start}img,svg{display:block;width:100%;height:auto}svg{position:absolute;inset:0;pointer-events:none}
+section{padding:clamp(16px,2.4vw,36px)}a{color:#006e66;text-underline-offset:3px}a.primary{display:inline-block;text-decoration:none;background:#006e66;color:white;padding:11px 15px;border-radius:10px}h2{font-size:22px;line-height:1.26;margin:14px 0}
+small,footer,figcaption{font-size:14px}small,footer{color:#4b6a69}figcaption{display:flex;align-items:center;gap:13px;flex-wrap:wrap;padding:9px 13px;color:white}#tag{font-weight:bold;font-size:14px;border-radius:6px;display:inline-block;padding:4px 9px;background:#d9f4e5;color:#146453}#ref{display:flex;gap:8px;flex-wrap:wrap;font-size:14px}hr{border:0;border-top:1px solid #e1e9e9;margin:21px 0}footer{margin:16px 0}button:disabled{opacity:.5}#toggle{accent-color:#007f78}
+@media(max-width:780px){article{grid-template-columns:1fr}#places{flex-basis:100%}header{font-size:13px}}
+</style>
+<header><b>Nederland3D</b><span>151 brugmeldingen · 56 fietspaden</span></header>
+<main><h1>Luchtfotocontrole</h1>
+<nav><select id="group" aria-label="Selectie"><option value="all">Alle locaties</option><option value="b">Bruggen</option><option value="c">Fietspaden</option><option value="y">Aangepast</option><option value="n">Behouden</option></select><input id="q" placeholder="Zoek nummer of tekst" aria-label="Zoeken"><select id="places" aria-label="Locatie"></select><button id="prev" title="Vorige">←</button><button id="next" title="Volgende">→</button></nav>
+<article><figure><img id="image" alt="Luchtfoto van de geselecteerde locatie"><svg id="markers" xmlns="http://www.w3.org/2000/svg"></svg><figcaption><span id="legend"></span><span id="span"></span></figcaption></figure>
+<section><span id="tag"></span><h2 id="action"></h2><p id="note"></p>
+<small id="coords"></small>
+<div class="controls"><select id="year" aria-label="Fotojaar"></select><label><input id="toggle" type="checkbox" checked> Markeringen</label></div>
+<a id="go" class="primary" target="_blank" rel="noopener">Open in lokale kaart ↗</a>
+<hr><b>Bronnen</b><div id="ref"></div><small>Geodata © OpenStreetMap-bijdragers en Kadaster. Luchtfoto via PDOK, noord boven.</small>
+</section></article>
+<footer>Geel markeert het oorspronkelijke model of de twee uiteinden. Groen toont de aangepaste gevelcontour waar die beschikbaar is. De luchtfoto toont geen ondergrondse ruimten. Voor hoogtes, toegang en functie zijn ook kaartgegevens gebruikt. De modellen zijn benaderingen.</footer></main>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+const {rows,map}=JSON.parse(document.getElementById('data').textContent)
+const el=id=>document.getElementById(id)
+let list,active
+const opt=(s,v)=>new Option(s,v)
+function choose(id){
+ active=list.find(r=>r.id===Number(id))||list[0]
+ if(!active)return
+ const r=active
+ location.hash=String(r.id)
+ el('places').value=r.id
+ el('tag').textContent='Nr. '+r.id+' · '+(r.bridge?'Brug':'Fietspad')+' · '+(r.changed?'Aangepast':'Behouden')
+ el('action').textContent=r.action
+ el('note').textContent=r.note
+ el('coords').textContent=r.coords.join(', ')
+ el('year').replaceChildren(...r.img.map((a,j)=>opt('PDOK '+a.year,j)))
+ el('go').href=map+r.hash
+ el('ref').replaceChildren(...[...r.img.map(p=>['Foto '+p.year,p.url]),...r.ref.map(([id,url])=>[typeof id==='number'?'OSM '+id:id,url])].map(([label,url])=>{
+ const a=document.createElement('a');a.textContent=label;a.href=url;a.target='_blank';a.rel='noopener';return a}))
+ const [x,z]=r.xy,d=r.d
+ el('markers').setAttribute('viewBox',[x-d,z-d,d*2,d*2].join(' '))
+ let marks=''
+ for(const b of r.buildings||[]){
+ const [u,v,w,h,a=0]=b.block
+ marks+='<rect stroke="#ffdd56" stroke-width=".245" x="'+(u-w/2)+'" y="'+(v-h/2)+'" width="'+w+'" height="'+h+'" transform="rotate('+[a*180/Math.PI,u,v].join(' ')+')"/>'
+ if(b.ring)marks+='<polygon stroke="#48fbb1" stroke-width=".19" points="'+b.ring.map(p=>p.join(',')).join(' ')+'"/>'
+ }
+ if(r.ends){
+ const [x,z,u,v]=r.ends
+ for(const [a,b]of [[x,z],[u,v]])marks+='<circle cx="'+a+'" cy="'+b+'" r=".54" stroke="#ffdd56" stroke-width=".14"/>'
+ }
+ el('markers').innerHTML='<g fill="none">'+marks+'</g>'
+ el('legend').textContent=r.bridge?'Bouwcontour':'Uiteinden van fietspaden'
+ el('span').textContent='· '+2*d+' × '+2*d+' m'
+ show()
+}
+function show(){if(!active)return;el('image').src=active.img[Number(el('year').value)].src;el('markers').style.display=el('toggle').checked?'block':'none'}
+function filter(){
+ const q=el('q').value.trim().toLowerCase(),g=el('group').value
+ list=rows.filter(r=>({all:true,b:r.bridge,c:!r.bridge,y:r.changed,n:!r.changed}[g])&&(!q||String(r.id)===q||(r.note+' '+r.action).toLowerCase().includes(q)))
+ el('places').replaceChildren(...list.map(r=>opt(r.id+' · '+r.note.slice(0,60),r.id)))
+ if(!list.length)el('places').add(opt('Geen resultaten',''))
+ document.querySelector('article').style.display=list.length?'grid':'none'
+ el('prev').disabled=el('next').disabled=!list.length
+ choose(location.hash.slice(1))
+}
+function move(step){if(list.length)choose(list[(list.indexOf(active)+step+list.length)%list.length].id)}
+el('group').onchange=el('q').oninput=filter
+el('places').onchange=e=>choose(e.target.value)
+el('year').onchange=el('toggle').onchange=show
+el('prev').onclick=()=>move(-1);el('next').onclick=()=>move(1)
+window.onhashchange=()=>{if(list.length&&String(active.id)!==location.hash.slice(1))choose(location.hash.slice(1))}
+document.onkeydown=e=>{if(e.target.matches('input,select'))return;if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)}
+filter()
+</script></html>

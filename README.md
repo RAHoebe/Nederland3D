@@ -6,11 +6,19 @@ De demo laadt kaartdetails per gebied en simuleert het verkeer. Gebruik een desk
 
 [![Naarden-Vesting met de stervormige wallen en dubbele vestinggracht](naarden-vesting.jpg)](https://rahoebe.github.io/Nederland3D/#view=52.2966493,5.1632829,2615.02,-11.459,65.89,3,42&light=day)
 
-## Nieuw in [1.10.0](https://github.com/RAHoebe/Nederland3D/releases/tag/v1.10.0)
+## Nieuw in [1.10.1](https://github.com/RAHoebe/Nederland3D/releases/tag/v1.10.1)
+
+Na controle van 207 locaties met luchtfoto’s is de kaart bij 142 brugmeldingen aangepast. Wegen en fietspaden lopen nu door de poorten heen. Bij fietspaden zijn ook acht trappen, twee oversteken en een verhard pad toegevoegd.
+
+[Nobelpoort in Zierikzee](https://rahoebe.github.io/Nederland3D/#view=51.6539461,3.9198365,90,-24,42,6,42&light=day) · [Amsterdamse Poort in Haarlem](https://rahoebe.github.io/Nederland3D/#view=52.3806109,4.6464476,90,-24,42,6,42&light=day) · [Fietsbrug in Houten](https://rahoebe.github.io/Nederland3D/#view=52.0161371,5.1818122,72,-24,49,2,42&light=day)
+
+[Bekijk alle 207 locaties met luchtfoto’s, brongegevens en correcties](luchtfotocontrole.md)
+
+## Meer op de kaart
 
 Wissel naast de dag- en nachtknop van seizoen. Volg een trein over de [Utrechtse spoorbruggen](https://rahoebe.github.io/Nederland3D/#view=52.1106348,5.0782782,565.634,-13.751,28.877,3,42&light=day), bekijk de [woonboten aan de Vecht](https://rahoebe.github.io/Nederland3D/#view=52.11787,5.0918,89,-40,32,3,42&light=day) of vlieg langs de [twee Tacitusbruggen](https://rahoebe.github.io/Nederland3D/#view=51.8850941,5.7388175,261.896,-25.669,12.834,3,42&light=day). De kaart bevat ook meer details op sportvelden, in attractieparken en op het water.
 
-[19 locaties met uitleg en brongegevens](kaartlocaties.md) · [Controle van wegen en rijstroken](wegcontrole.md) · [Wat er verder is veranderd](release-notes.md#1100)
+[19 locaties met uitleg en brongegevens](kaartlocaties.md) · [Controle van wegen en rijstroken](wegcontrole.md) · [Alle versies](release-notes.md)
 
 ## Spring naar een uitzicht
 

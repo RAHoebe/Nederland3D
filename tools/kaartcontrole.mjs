@@ -5,6 +5,58 @@ import { belowSurface, terrain } from '../src/terrain.js'
 import { tunnelLevel, schipholTunnel } from '../src/crossings.js'
 import { shareView } from '../src/viewLink.js'
 
+import reviewed from '../data/luchtfotocontrole.json' with { type: 'json' }
+import { reviewCrossings, reviewedBlock } from '../src/kaarttoets.js'
+import { createHash } from 'node:crypto'
+
+const matched = new Map()
+const cycleRows = new Map()
+const contexts = new Map()
+const cycleKey = (x, z, u, v) => [x + ',' + z, u + ',' + v].sort().join(';')
+const tile = (x, z) => Math.floor(x / 1000) + ',' + Math.floor(z / 1000)
+const byCell = new Map()
+for (const row of reviewed) {
+  const key = tile(...row.xy)
+  if (!byCell.has(key)) byCell.set(key, [])
+  byCell.get(key).push(row)
+  if (row.ends) cycleRows.set(cycleKey(...row.ends), row)
+}
+// Fingerprint the relevant geometry only. Changing a bridge, an approach
+// or a neighbouring path reopens the case even if its centre did not move.
+function verifyContext(key, features, bridges, layer) {
+  const rows = byCell.get(key)
+  if (!rows) return
+  const lines = features
+    .filter(([k]) => k >= 20 && k <= 40)
+    .concat(bridges, terrain(key).major || [], layer?.roads || [])
+  const applied = reviewCrossings(key, features.slice())
+  for (const row of rows) {
+    const [x, z] = row.xy
+    const nearby = lines.filter(([, p]) =>
+      p.some(([u, v], j) => {
+        if (!j) return false
+        const [a, b] = p[j - 1],
+          du = u - a,
+          dv = v - b
+        const f = Math.max(0, Math.min(1, ((x - a) * du + (z - b) * dv) / (du * du + dv * dv || 1)))
+        return Math.hypot(a + f * du - x, b + f * dv - z) < (row.ends ? 12 : 25)
+      }),
+    )
+    const hash = createHash('sha256').update(JSON.stringify(nearby)).digest('hex').slice(0, 20)
+    contexts.set(row.id, {
+      hash,
+      ok:
+        hash === row.geometry &&
+        (!['pad', 'trap', 'oversteek'].includes(row.mode) || applied.includes(row.id)),
+    })
+  }
+}
+function recordHit(id, token) {
+  if (!id) return
+  if (!matched.has(id)) matched.set(id, new Set())
+  matched.get(id).add(token)
+}
+
 function pack(name) {
   const s = file('kaart/' + name + '.js', 'ascii')
   return JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1))
@@ -12,10 +64,13 @@ function pack(name) {
 globalThis.nlStreek = pack('streek')
 globalThis.nlTerrein = pack('terrein')
 const report = new Map()
-function flag(type, x, z) {
+function flag(type, x, z, id) {
   const key = type + Math.round(x / 10) + ',' + Math.round(z / 10)
   const url = shareView({ x, z, d: 135, yaw: -0.32, tilt: 0.91, height: 2, fov: 42 }, 'day')
-  report.set(key, '- [' + type + ' · ' + Math.round(x) + ', ' + Math.round(z) + '](' + url + ')')
+  report.set(key + ':' + (id ?? 'new'), {
+    id,
+    link: '- [' + type + ' · ' + Math.round(x) + ', ' + Math.round(z) + '](' + url + ')',
+  })
 }
 const counts = { cells: 0, bridges: 0, tunnels: 0, cycles: 0 }
 const ends = new Map()
@@ -40,7 +95,9 @@ function bridge(x, z, w, d, a) {
   for (const i of [-0.42, 0, 0.42])
     for (const j of [-0.42, 0, 0.42]) {
       if ((i || j) && onBridge(x + c * w * i - s * d * j, z + s * w * i + c * d * j, w, d)) {
-        flag('Mogelijke overlap bij brug', x, z)
+        const item = reviewedBlock(x, z, w, d, a)
+        recordHit(item?.id, item?.way)
+        flag('Mogelijke overlap bij brug', x, z, item?.id)
         return
       }
     }
@@ -99,6 +156,7 @@ for (const name of Object.keys(JSON.parse(file('data/kaartindex.json')))) {
     }
     for (const [k, p] of features) if (k === 35) cycle(p)
     const bridges = districtData(key).brug || []
+    verifyContext(key, features, bridges, layer)
     counts.bridges += bridges.length
     for (const [k, p] of bridges) if (k === 35) cycle(p)
     if (!bridges.length && !terrain(key).major?.length) continue
@@ -128,10 +186,20 @@ for (const [id, rows] of ends) {
         l = Math.hypot(dx, dz)
       if (l < 2 || l > 9 || dx * a.u + dz * a.v < 0.98 * l || dx * b.u + dz * b.v > -0.98 * l) continue
       if (nearby.some((c) => c !== b && Math.hypot(b.x - c.x, b.z - c.z) < 1.5)) continue
-      flag('Mogelijk gat in fietspad', (a.x + b.x) / 2, (a.z + b.z) / 2)
+      const row = cycleRows.get(cycleKey(a.x, a.z, b.x, b.z))
+      recordHit(row?.id, 'endpoints')
+      flag('Mogelijk gat in fietspad', (a.x + b.x) / 2, (a.z + b.z) / 2, row?.id)
     }
   }
 }
+const checked = reviewed.filter(
+  (r) =>
+    contexts.get(r.id)?.ok &&
+    matched.get(r.id)?.size === (r.buildings?.filter((b) => !b.adjacent).length || 1),
+)
+const changed = reviewed.filter((r) => !checked.includes(r))
+const remaining = [...report.values()].filter((r) => !r.id || !checked.some((item) => item.id === r.id))
+const open = [...new Set(remaining.map((r) => r.link))]
 const summary =
   counts.cells +
   ' kaartcellen, ' +
@@ -140,16 +208,26 @@ const summary =
   counts.tunnels +
   ' tunneldelen, ' +
   counts.cycles +
-  ' fietspaden. ' +
-  report.size +
-  ' signalen.'
+  ' fietspaden.'
+const result =
+  checked.length +
+  ' van ' +
+  reviewed.length +
+  ' beoordeelde locaties herkend. ' +
+  changed.length +
+  ' locaties opnieuw beoordelen. ' +
+  open.length +
+  ' open signalen.'
 writeFileSync(
   'kaartcontrole.md',
   [
     '# Kaartcontrole',
     summary,
-    'Controleer deze locaties visueel. De geometrische steekproeven kunnen ook toegestane overstekken of oversteken vinden. Links openen de gepubliceerde simulatie.',
-    ...report.values(),
+    result,
+    'De ruwe meetpunten kunnen een correcte doorgang, een hoogteverschil of een al verbonden pad zijn. Zie [de luchtfotocontrole](luchtfotocontrole.md) voor de beoordeling en de correcties.',
+    ...changed.map((row) => 'Opnieuw beoordelen bij nr. ' + row.id + ' (' + row.xy.join(', ') + ')'),
+    ...open,
   ].join('\n\n') + '\n',
 )
-console.log(summary)
+console.log(summary, result)
+if (process.argv.includes('--verify') && (changed.length || open.length)) process.exitCode = 1

@@ -97,6 +97,8 @@ Met `node tools/wegcontrole.mjs --lanes` controleer je alleen het rijstrooknetwe
 
 ### Bruggen, gebouwen en terrein
 
+[Het verslag van de luchtfotocontrole](luchtfotocontrole.md) geeft per locatie de beoordeling, de aanpassing en links naar de kaart en de brongegevens. Voer in een clone `node tools/kaartcontrole.mjs --verify` uit om nieuwe signalen of gewijzigde locaties op te sporen. Met `node tools/fotoverslag.mjs` maak je het verslag opnieuw vanuit `data/luchtfotocontrole.json`.
+
 [De 19 voorbeeldlocaties](kaartlocaties.md) tonen de verbeteringen in versie 1.10.0. Voer `node tools/terreintoets.mjs` uit om de dwarsprofielen van de grote bruggen en het risico van de vroegere hoogteselectie te controleren. Het aantal risicovakken betreft de oude methode bij 1,5× reliëf. `node tools/kaartcontrole.mjs` controleert ook mogelijke overlappingen bij bruggen en korte onderbrekingen van fietspaden. Een signaal vraagt om beoordeling en betekent niet automatisch dat de verbinding ontbreekt.
 
 De extra gegevens staan onder `data/`. De build heeft geen gegevensdownload nodig. Voor een nieuwe extractie gebruik je `python tools/detailbron.py nederland.osm.pbf CACHEMAP` met een bestaande werkmap buiten Git en daarna `python tools/kaartdetails.py CACHEMAP`. Hiervoor zijn Python, osmium, Shapely 2 en requests nodig. De tweede stap leest de BAG voor de drie onderzochte terreinen via PDOK en bewaart de antwoorden in de werkmap. De handmatig gecontroleerde spooraansluitingen en drie singelbruggen staan apart in `data/spoordijken.json` en `data/singelbruggen.json` met OpenStreetMap-wegnummer.

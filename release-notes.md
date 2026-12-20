@@ -2,6 +2,20 @@
 
 [Demo](https://rahoebe.github.io/Nederland3D/) · [Downloads](https://github.com/RAHoebe/Nederland3D/releases) · [Handleiding en bronnen](handleiding.md)
 
+## 1.10.1
+
+Bij de luchtfotocontrole zijn 151 meldingen bij bruggen en 56 mogelijke onderbrekingen van fietspaden onderzocht.
+
+- Bij 142 brugmeldingen is de weergave aangepast. Gevels volgen de gemeten contouren, poorten hebben een vrije doorgang en ondergrondse bouwdelen blokkeren het wegdek niet meer.
+- Bij fietspaden zijn acht trappen, twee oversteken en een verhard pad op de Herikhuizerweg toegevoegd. Waar de bron een fietsgoot vermeldt, is die ook getekend.
+- De overige 54 meldingen vroegen geen aanpassing. De kaartcontrole meldt het als de brongeometrie rond een beoordeelde locatie verandert.
+
+[Nobelpoort in Zierikzee](https://rahoebe.github.io/Nederland3D/#view=51.6539461,3.9198365,90,-24,42,6,42&light=day) · [Amsterdamse Poort in Haarlem](https://rahoebe.github.io/Nederland3D/#view=52.3806109,4.6464476,90,-24,42,6,42&light=day) · [Fietsbrug in Houten](https://rahoebe.github.io/Nederland3D/#view=52.0161371,5.1818122,72,-24,49,2,42&light=day)
+
+[Alle 207 beoordelingen en luchtfoto’s](https://github.com/RAHoebe/Nederland3D/blob/v1.10.1/luchtfotocontrole.md) · [Installatie en handleiding](https://github.com/RAHoebe/Nederland3D/blob/v1.10.1/handleiding.md)
+
+Pak de lokale zip volledig uit voor de kaart met optionele livegegevens en Garmin. De simulatie-zip werkt zonder extensie. Voor beide varianten is er ook een zelfstandig HTML-bestand.
+
 ## 1.10.0
 
 [Open de simulatie](https://rahoebe.github.io/Nederland3D/) · [Bekijk de 19 locaties](https://github.com/RAHoebe/Nederland3D/blob/v1.10.0/kaartlocaties.md) · [Handleiding](https://github.com/RAHoebe/Nederland3D/blob/v1.10.0/handleiding.md)

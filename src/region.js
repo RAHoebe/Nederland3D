@@ -1,3 +1,5 @@
+import { blockReviews, reviewCrossings, bridgeSquares } from './kaarttoets.js'
+import { bridgeBuildings, stairs } from './brugdetails.js'
 import fixes from '../data/wegcorrecties.json' with { type: 'json' }
 import { normalizeRoads, cleanLine, reviewedLinks } from './wegcorrectie.js'
 import { atCell, boulesCourts, stoutenburg } from './leisureSites.js'
@@ -168,6 +170,8 @@ export function unpackCell(encoded, key) {
     normalizeRoads(key, features, fixes)
     if (city) city.roads = city.roads.filter(([, p]) => cleanLine(p).length >= 2)
     reviewedLinks(key, features, city?.roads)
+    reviewCrossings(key, features)
+    bridgeSquares(key, features)
   }
   return { blocks, features, outlines, city }
 }
@@ -963,6 +967,7 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
       b[0] += tx * 1000
       b[1] += tz * 1000
     }
+    const bridgeReviews = blockReviews(key, blocks)
     alignHomes(
       blocks,
       features.filter(([k]) => k >= 22 && k <= 33).map(([, p]) => p),
@@ -1000,6 +1005,8 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
       extra.sights = extra.sights.filter(
         ([type, x, z]) => type !== 'barracks' || !forts.some((row) => inside(x, z, row[7])),
       )
+    stairs(part, features)
+    bridgeBuildings(part, blocks, skip, bridgeReviews)
     surveyedDetails(key, part, blocks, skip, local)
     noiseScreens(key, part)
     const cabins = beachHuts(part, blocks, features, extra.surf, skip)
