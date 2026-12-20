@@ -7,13 +7,13 @@ import { match } from './matches.js'
 // Pitch, markings and goalposts share one level even on a sloping terrain tile.
 export function pitchMask(fields) {
   const boxes = fields.map(([, x, z, l, w, a]) => [x, z, l / 2 + 2, w / 2 + 2, Math.cos(a), Math.sin(a)])
-  return (x, z) =>
+  return (x, z, margin = 0) =>
     boxes.some(
       ([u, v, l, w, c, s]) =>
-        Math.abs(x - u) < l + w &&
-        Math.abs(z - v) < l + w &&
-        Math.abs((x - u) * c + (z - v) * s) < l &&
-        Math.abs((z - v) * c - (x - u) * s) < w,
+        Math.abs(x - u) < l + w + margin &&
+        Math.abs(z - v) < l + w + margin &&
+        Math.abs((x - u) * c + (z - v) * s) < l + margin &&
+        Math.abs((z - v) * c - (x - u) * s) < w + margin,
     )
 }
 export function finishPitch(batch, scene, x, z) {

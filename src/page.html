@@ -27,7 +27,7 @@
   <button id="gOptions" title="Instellingen · Garmin en NS" aria-label="Garmin instellen">⚙</button>
   <button id="gLoad">Garmin ▾</button><select id="tracks" hidden aria-label="Recente Garmin-tracks"></select>
   <button id="gSearch" aria-label="Tracks zoeken" title="Tracks zoeken"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg></button>
-  <div id="gRide"  hidden><button id="gPlay">▶ Volg</button><select id="gSpeed" aria-label="Afspeelsnelheid"><option value="1">1×</option><option value="3" selected>3×</option><option value="6">6×</option><option value="12">12×</option><option value="16">16×</option><option value="20">20×</option></select><button id="gStop" aria-label="Volgen stoppen" title="Volgen stoppen">■ Stop</button><output id="gKm"></output><progress id="gProgress" max="1" value="0"></progress></div>
+  <div id="gRide"  hidden><button id="gPlay">▶ Volg</button><select id="gSpeed" aria-label="Afspeelsnelheid"><option value="1">1×</option><option value="3" selected>3×</option><option value="6">6×</option><option value="12">12×</option><option value="16">16×</option><option value="20">20×</option><option value="30">30×</option><option value="50">50×</option></select><button id="gStop" aria-label="Volgen stoppen" title="Volgen stoppen">■ Stop</button><output id="gKm"></output><input id="gProgress" type="range" min="0" max="1" step="0.0001" value="0" aria-label="Positie op de Garmin-track" title="Versleep om vooruit of terug te gaan"></div>
   <div id="gKeyScale" hidden><span>1</span><i></i><span>100+ ritten</span></div>
   <div id="gNote" hidden role="status"></div>
 </div><!-- end connected -->
@@ -40,7 +40,7 @@
 </nav>
 <div class="float" id="actions">
   <button id="locate" data-icon="pin" title="Zoek plaats of gebouw" aria-label="Zoek plaats of gebouw"><span>Verkennen</span></button>
-  <button id="day" data-icon="sun" aria-label="Nachtweergave" title="Nachtweergave"></button>
+  <button id="day" data-icon="sun" aria-label="Schemering" title="Schemering"></button>
   <button id="settings" data-icon="sliders" title="Databronnen en instellingen" aria-label="Databronnen en instellingen"></button>
   <button id="full" data-icon="full" aria-label="Volledig scherm" title="Volledig scherm"></button>
 </div>
@@ -72,7 +72,7 @@
     </button>
     <button id="dismiss" data-icon="close" aria-label="Informatie sluiten" title="Informatie sluiten"></button>
   </div>
-  <div id="detailBody">
+  <div id="detailBody" tabindex="0" role="region" aria-labelledby="title">
     <div id="info" hidden><small id="subtitle"></small><div hidden id="trainCalls"></div><div hidden id="busCalls"></div></div>
     <div id="journey" hidden aria-live="polite"></div>
   </div>
@@ -85,6 +85,7 @@
  <div class="row"><span id="gTotal" role="status"></span><button id="gClear">Wis filters</button></div>
  <div id="gResults"></div><button id="gMore" hidden>Meer resultaten</button>
 </dialog><!-- end connected -->
+<div id="tourBar" hidden><span id="tourProgress"></span><button id="tourPause">Onderbreek</button><button id="tourStop">Stop</button></div>
 <dialog id="places"  aria-labelledby="placesTitle">
   <div class="row"><h2 id="placesTitle">Verken Nederland</h2><button id="exitPlaces" data-icon="close" aria-label="Sluiten"></button></div>
   <input id="filter" type="search" placeholder="Zoek plaats, halte, straat, adres of coördinaten…" aria-label="Zoek in heel Nederland">
@@ -92,6 +93,15 @@
   <form id="savePlace"><input id="spotName" maxlength="46" placeholder="Naam voor dit uitzicht" aria-label="Naam voor dit uitzicht"><button class="primary">Bewaren</button></form>
   <button type="button" id="copyView" aria-live="polite">Kopieer link naar dit uitzicht</button>
   <div id="savedPlaces"></div><small id="saveHint">Kies ★ voor je startbeeld. Je favorieten staan alleen in deze browser.</small>
+  </details>
+  <details id="tourEditor">
+   <summary>Rondvlucht</summary>
+   <p>Voeg uitzichten toe in vliegvolgorde. Alleen de camerastanden, het licht en de vliegtijd komen in de link.</p>
+   <div class="tourRow"><select id="tourSource" aria-label="Uitzicht kiezen"></select><button id="tourAdd">Toevoegen</button></div>
+   <ol id="tourList"></ol>
+   <label class="tourRow">Seconden per traject <input type="number" id="tourTime" value="8" min="2" max="90" step="1"></label>
+   <div class="tourRow"><button class="primary" id="tourPlay">Start vlucht</button><button id="tourShare">Kopieer vluchtlink</button></div>
+   <small id="tourHint" role="status"></small>
   </details>
 <!-- connected -->  <button type="button" id="lookup" hidden>Zoek adres of postcode online bij PDOK</button>
   <div id="onlineResults" aria-live="polite"></div><!-- end connected -->
@@ -116,6 +126,12 @@
       <label class="remember"><input id="ovLive" type="checkbox" checked>Bus, tram en metro · OVapi</label>
       <p id="ovStatus" role="status">OV · simulatie</p>
     </section><!-- end connected -->
+    <section>
+      <h3>Beeldkwaliteit</h3>
+      <select id="quality" aria-label="Beeldkwaliteit"><option value="low">Zuinig</option><option value="normal" selected>Standaard</option><option value="high">Hoog</option></select>
+      <p>Regelt de scherpte, schaduwen en begroeiing in de verte.</p>
+      <button id="reportView" aria-live="polite">Kopieer foutlocatie</button>
+    </section>
     <section>
       <h3>Licht en landschap</h3>
       <div class="moods"><select id="lightMode" aria-label="Licht"><option value="day">Dag</option><option value="twilight">Schemering</option><option value="night">Nacht</option></select>
@@ -153,7 +169,7 @@
   <section>
     <details><summary>Bediening en kaartbronnen</summary>
     <p>Sleep om de kaart te verplaatsen. Draai en kantel met de rechtermuisknop of met twee vingers. Zoom met het muiswiel of knijp met twee vingers. Klik op een voertuig om het te volgen.</p>
-    <p>Grensgebieden, steden, wegen en rivieren naar Natural Earth. <a target="_blank" rel="noopener" href="https://api.pdok.nl/lv/bgt/ogc/v1/">BGT via PDOK</a> voor de vereenvoudigde dierentuinafrastering. Perceelvormen vereenvoudigd uit de <a href="https://www.pdok.nl/introductie/-/article/kadastrale-kaart" target="_blank" rel="noopener">Kadastrale kaart van het Kadaster via PDOK</a>. Maaiveld via AHN4 DTM, beschermde gezichten via Rijksdienst voor het Cultureel Erfgoed. Gestileerde kaart van Nederland met gebouwen en landschap, kust van OpenStreetMap, grens en meren van Natural Earth en wegen en spoor op basis van OpenStreetMap via Geofabrik. Amersfoortse hoogtes op basis van de <a href="https://www.pdok.nl/-/mijlpaal-3d-basisvoorziening-publiceert-gebouwen-en-terreinen-met-hoogtesituatie-2025" target="_blank" rel="noopener">3D Basisvoorziening 2025 van het Kadaster</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Grote gebouwen zijn vereenvoudigd uit <a href="https://3dbag.nl" target="_blank" rel="noopener">3DBAG</a> van de 3D geoinformation research group en 3DGI (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Dakranden, hoogten en gevels zijn bewerkt.</p><p><a target="_blank" rel="noopener" href="https://openwaters.io/ais/">Open Waters</a> · <a target="_blank" rel="noopener" href="https://opensky-network.org/">OpenSky</a> · <a target="_blank" rel="noopener" href="https://gtfs.ovapi.nl/nl/">OVapi, ODbL</a> · NDW · NS · BAG en BRK via PDOK</p></details>
+    <p>Grensgebieden, steden, wegen en rivieren naar Natural Earth. <a target="_blank" rel="noopener" href="https://api.pdok.nl/lv/bgt/ogc/v1/">BGT via PDOK</a> voor de vereenvoudigde dierentuinafrastering. Perceelvormen vereenvoudigd uit de <a href="https://www.pdok.nl/introductie/-/article/kadastrale-kaart" target="_blank" rel="noopener">Kadastrale kaart van het Kadaster via PDOK</a>. Gewassen via <a href="https://www.pdok.nl/-/brp-gewaspercelen-2025-definitief" target="_blank" rel="noopener">RVO BRP Gewaspercelen 2025</a>. Dieren en bedrijfsdetails zijn gesimuleerd. Maaiveld via AHN4 DTM, beschermde gezichten via Rijksdienst voor het Cultureel Erfgoed. Gestileerde kaart van Nederland met gebouwen en landschap, kust van OpenStreetMap, grens en meren van Natural Earth en wegen en spoor op basis van OpenStreetMap via Geofabrik. Amersfoortse hoogtes op basis van de <a href="https://www.pdok.nl/-/mijlpaal-3d-basisvoorziening-publiceert-gebouwen-en-terreinen-met-hoogtesituatie-2025" target="_blank" rel="noopener">3D Basisvoorziening 2025 van het Kadaster</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Grote gebouwen zijn vereenvoudigd uit <a href="https://3dbag.nl" target="_blank" rel="noopener">3DBAG</a> van de 3D geoinformation research group en 3DGI (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Dakranden, hoogten en gevels zijn bewerkt.</p><p><a target="_blank" rel="noopener" href="https://openwaters.io/ais/">Open Waters</a> · <a target="_blank" rel="noopener" href="https://opensky-network.org/">OpenSky</a> · <a target="_blank" rel="noopener" href="https://gtfs.ovapi.nl/nl/">OVapi, ODbL</a> · NDW · NS · BAG en BRK via PDOK</p></details>
   </section>
   </div></div></div>
 </dialog>
@@ -174,6 +190,7 @@
 <script id="trainSchedule" type="application/octet-stream">TREIN_DATA</script>
 <!-- connected --><script id="meters" type="application/octet-stream">SENSOR_DATA</script><!-- end connected -->
 <script id="horizon" type="application/octet-stream">HORIZON_DATA</script>
+<script id="backdrop" type="application/octet-stream">BACKDROP_DATA</script>
 <script id="network" type="application/octet-stream">NETWORK_DATA</script>
 <script id="cells" type="application/json">REGIONAL_CELLS</script>
 <script id="models" type="application/octet-stream">MODEL_DATA</script>
@@ -190,6 +207,8 @@
 <script src="./kaart/buurt.js"></script>
 <script src="./kaart/buiten.js"></script>
 <script src="./kaart/streek.js"></script>
+<script src="./kaart/regio.js"></script>
+<script src="./kaart/terrein.js"></script>
 <!-- TUIN_DATA -->
 <script src="./kaart/bouw.js"></script>
 <script>/*BUNDLE*/</script>

@@ -121,7 +121,12 @@ test('Parking stays in concave lots and inferred gardens stop at streets and nei
 })
 test('Cartoon and terrain have independent scales and route labels are off by default', () => {
   const html = readFileSync(new URL('../src/page.html', import.meta.url), 'utf8')
-  const sliders = html.match(/<input[^>]*type="range"[^>]*>/g)
+  const controls = html.match(/<input[^>]*type="range"[^>]*>/g)
+  assert.match(
+    controls.find((s) => s.includes('id="gProgress"')),
+    /aria-label="Positie op de Garmin-track"/,
+  )
+  const sliders = controls.filter((s) => !s.includes('id="gProgress"'))
   assert.equal(sliders.length, 2)
   assert.match(sliders[0], /id="cartoon".*min="1" max="4".*value="1"/)
   assert.match(sliders[1], /id="heightScale".*min="1" max="4".*value="1"/)

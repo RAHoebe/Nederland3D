@@ -63,14 +63,24 @@ export function junctions() {
       let total = 0
       for (const link of bucket)
         for (const sign of [1, -1]) {
+          if ((link.road.oneway && sign < 0) || !!link.road.mtb !== !!road.mtb) continue
           const to = link.road.path.points[link.i + sign]
           if (!to || (road === link.road && i === link.i && sign === -dir)) continue
           const delta = Math.cos(Math.atan2(to[1] - z, to[0] - x) - angle)
-          if (delta < -0.78 || Math.hypot(to[0] - x, to[1] - z) < 0.01) continue
+          if (delta < (road.mtb ? -0.98 : -0.78) || Math.hypot(to[0] - x, to[1] - z) < 0.01) continue
           total += delta > 0.85 ? 4 : 1
           options.push({ link, sign, total })
         }
+      if (road.mtb && road.route && options.some((o) => o.link.road.route === road.route)) {
+        total = 0
+        for (const option of options) {
+          if (option.link.road.route === road.route) total += 1
+          option.total = total
+        }
+      }
       if (!options.length) {
+        // At a road end there is no space to rotate a car across oncoming traffic.
+        if (road.oneway || mode(road.kind) === 0) return { road, dir, d, seed, ended: true, unused: step }
         dir = -dir
         continue
       }
@@ -82,7 +92,53 @@ export function junctions() {
     }
     return { road, dir, d, seed }
   }
-  return { update, advance }
+  // Reserve only the shared approach and exit, across all road-user modes.
+  // Never stop a traveller already in the conflict area behind a new arrival.
+  const grants = new Map()
+  function begin(dt) {
+    for (const [key, g] of grants) if ((g.ttl -= dt) <= 0 || !g.owner.last) grants.delete(key)
+  }
+  function mayEnter(a) {
+    if (!a.last || !a.speed || !a.road.links || mode(a.road.kind) === 2) return true
+    const { distances } = a.road.path
+    const car = mode(a.road.kind) === 0
+    const reach = car ? 8.5 : 4
+    let lo = 0,
+      hi = distances.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if (distances[mid] < a.d - reach) lo = mid + 1
+      else hi = mid
+    }
+    for (let i = lo; i < distances.length && distances[i] <= a.d + reach; i++) {
+      const gap = (distances[i] - a.d) * a.dir
+      if (gap <= (car ? 3 : 1.9)) continue
+      const k = a.road.links[i].key.slice(1)
+      if (!['0', '1'].some((m) => nodes.get(m + k)?.size > (m === String(mode(a.road.kind)) ? 1 : 0)))
+        continue
+      const grant = grants.get(k)
+      if (grant && grant.owner !== a) return false
+      if (!grant) grants.set(k, { owner: a, ttl: (gap + (car ? 4 : 1.5)) / a.speed + 0.2 })
+      break
+    }
+    return true
+  }
+  // A two-way cycle path can link two one-way singletracks. A rider
+  // starting on the shared part should leave by the open end.
+  function rideDirection(road, fallback) {
+    if (road.oneway) return 1
+    if (!road.mtb || !road.links) return fallback
+    function connects(i) {
+      return [...nodes.get(road.links.at(i).key)].some(
+        ({ road: q, i: j }) =>
+          q !== road && q.mtb && q.route === road.route && (!q.oneway || j < q.links.length - 1),
+      )
+    }
+    const ahead = connects(-1),
+      back = connects(0)
+    return ahead === back ? fallback : ahead ? 1 : -1
+  }
+  return { update, advance, begin, mayEnter, rideDirection }
 }
 
 // Keep lateral lane changes bounded as the tangent rotates around a corner.
@@ -102,4 +158,59 @@ export function position(cursor, side, last, step) {
     }
   }
   return p
+}
+
+// Round a corner by sampling the same route ahead of the front axle.
+// The cursor and its deterministic branch choice stay on the original line.
+export function drivingPose(net, next, side, last, step) {
+  const ahead = net.advance(next, 2.4)
+  const p = last && ahead.ended ? position(next, side, last, step) : position(next, side)
+  // Only taper at a genuine dead end, never at a shared tile edge or turn.
+  const exit = next.dir > 0 ? next.road.path.length - next.d : next.d
+  if (exit < 6) {
+    const end = net.advance(next, 6)
+    if (end.ended) p.scale = Math.max(0.04, 1 - end.unused / 6)
+  }
+  if (!last || !step || ahead.ended) return p
+
+  const q = position(ahead, side)
+  const dx = q.x - last.x,
+    dz = q.z - last.z
+  const len = Math.hypot(dx, dz)
+  const travel = Math.min(len, step * 1.12, Math.max(step * 0.6, len - 2.4))
+  if (len > 0.001) {
+    p.x = last.x + (dx * travel) / len
+    p.z = last.z + (dz * travel) / len
+    const delta = Math.atan2(dz, dx) - last.angle
+    p.angle =
+      last.angle + Math.max(-step * 0.53, Math.min(step * 0.53, Math.atan2(Math.sin(delta), Math.cos(delta))))
+  }
+  return p
+}
+
+// A gridlock must never trigger a U-turn. If a route remains obstructed,
+// release one slot at a time and retry from the original road after a pause.
+export function delayed(a, dt) {
+  a.wait = (a.wait || 0) + dt
+  const car = mode(a.road.kind) === 0
+  if (a.wait < (car ? 2.3 : 0.55) + ((a.seed >>> 0) % 150) * (car ? 0.01 : 0.004)) return false
+  a.seed = (Math.imul(a.seed, 1103515245) + 12345) >>> 0
+  return true
+}
+export function restart(a) {
+  a.road = a.home
+  a.dir = a.initialDir
+  a.d = mode(a.home.kind) === 0 ? (a.initialDir > 0 ? 0 : a.home.path.length) : a.startD
+  a.last = null
+  a.wait = 0
+  a.cooldown = 0.6 + ((a.seed >>> 0) % 120) / 100
+}
+// Steer into a passing lane over several frames instead of jumping sideways.
+export function sidestep(p, last, step, cycle) {
+  if (!last || !step || (last.avoid || 0) > 0.65) return null
+  const a = p.angle
+  const shift = Math.min(step, cycle ? 0.45 : 0.22)
+  const dx = (p.x - last.x) * 0.18 - Math.sin(a) * shift
+  const dz = (p.z - last.z) * 0.18 + Math.cos(a) * shift
+  return { ...p, x: last.x + dx, z: last.z + dz, angle: a, avoid: (last.avoid || 0) + shift }
 }

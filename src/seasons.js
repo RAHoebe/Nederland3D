@@ -34,12 +34,12 @@ export function landscapeMaterial(material, waterSurface = true) {
   vec3 baseTint=diffuseColor.rgb;
   bool green=baseTint.g>baseTint.r*1.22 && baseTint.g>baseTint.b*1.23;
   bool water=${waterSurface ? 'true' : 'false'} && baseTint.b>baseTint.r*1.93 && baseTint.g>baseTint.r*1.92 && (seasonPos.y<.4||abs(baseTint.r-.0356)<.004);
-  vec2 seaUV=mod(seasonPos.xz,512.);
+  vec2 seaUV=seasonPos.xz;
   float hueShift=sin(seaUV.x*.32+seaUV.y*.17)*.5+.5;
   if(water){
     float wave=sin(seaUV.y*2.7+waterTime*1.55+sin(seaUV.x*1.3+waterTime))*.54+cos(seaUV.x*1.9-seaUV.y*4.2-waterTime)*.46;
     float sharp=1.-smoothstep(80.,490.,distance(cameraPosition,seasonPos));
-    diffuseColor.rgb+=sharp*(vec3(.034,.083,.086)*wave+vec3(.33,.46,.43)*smoothstep(.85,1.,wave));
+    diffuseColor.rgb+=sharp*(vec3(.013,.029,.03)*wave+vec3(.08,.11,.09)*smoothstep(.87,1.,wave));
     if(season>2.5) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.32,.54,.67),.36);
   }else if(season>2.5){
     float layer=smoothstep(.22,.78,abs(upFacing));
@@ -156,10 +156,10 @@ export function scenery(scene, state) {
     for (const m of parts) m.count = 0
     if (!state.wind || view.d > 24000) return
     const range = Math.min(22500, Math.max(1200, view.d * 1.35))
-    for (const [x, z, height] of wind) {
+    for (const [x, z, height, diameter] of wind) {
       if (Math.abs(x - view.x) > range || Math.abs(z - view.z) > range || pole.count >= 600) continue
-      const h = Math.max(15, Math.min(155, height || 89)),
-        l = h * 0.53,
+      const h = Math.max(3, Math.min(180, height || 89)),
+        l = diameter > 0 ? Math.min(h * 0.95, diameter / 2) : h * 0.53,
         visibility = Math.min(2.6, Math.max(1, view.d / 2100))
       foundation = elevationAt(x, z)
       const c = Math.cos(yaw),

@@ -81,7 +81,7 @@ export function grain(material) {
         `
         #include <color_fragment>
         vec2 p = vWorldSpot.xz;
-        if(vWorldSpot.y>=-.01 && vWorldSpot.y<.18){ ${openings} }
+        if(vWorldSpot.y>=-.01 && vWorldSpot.y<.226){ ${openings} }
         float detail=1.-smoothstep(80.,360.,distance(vWorldSpot,cameraPosition));
         if (diffuseColor.g > diffuseColor.r*1.52 && diffuseColor.g > diffuseColor.b*1.2) {
           float grassTone=valueNoise(p*.068)*.23+valueNoise(p*.42)*.1;

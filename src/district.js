@@ -1,3 +1,4 @@
+import { facadeLevels } from './facades.js'
 import { loadingBays } from './industry.js'
 import { finishPitch, handGoal, rugbyGoal } from './sport.js'
 import { local } from './figures.js'
@@ -11,7 +12,7 @@ export function cityBlocks(scene, data, getTile) {
   const roofs = new Map(),
     color = new T.Color(),
     used = new Set()
-  for (const [id, ring, name, material] of data.footprints) {
+  for (const [id, ring, name, material, levels] of data.footprints) {
     const [x, z, , , , height] = data.blocks[id]
     const h = name === 'Eemhuis' ? height - 8 : height
     const tile = getTile(x, z),
@@ -110,7 +111,9 @@ export function cityBlocks(scene, data, getTile) {
         h,
         0.21,
         angle,
-        !plant && len > 2.65 ? (name === 'Historisch' ? historicMaterial : officeMaterial) : undefined,
+        !plant && len > 2.65
+          ? facadeLevels(name === 'Historisch' ? historicMaterial : officeMaterial, levels)
+          : undefined,
       )
       b.box(industrial ? 0x465964 : 0xd9d3bf, u, h + 0.15, v, len + 0.19, 0.29, 0.34, angle)
       if (len > longest) {

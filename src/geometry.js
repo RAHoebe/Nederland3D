@@ -189,6 +189,7 @@ export class Batch {
   finish(parent, cast = true) {
     for (const { type, material, matrices, colors } of this.items.values()) {
       const mesh = new T.InstancedMesh(geometries[type], material, matrices.length / 16)
+      mesh.userData.kind = type
       mesh.instanceMatrix.array.set(matrices)
       mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(colors), 3)
       mesh.receiveShadow = material.isMeshLambertMaterial === true

@@ -1,5 +1,7 @@
-import { local, person } from './figures.js'
-import { clamp, generator, Path } from './geometry.js'
+import shelters from '../data/kazematten.json' with { type: 'json' }
+import { landmark } from './heritage.js'
+import { local } from './figures.js'
+import { clamp, generator } from './geometry.js'
 import { inside } from './grounds.js'
 import { objectsAt } from './objectData.js'
 const cream = 0xf6e1ba,
@@ -180,10 +182,11 @@ export function coreReplacements(data) {
 }
 // Fort roof outlets are mapped as chimneys, usually without any height.
 // Resolve them against the real defence perimeter before industrial rendering.
-export function fortOutlets(t, localData) {
+export function fortOutlets(t, localData, key) {
   const sites = [...(t.sites || []), ...(t.outworks || [])].filter(
     ([kind]) => kind === 'fort' || kind === 'bunker',
   )
+  for (const [x, z, r] of shelters[key] || []) sites.push(['fort', '', x, z, 0, 0, 0, r])
   const vents = []
   if (sites.length && localData.e) {
     localData.e = localData.e.filter((row) => {
@@ -202,8 +205,25 @@ export function fortOutlets(t, localData) {
   }
   return vents
 }
-export function buildingObjects(t, blocks, part, skip, rings, outlines = [], vents = []) {
+export function buildingObjects(
+  t,
+  blocks,
+  part,
+  skip,
+  rings,
+  outlines = [],
+  vents = [],
+  key,
+  complexes = [],
+) {
   const barracks = new Map()
+  for (const [x, z, ring] of shelters[key] || []) {
+    const id = blocks.findIndex(([u, v]) => Math.hypot(u - x, v - z) < 2)
+    if (id < 0) continue
+    blocks[id][5] = 4.6
+    skip.add(id)
+    barracks.set(id, [id, ring, 'Kazemat', 'concrete'])
+  }
   for (const [x, z, ring, fronts, name] of t.grandstand || []) {
     for (const [i, [u, v]] of blocks.entries())
       if (inside(u, v, ring) || Math.hypot(u - x, v - z) < 22) skip.add(i)
@@ -242,10 +262,27 @@ export function buildingObjects(t, blocks, part, skip, rings, outlines = [], ven
   for (const row of [...(t.sites || []), ...(t.outworks || [])]) {
     const [kind, name, x, z, L, W, a, r, H] = row
     if (kind === 'fort' || kind === 'bunker') {
+      if ([...barracks.keys()].some((i) => Math.hypot(blocks[i][0] - x, blocks[i][1] - z) < 3)) continue
+      if (name === 'Fort Pampus') {
+        if (!t.outworks?.includes(row)) {
+          landmark(part(x, z), 'pam')
+          const b = part(x, z).basic
+          for (const [u, v] of [
+            [-21786, -23465],
+            [-21741, -23453],
+          ]) {
+            b.add('pillar', 0x867f70, u, 8.4, v, 17, 1.5, 17)
+            b.add('pillar', 0x40474a, u, 9.21, v, 13, 0.4, 13)
+          }
+        }
+        for (const [i, [u, v, l, w]] of blocks.entries())
+          if (Math.hypot(u - x, v - z) < 66 && l * w > 500) skip.add(i)
+        continue
+      }
       if (name === 'Fort Vechten' && !t.outworks?.includes(row)) vechten(part)
       if (L > 130) {
         // Keep the actual moat clear. Fit earth-covered barracks to mapped footprints.
-        let count = 0
+        let count = [...barracks.keys()].filter((i) => inside(blocks[i][0], blocks[i][1], r)).length
         for (const [i, [u, v, l, w, b]] of blocks.entries()) {
           if (!inside(u, v, r)) continue
           const footprint = outlines.find(([id]) => id === i)?.[1]
@@ -254,18 +291,11 @@ export function buildingObjects(t, blocks, part, skip, rings, outlines = [], ven
             l * w > 125 &&
             l * w < 18000 &&
             !barracks.has(i) &&
-            (name === 'Fort bij Nigtevecht' || (!skip.has(i) && l * w <= 5500))
+            (name === 'Fort bij Nigtevecht' || (!skip.has(i) && l * w <= 14500))
           ) {
             const h = clamp(blocks[i][5], 3.7, 5.4)
             blocks[i][5] = h
             barracks.set(i, [i, footprint, 'Kazemat', 'concrete'])
-            const b = part(u, v).basic
-            for (const [vx, vz] of vents) {
-              if (!inside(vx, vz, footprint)) continue
-              b.add('pillar', 0x777362, vx, h + 0.44, vz, 0.65, 0.82, 0.65)
-              b.add('pillar', 0x333932, vx, h + 0.9, vz, 0.52, 0.24, 0.52)
-              b.add('pillar', 0x585e51, vx, h + 1.09, vz, 0.81, 0.14, 0.81)
-            }
             skip.add(i)
             count++
             continue
@@ -282,7 +312,7 @@ export function buildingObjects(t, blocks, part, skip, rings, outlines = [], ven
             } else casemate(local(part(u, v).basic, u, 0, v, b), l, w)
             continue
           }
-          if (l * w < 125 || l * w > 5500 || skip.has(i)) continue
+          if (l * w < 125 || l * w > 14500 || skip.has(i)) continue
           skip.add(i)
           count++
           casemate(local(part(u, v).basic, u, 0, v, b + (l < w ? Q : 0)), Math.max(l, w), Math.min(w, l))
@@ -306,7 +336,17 @@ export function buildingObjects(t, blocks, part, skip, rings, outlines = [], ven
         Math.abs((x - u) * Math.cos(b) + (z - v) * Math.sin(b)) <= l / 2 + 1 &&
         Math.abs((z - v) * Math.cos(b) - (x - u) * Math.sin(b)) <= w / 2 + 1,
     )
-    if (!L && (index < 0 || skip.has(index))) continue
+    if (
+      kind === 'garage' &&
+      complexes.some(([id]) => id === index || inside(blocks[id][0], blocks[id][1], r))
+    )
+      continue
+    // A parking entrance can be mapped inside a shopping centre or over an underground garage.
+    if (
+      !L &&
+      (index < 0 || skip.has(index) || (kind === 'garage' && blocks[index][2] * blocks[index][3] > 3200))
+    )
+      continue
     let [u, v, l, w, b, h] = L ? [x, z, L, W, a, H] : blocks[index]
     if (w > l) {
       ;[l, w] = [w, l]
@@ -330,10 +370,20 @@ export function buildingObjects(t, blocks, part, skip, rings, outlines = [], ven
     }
     arena(local(part(x, z).basic, x, 0, z, a), L, W, n)
   }
+  for (const [i, footprint] of barracks.values()) {
+    const [u, v, , , , h] = blocks[i]
+    const b = part(u, v).basic
+    for (const [vx, vz] of vents) {
+      if (!inside(vx, vz, footprint)) continue
+      b.add('pillar', 0x777362, vx, h + 0.44, vz, 0.65, 0.82, 0.65)
+      b.add('pillar', 0x333932, vx, h + 0.9, vz, 0.52, 0.24, 0.52)
+      b.add('pillar', 0x585e51, vx, h + 1.09, vz, 0.81, 0.14, 0.81)
+    }
+  }
   return [...barracks.values()]
 }
 export function artworks(t, part, blocked) {
-  for (const [x, z, k, n, height] of t.art || []) {
+  for (const [x, z, k, , height] of t.art || []) {
     if (blocked(x, z, 0.55)) continue
     const f = local(part(x, z).basic, x, 0, z, (x + z) % 6.28, clamp((height || 3.8) / 4, 0.6, 3))
     f(0xb9ae98, 0, 0.55, 0, 1.3, 1.1, 1.3)

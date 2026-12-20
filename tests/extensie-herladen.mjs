@@ -7,7 +7,7 @@ import { setImmediate } from 'node:timers/promises'
 const code = readFileSync(new URL('../browser-extensie/kaart.js', import.meta.url), 'utf8')
 const request = { type: 'nederland3d-rail', rail: 'trains', id: 17 }
 
-async function openMap() {
+async function openMap(withMenu = false) {
   const window = new EventTarget()
   const document = new EventTarget()
   const replies = [],
@@ -15,14 +15,18 @@ async function openMap() {
   const dataset = {}
   document.documentElement = { dataset }
   document.querySelector = () => true
-  document.getElementById = () => null
+  document.getElementById = (id) => (withMenu && id === 'gLoad' ? new EventTarget() : null)
   document.createElement = () => Object.assign(new EventTarget(), { style: {} })
   document.body = { append: (node) => notices.push(node) }
   window.postMessage = (data) => replies.push(data)
   const chrome = {
     runtime: {
       id: 'test',
-      onMessage: { addListener() {} },
+      onMessage: {
+        addListener(fn) {
+          this.receive = fn
+        },
+      },
       getURL: (file) => 'chrome-extension://test/' + file,
       sendMessage: async () => ({ available: true }),
     },
@@ -89,4 +93,20 @@ test('Een laat antwoord van de vorige extensie bereikt de kaart niet', async () 
   await setImmediate()
   assert.equal(replies.pop().result, null)
   assert.equal(notices.length, 1)
+})
+
+test('Een al geopende kaart ontvangt ook de eerste Garmin-index tijdens synchronisatie', async () => {
+  const { chrome, replies, send } = await openMap(true)
+  chrome.runtime.sendMessage = async () => ({ tracks: [] })
+  await send({ type: 'nl3d-catalogue' })
+  assert.equal(replies.pop().data.tracks.length, 0)
+  const rows = Array.from({ length: 682 }, (_, i) => ({ ref: String(i) }))
+  chrome.runtime.sendMessage = async (m) => ({
+    tracks: m.refs ? m.refs.map((ref) => ({ ref, lines: [[1, 2]] })) : rows,
+  })
+  chrome.runtime.onMessage.receive({ type: 'route-update' })
+  await setImmediate()
+  assert.equal(replies.pop().data.tracks.length, 682)
+  await send({ type: 'nl3d-lines', refs: ['681'], request: 7 })
+  assert.equal(replies.pop().tracks[0].ref, '681')
 })

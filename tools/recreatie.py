@@ -15,7 +15,9 @@ pitches = collections.defaultdict(list)
 
 
 def coords(g):
-    return affine_transform(shape(g), [68430, 0, 0, -111270, -5.387 * 68430, 52.154 * 111270])
+    return affine_transform(
+        shape(g), [68430, 0, 0, -111270, -5.387 * 68430, 52.154 * 111270]
+    )
 
 
 def key(x, z):
@@ -45,14 +47,20 @@ def site(p, name, tag):
     mode = (
         "resort"
         if resort and not camping
-        else "motor" if tag == "caravan_site" or re.search("camperplaats", name, re.I) else "camp"
+        else "motor"
+        if tag == "caravan_site" or re.search("camperplaats", name, re.I)
+        else "camp"
     )
+    if tag == "brt":
+        mode = "brt"
     x, z = key(*p.bounds[:2])
     u, v = key(*p.bounds[2:])
     for i in range(x, u + 1):
         for j in range(z, v + 1):
             # Leave clearance along tile seams as neighbouring tile features are not included.
-            q = p.intersection(sh.box(i * 1000, j * 1000, i * 1000 + 1000, j * 1000 + 1000))
+            q = p.intersection(
+                sh.box(i * 1000, j * 1000, i * 1000 + 1000, j * 1000 + 1000)
+            )
             if q.area > 50:
                 areas[i, j].append((q, name, mode, bool(camping)))
 
@@ -79,8 +87,36 @@ for line in (root / "kamperen.jsonl").open():
         site(p, name, typ)
     else:
         c = p.centroid
-        pitches[key(c.x, c.y)].append((round(c.x), round(c.y), direction(p) if p.area > 5 else None, typ))
-widths = [10.8, 5.5, 9, 5.5, 8, 5.5, 7.8, 5, 6.6, 4.7, 5.8, 4, 5.5, 6, 6, 2.4, 1.8, 1.6, 4.2]
+        pitches[key(c.x, c.y)].append(
+            (round(c.x), round(c.y), direction(p) if p.area > 5 else None, typ)
+        )
+# Kadaster also maps holiday parks that have no tourism polygon in OSM.
+# Add only existing small buildings. Never create pitches from these outlines.
+for line in (root / "vakantieparken.jsonl").open(encoding="utf8"):
+    name, geometry = json.loads(line)
+    for p in sh.get_parts(coords(geometry)):
+        site(p, name, "brt")
+widths = [
+    10.8,
+    5.5,
+    9,
+    5.5,
+    8,
+    5.5,
+    7.8,
+    5,
+    6.6,
+    4.7,
+    5.8,
+    4,
+    5.5,
+    6,
+    6,
+    2.4,
+    1.8,
+    1.6,
+    4.2,
+]
 data = {}
 names = {}
 stats = collections.Counter()
@@ -104,17 +140,21 @@ def process(i, j, raw):
             road = sh.LineString(r)
             masks.append(road.buffer(w / 2 + 4.8, quad_segs=2))
         if k in (1, 5, 11, 12, 13, 14, 19) and len(r) >= 4:
-            masks.append(sh.Polygon(r, holes[0] if holes else None).buffer(4.8, quad_segs=2))
+            masks.append(
+                sh.Polygon(r, holes[0] if holes else None).buffer(4.8, quad_segs=2)
+            )
     nearby = sh.STRtree(masks)
     for x, z, w, d, _ in blocks:
-        borders.append(sh.Point(x, z).buffer(math.hypot(w, d) * 0.51 + 4.8, quad_segs=4))
+        borders.append(
+            sh.Point(x, z).buffer(math.hypot(w, d) * 0.51 + 4.8, quad_segs=4)
+        )
     occupied = sh.STRtree(borders)
     for p, name, mode, explicit in sorted(areas[i, j], key=lambda t: t[0].area):
         sh.prepare(p)
         ids = [
             n
             for n, (x, z, w, d, h) in enumerate(blocks)
-            if 3 <= min(w, d)
+            if (3 if mode != "brt" else 3.5) <= min(w, d)
             and max(w, d) <= 20
             and 19 <= w * d <= 187
             and h <= 10
@@ -124,7 +164,9 @@ def process(i, j, raw):
         center = p.centroid
         candidates = []
         mapped = [row for row in pitches[i, j] if sh.contains_xy(p, *row[:2])]
-        if mapped or (mode != "resort" and (explicit or len(ids) * 310 < p.area)):
+        if mode != "brt" and (
+            mapped or (mode != "resort" and (explicit or len(ids) * 310 < p.area))
+        ):
             safe = p.buffer(-5.4)
             if not safe.is_empty:
                 angle = direction(p)
@@ -142,7 +184,10 @@ def process(i, j, raw):
                     xx = np.rint(cx + u * c - v * s)
                     zz = np.rint(cz + u * s + v * c)
                     mask = sh.contains_xy(safe, xx, zz)
-                    inferred = [(int(x), int(z), angle, "auto") for x, z in zip(xx[mask], zz[mask])]
+                    inferred = [
+                        (int(x), int(z), angle, "auto")
+                        for x, z in zip(xx[mask], zz[mask])
+                    ]
                     seed.shuffle(inferred)
                     candidates.extend(inferred)
         active = []
@@ -151,9 +196,13 @@ def process(i, j, raw):
             banned = set(nearby.query(pts, predicate="intersects")[0]) | set(
                 occupied.query(pts, predicate="intersects")[0]
             )
-            quota = min(90, max(3, int(p.area / 386)), len(mapped) if len(mapped) >= 3 else 90)
+            quota = min(
+                90, max(3, int(p.area / 386)), len(mapped) if len(mapped) >= 3 else 90
+            )
             for m, (x, z, a, t) in enumerate(candidates):
-                if m in banned or any((x - u) ** 2 + (z - v) ** 2 < 100 for u, v, *_ in units):
+                if m in banned or any(
+                    (x - u) ** 2 + (z - v) ** 2 < 100 for u, v, *_ in units
+                ):
                     continue
                 if 19110 < x < 19630 and 9220 < z < 9750:
                     continue
@@ -163,7 +212,9 @@ def process(i, j, raw):
                     else (
                         2
                         if t == "camper"
-                        else seed.choice([2, 2, 2, 3] if mode == "motor" else [1, 1, 2, 3, 3])
+                        else seed.choice(
+                            [2, 2, 2, 3] if mode == "motor" else [1, 1, 2, 3, 3]
+                        )
                     )
                 )
                 # The camper's length follows local X. Reverse alternating plots.
@@ -180,7 +231,11 @@ def process(i, j, raw):
             x, z = min(focus, key=lambda pt: math.dist(pt, (center.x, center.y)))
             label = (
                 name
-                if re.search("camping|park|landal|roompot|kampeer|camper|bungalow|center parcs", name, re.I)
+                if re.search(
+                    "camping|park|landal|roompot|kampeer|camper|bungalow|center parcs",
+                    name,
+                    re.I,
+                )
                 else ("Camping" if active else "Vakantiepark") + " · " + name
             )
             rec = [label, x, z, 88 if active else 125]
@@ -193,7 +248,7 @@ def process(i, j, raw):
 
 last = None
 for i, j in sorted(areas, key=lambda a: (a[0] // 20, a[1] // 20, a)):
-    zone = f"{i//20}_{j//20}"
+    zone = f"{i // 20}_{j // 20}"
     if last != zone:
         file = Path("kaart/" + zone + ".js")
         if not file.exists():
@@ -207,7 +262,9 @@ print(stats, len(data), len(names))
 Path("data/recreatie.gz").write_bytes(
     gzip.compress(
         json.dumps(
-            [data, sorted(row for n, row in names.values())], separators=(",", ":"), ensure_ascii=False
+            [data, sorted(row for n, row in names.values())],
+            separators=(",", ":"),
+            ensure_ascii=False,
         ).encode(),
         mtime=0,
     )

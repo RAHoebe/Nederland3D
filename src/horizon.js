@@ -11,15 +11,33 @@ export function skyline(scene) {
   const transform = new T.Matrix4(),
     size = new T.Vector3(),
     color = new T.Color()
-  function setup() {
+  let preparing = false
+  async function setup() {
+    preparing = true
     const source = document.getElementById('horizon')
-    const text = atob(source.textContent)
-    const bin = new Uint8Array(text.length)
-    for (let i = 0; i < bin.length; i++) bin[i] = text.charCodeAt(i)
-    raw = gunzipSync(bin)
+    const encoded = source.textContent
+    let bin
+    if (Uint8Array.fromBase64) bin = Uint8Array.fromBase64(encoded)
+    else {
+      const text = atob(encoded)
+      bin = new Uint8Array(text.length)
+      for (let i = 0; i < bin.length; i++) bin[i] = text.charCodeAt(i)
+    }
+    try {
+      const stream = new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))
+      raw = new Uint8Array(await new Response(stream).arrayBuffer())
+    } catch {
+      raw = gunzipSync(bin)
+    }
     source.remove()
     data = new DataView(raw.buffer, raw.byteOffset, raw.byteLength)
+    // Give input and rendering a turn while indexing the national building sample.
+    let start = performance.now()
     for (let i = 0; i < raw.length; i += 8) {
+      if (i % 65536 === 0 && performance.now() - start > 4) {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        start = performance.now()
+      }
       const n = key(data.getInt16(i, true) * 6, data.getInt16(i + 2, true) * 6)
       if (!grid.has(n)) grid.set(n, [])
       grid.get(n).push(i)
@@ -31,13 +49,19 @@ export function skyline(scene) {
   return (x, z, d) => {
     if (blocks) blocks.visible = false
     if (d < 2550 || d > 47000) return
+    if (!blocks && preparing) return
     if (!blocks && globalThis.nlAssetRoot && !document.getElementById('horizon').textContent) {
       loadAsset('horizon')
       return
     }
-    if (!blocks) setup()
+    if (!blocks) {
+      setup().catch((error) => console.warn('Horizon kon niet worden geladen', error))
+      return
+    }
     blocks.visible = true
-    const band = Math.floor(3 * Math.log2(d))
+    // Crossing the overview boundary changes which buildings the foreground supplies.
+    const step = Math.max(1, Math.floor(d / 10300))
+    const band = Math.floor(3 * Math.log2(d)) * 10 + step * 2 + Number(d >= OVERVIEW_DISTANCE)
     if (lastBand === band && Math.hypot(x - lastX, z - lastZ) < d * 0.13) return
     lastBand = band
     lastX = x
@@ -45,9 +69,8 @@ export function skyline(scene) {
     blocks.count = 0
     const m = key(x, z),
       range = Math.ceil(d / 1700) + 1
-    const step = Math.max(1, Math.floor(d / 10300))
     const factor = Math.min(3.9, 1 + d / 12000)
-    for (let r = 0; r <= range; r++)
+    rings: for (let r = 0; r <= range; r++)
       for (let a = -r; a <= r; a++)
         for (let b = -r; b <= r; b++) {
           if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue
@@ -61,7 +84,7 @@ export function skyline(scene) {
               l = raw[i + 5],
               h = raw[i + 7]
             if (d < OVERVIEW_DISTANCE && Math.hypot(px - x, pz - z) < 2300) continue
-            if (blocks.count >= blocks.instanceMatrix.count) break
+            if (blocks.count >= blocks.instanceMatrix.count) break rings
             transform.makeRotationY((-raw[i + 6] * Math.PI) / 255)
             transform.scale(size.set(w * 1.14, h * factor, l * 1.14)).setPosition(px, (h * factor) / 2, pz)
             blocks.setMatrixAt(blocks.count, transform)
@@ -71,7 +94,11 @@ export function skyline(scene) {
             )
           }
         }
-    blocks.instanceMatrix.needsUpdate = true
-    if (blocks.instanceColor) blocks.instanceColor.needsUpdate = true
+    for (const attribute of [blocks.instanceMatrix, blocks.instanceColor]) {
+      if (!attribute || !blocks.count) continue
+      attribute.clearUpdateRanges()
+      attribute.addUpdateRange(0, blocks.count * attribute.itemSize)
+      attribute.needsUpdate = true
+    }
   }
 }

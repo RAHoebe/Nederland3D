@@ -1,3 +1,5 @@
+import { belowSurface } from './terrain.js'
+import { schipholTunnel, tunnelLevel } from './crossings.js'
 import { inStadium } from './objectData.js'
 import { transportModels } from './transportModels.js'
 import { reservations } from './separation.js'
@@ -76,7 +78,7 @@ export function vehicles(scene, cameraState, state) {
     joint = new T.Matrix4()
   function legs(bike, phase) {
     for (const sign of [-1, 1]) {
-      const f = phase + (sign < 0 ? Math.PI : 0)
+      const f = (bike ? -phase : phase) + (sign < 0 ? Math.PI : 0)
       const x = bike ? -0.13 + 0.179 * Math.cos(f) : 0.255 * Math.sin(f)
       const y = bike ? 0.334 + 0.179 * Math.sin(f) : 0.078 + Math.max(0, 0.134 * Math.cos(f))
       const hipX = bike ? -0.19 : 0,
@@ -110,7 +112,13 @@ export function vehicles(scene, cameraState, state) {
       if (view.d >= OVERVIEW_DISTANCE) return
       const person = name.startsWith('wandelaar'),
         bike = name.startsWith('fiets')
-      const air = /^(vliegtuig|balloon|sportplane|rotor|glider)$/.test(name)
+      // A hidden vehicle still progresses along its route, including in queues.
+      if (person || bike || name.startsWith('car') || name.startsWith('motor') || name === 'bus') {
+        const tunnel = Math.abs(p.x) < 2600 && Math.abs(p.z) < 3600 ? tunnelLevel({ ...p, angle }) : null
+        if (tunnel) p = tunnel
+        else if (schipholTunnel(p.x, p.z, angle) || belowSurface(p.x, p.z, angle)) return true
+      }
+      const air = /^(vliegtuig|balloon|sportplane|rotor|glider|fighter|armyRotor|trainer)$/.test(name)
       if ((view.d >= 2800 && name === 'schip') || (view.d >= 6100 && name.startsWith('sloep'))) return
       const range = air
         ? 23000
@@ -121,7 +129,7 @@ export function vehicles(scene, cameraState, state) {
       if ((name.startsWith('car') || name.startsWith('motor') || name === 'bus') && inStadium(p.x, p.z))
         return false
       const deck =
-        air || p.shipLength || name === 'schip' || name.startsWith('sloep')
+        air || p.onMotorway || p.shipLength || name === 'schip' || name.startsWith('sloep')
           ? null
           : bridgeLevel(p.x, p.z, angle, /^(ic|spr|valley)/.test(name) && p.scale !== 0.78)
       transform.makeRotationY(-angle)

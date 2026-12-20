@@ -87,4 +87,5 @@ export function favorites(state, view, visit, lighting) {
   draw()
   const initial = rows.find((r) => r.home)
   if (initial) open(initial)
+  return () => rows
 }

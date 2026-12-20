@@ -69,13 +69,44 @@ test('Live loader references the current models, map and background worker', () 
     ['data', 'data/amersfoort.json'],
     ['busData', 'data/buslijnen.json'],
     ['meters', 'data/meters.json'],
-    ['network', 'data/netwerk.json'],
+
     ['models', 'models/modellen.json'],
   ]) {
     assert(html.includes('live-kaart/' + id + '.js?'))
     const encoded = asset(id)
     assert(gunzipSync(Buffer.from(encoded, 'base64')).toString() === read(file), id)
   }
+  const { summary, ...network } = JSON.parse(read('data/netwerk.json'))
+  assert(html.includes('live-kaart/network.js?'))
+  assert(!html.includes('live-kaart/backdrop.js?'))
+  const packed = JSON.parse(gunzipSync(Buffer.from(asset('network'), 'base64')))
+  const lanes = read('data/rijstroken.txt').trim()
+  assert.deepEqual(packed.decks, JSON.parse(read('data/viaducten.json')))
+  delete packed.decks
+  const roles = read('data/strookfunctie.txt').trim()
+  let i = 0
+  for (const row of packed.routes) {
+    if (row[0] === 20 || row[0] === 21) {
+      if (roles[i] !== '-') assert.equal(row.pop(), roles[i])
+      assert.equal(row.pop(), Number(lanes[i++]))
+    }
+  }
+  assert.equal(i, lanes.length)
+  // Avoid formatting a many-megabyte object diff on mismatches.
+  assert(JSON.stringify(packed) === JSON.stringify(network), 'network')
+  const records = gunzipSync(Buffer.from(asset('backdrop'), 'base64'))
+  let cursor = 0
+  for (const [kind, points] of summary) {
+    assert.equal(records.readFloatLE(cursor), kind)
+    assert.equal(records.readFloatLE(cursor + 4), points.length)
+    cursor += 8
+    for (const [x, z] of points) {
+      assert.equal(records.readFloatLE(cursor), Math.fround(x))
+      assert.equal(records.readFloatLE(cursor + 4), Math.fround(z))
+      cursor += 8
+    }
+  }
+  assert.equal(cursor, records.length)
   assert.equal(
     asset('busRegion'),
     readFileSync(new URL('../data/ov.json.gz', import.meta.url)).toString('base64'),

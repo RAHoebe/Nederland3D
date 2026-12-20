@@ -1,3 +1,4 @@
+import { tourControls, readTour } from './tour.js'
 import { loadAsset } from './lazy.js'
 import { readView, shareView } from './viewLink.js'
 import { loadParkDetails } from './objectData.js'
@@ -17,9 +18,9 @@ import { identify, directory } from './facilities.js'
 import { scenery, landscapeMaterial } from './seasons.js'
 import { waterWidths, loadBanks } from './water.js'
 import { painted } from './geometry.js'
-import { OVERVIEW_DISTANCE } from './mapScale.js'
+import { OVERVIEW_DISTANCE, wheelZoom, zoomDistance, cursorOffset, aheadOf, qualities } from './mapScale.js'
 import { normal, localList, coordinates, pdok, roadNear } from './explore.js'
-import { localMap, inCore, inRegion } from './region.js'
+import { localMap, inRegion } from './region.js'
 import { national, catalog, nearest, cameraFor, settlementAt } from './atlas.js'
 import { attractions, heritage } from './attractions.js'
 import { routeLabels } from './symbols.js'
@@ -48,6 +49,7 @@ const icons = {
   road: 'M7 3L3 21M17 3L21 21M12 4V7M12 11V14M12 18V21',
   map: 'M3 6L9 3L15 6L21 3V18L15 21L9 18L3 21ZM9 3V18M15 6V21',
   sun: 'M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5',
+  twilight: 'M2 17H22 M5 21H19 M6 17A6 6 0 0 1 18 17 M12 2V6 M3 7L6 10 M21 7L18 10',
   moon: 'M20 15A9 9 0 0 1 9 3A9 9 0 1 0 20 15Z',
   sliders:
     'M3 6H7M11 6H21M3 12H14M18 12H21M3 18H8M12 18H21M7 6A2 2 0 1 1 11 6A2 2 0 1 1 7 6M14 12A2 2 0 1 1 18 12A2 2 0 1 1 14 12M8 18A2 2 0 1 1 12 18A2 2 0 1 1 8 18',
@@ -148,7 +150,10 @@ function foldInfo(folded) {
   button.setAttribute('aria-label', button.title)
 }
 
+let flightTour, anchor
 function focus(id) {
+  anchor = null
+  flightTour?.stop()
   foldInfo(false)
   el('detailBody').scrollTop = 0
   state.activity?.pause()
@@ -332,6 +337,7 @@ function placePicker() {
     ['Ponlijn Leusden', [1710, 3490, 258, -0.39, 0.58]],
     ['Manege De Nieuwe Heuvel Lunteren', [16925, 8861, 84, -0.43, 0.48]],
     ['Grebbeberg Rhenen', [14580, 22416, 1180, -0.16, 0.29, 5]],
+    ['Burcht van Leiden', [-61216, -555, 112, 0.44, 0.56, 8]],
     ['Kasteel Cortenbach', [37456, 141234, 115, 1, 0.65, 2]],
     ['Kasteel Warmelo', [79408, -4722, 118, -0.84, 0.77, 2]],
     ['Paleis Symbolica', [-23049, 56078, 123, -0.1, 0.38, 12]],
@@ -385,6 +391,31 @@ function placePicker() {
     ['Amercentrale · Geertruidenberg', [-37308, 49512, 731, 1.17, 0.54, 46]],
     ['School Amersfoort · Prins Willem Alexander', [264, 256, 98, -0.84, 0.6, 3]],
     ['Pannenkoekenboerderij Grietje · buitengebied', [8635, 7789, 34, -1.8, 0.72, 2]],
+    ['Gewasrijen bij Zeewolde', [9500, -28500, 1150, 0.09, 1.05, 8]],
+    ['Buitencentrum Schoorlse Duinen', [-47754, -61441, 93, 0.61, 0.73, 3]],
+    ['Kippen met uitloop bij Nijeveen', [55808, -64328, 122, 0.28, 0.73, 3]],
+    ['Rustpunt bij De Klomp', [12560, 11640, 48, 0.52, 0.63, 2]],
+    ['Supermarkt in Ugchelen', [39631, -4042, 85, 2.93, 0.45, 3]],
+    ['Tankstation bij Lieren', [40833, -2771, 55, 2.88, 0.44, 3]],
+    ['Kascomplex Westland', [-81230, 16015, 388, 0.25, 0.69, 3]],
+    ['Vogels bij De Slufter', [-38142, -110141, 89, -0.58, 0.59, 3]],
+    ['Vissershaven Urk', [14351, -56327, 246, -0.4, 0.65, 4]],
+    ['Aquaduct Veluwemeer', [15842, -23027, 144, -0.63, 0.88, 2]],
+    ['IKEA Amersfoort', [2139, -3428, 307, -0.46, 0.57, 9]],
+    ['Radio Kootwijk', [29530, -2153, 121, 1.19, 0.38, 10]],
+    ['Pyramide van Austerlitz', [-3025, 7074, 133, 0.31, 0.57, 6]],
+    ['Vuurtoren Eierland · Texel', [-36386, -114400, 141, 0.96, 0.45, 10]],
+    ['Radiotelescopen Westerbork', [83017, -84702, 219, 1.14, 0.42, 11]],
+    ['MTB-route bij Leusden', [140, 2653, 110, -0.18, 0.54, 3]],
+    ['Ruiterpad bij Leusden', [1263, 2082, 135, 0.4, 0.6, 3]],
+    ['Vliegveld Teuge', [45396, -9885, 708, 0.82, 0.62, 9]],
+    ['Vliegbasis Woensdrecht', [-71501, 78445, 930, 0.5, 0.68, 5]],
+    ['AFAS Theater Leusden', [2380, 1342, 310, -0.38, 0.55, 10]],
+    ['Antilopen Leusden', [1802, 2530, 177, 0.19, 0.72, 3]],
+    ['De Pier Scheveningen', [-75700, 4110, 402, -0.9, 0.54, 9]],
+    ['Batavia Stad', [3540, -41094, 370, 0.25, 0.83, 4]],
+    ['Binnenstad Assen', [80385, -93667, 728, 0.18, 0.88, 7]],
+    ['Muurhuizen Amersfoort', [370, -303, 164, 0.38, 0.79, 4]],
     ['Strand Scheveningen', [-75819, 4467, 82, 0.45, 0.61, 1]],
     ['Zwemmen Henschotermeer', [-931, 8253, 23, 1.5, 0.51, 0.5]],
     ['Speelplein De Hoeksteen', [-9804, 7306, 98, 0.24, 0.77, 2]],
@@ -416,6 +447,12 @@ function placePicker() {
     ['De Hoge Veluwe · heide', [28500, 9140, 325, 0.42, 0.49, 2]],
     ['Kampeerplek · De Wildhoeve', [36912, -17874, 32, 0.92, 0.41, 1.3]],
     ['Campers · De Wildhoeve', [36912, -17867, 16, -0.81, 0.32, 1.4]],
+    ['Konikpaarden · Oostvaardersplassen', [-8036, -30657, 34, 0.5, 0.38, 3]],
+    ['De Slufter · Texel', [-38500, -110500, 480, 0.2, 0.7, 2]],
+    ['Zeehonden · Richel', [-17989, -126728, 27, 0.4, 0.4, 2]],
+    ['Zeehonden · Noorderhaaks', [-47048, -92040, 29, 0.45, 0.45, 2]],
+    ['Forteiland Pampus', [-21762, -23455, 182, -0.22, 0.67, 4]],
+    ['Stadhuis en Gasthuis · Amersfoort', [-157, -317, 276, -0.28, 0.82, 8]],
     ['Vogels · Oostvaardersplassen', [-1500, -32500, 30, 0.19, 0.33, 6.6]],
     ['Edelherten · De Hoge Veluwe', [28472, 9132, 17, 0.43, 0.31, 1.15]],
     ['Reeën · De Hoge Veluwe', [30281, 7386, 14, 0.32, 0.31, 0.83]],
@@ -685,8 +722,8 @@ function lighting(mode) {
   sun.color.setHex(night ? 0x96c6ef : twilight ? 0xffab79 : 0xfff4e3)
   scene.background.setHex(night ? 0x132738 : twilight ? 0xe2a58a : 0xc8deed)
   scene.fog.color.copy(scene.background)
-  icon(el('day'), night ? 'moon' : 'sun')
-  el('day').title = night ? 'Dagweergave' : 'Nachtweergave'
+  icon(el('day'), night ? 'moon' : twilight ? 'twilight' : 'sun')
+  el('day').title = night ? 'Dagweergave' : twilight ? 'Nachtweergave' : 'Schemering'
   el('day').setAttribute('aria-label', el('day').title)
 }
 function controls(local) {
@@ -724,7 +761,8 @@ function controls(local) {
   el('full').hidden = !document.fullscreenEnabled
   el('full').onclick = () =>
     document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
-  el('day').onclick = () => lighting(night ? 'day' : 'night')
+  el('day').onclick = () =>
+    lighting({ day: 'twilight', twilight: 'night', night: 'day' }[el('lightMode').value])
   el('lightMode').onchange = (e) => lighting(e.target.value)
   el('season').onchange = (e) => (state.season = e.target.value)
   for (const name of ['wind', 'waves', 'ferries', 'people', 'launches', 'water', 'air'])
@@ -791,13 +829,33 @@ function controls(local) {
     if (event.key === '-') zoom(1.38)
   })
 }
-function zoom(factor) {
+function pinCursor(cam) {
+  if (!anchor) return
+  const offset = cursorOffset(cam, anchor.u, anchor.v, camera.aspect)
+  if (!offset) return
+  cam.x = clamp(anchor.x - offset[0], -145000, 129000)
+  cam.z = clamp(anchor.z - offset[1], -163000, 164000)
+}
+let zoomGoal,
+  manualUntil = 0
+function zoom(factor, event) {
+  flightTour?.stop()
+  anchor = null
+  manualUntil = performance.now() + 350
   if (state.activity?.zoom(factor)) return
+  if (event && !selected) {
+    const u = (2 * event.clientX) / innerWidth - 1,
+      v = 1 - (2 * event.clientY) / innerHeight
+    const offset = cursorOffset(view, u, v, camera.aspect)
+    if (offset) anchor = { u, v, x: view.x + offset[0], z: view.z + offset[1] }
+  }
   if (goal.tilt < 0 && factor > 1) goal.tilt = 0.18
   if (goal.d * factor > 75) goal.fov = 42
   if (factor < 1 && goal.tilt >= 0) goal.height = Math.min(goal.height, goal.d * 0.15)
   goal.d = clamp(goal.d * factor, 12, Math.max(510000, (380000 / innerWidth) * innerHeight))
+  zoomGoal = goal
   if (goal.d > 3500) goal.tilt = Math.max(goal.tilt, Math.min(1.02, 0.64 + goal.d / 41000))
+  pinCursor(goal)
 }
 function mapControls(moving) {
   const pointers = new Map()
@@ -806,9 +864,11 @@ function mapControls(moving) {
   canvas.oncontextmenu = (e) => e.preventDefault()
   canvas.onwheel = (e) => {
     e.preventDefault()
-    zoom(Math.exp(e.deltaY * 0.0011))
+    zoom(wheelZoom(e.deltaY, e.deltaMode), e)
   }
   canvas.onpointerdown = (e) => {
+    anchor = null
+    flightTour?.stop()
     canvas.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId, e)
     pressed = e
@@ -1008,13 +1068,32 @@ function start() {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
+  let quality = qualities.normal
   const resize = () => {
-    renderer.setPixelRatio(Math.min(1.6, window.devicePixelRatio))
+    anchor = null
+    renderer.setPixelRatio(Math.min(quality.pixels, window.devicePixelRatio))
     renderer.setSize(innerWidth, innerHeight, false)
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
   }
-  resize()
+  const qualityControl = el('quality')
+  qualityControl.onchange = () => {
+    quality = qualities[qualityControl.value] || qualities.normal
+    const size = Math.min(renderer.capabilities.maxTextureSize, quality.shadow)
+    sun.shadow.mapSize.set(size, size)
+    sun.shadow.map?.dispose()
+    sun.shadow.map = null
+    renderer.shadowMap.needsUpdate = true
+    resize()
+    try {
+      localStorage.setItem('nl3d-quality', qualityControl.value)
+    } catch {}
+  }
+  try {
+    const saved = localStorage.getItem('nl3d-quality')
+    if (Object.hasOwn(qualities, saved)) qualityControl.value = saved
+  } catch {}
+  qualityControl.onchange()
   window.addEventListener('resize', resize)
   const moving = motion(scene, data, state, () => view, local, atlas)
   state.journeys = journeys(scene, camera, state, data, moving, readPacked, focus, (cam) => {
@@ -1044,12 +1123,18 @@ function start() {
         view.yaw = goal.yaw + Math.atan2(Math.sin(view.yaw - goal.yaw), Math.cos(view.yaw - goal.yaw))
       },
       local.match,
+      (point) => {
+        // A seek translates the current view, including a manually framed paused view.
+        goal = { ...view, ...point }
+        view = { ...goal }
+        return view.yaw
+      },
     )
   mapControls(moving)
   chooseLocation('Amersfoort', startCamera)
   goal.d = startCamera[2]
   el('locate').querySelector('span').textContent = 'Verkennen'
-  favorites(
+  const savedViews = favorites(
     state,
     () => view,
     (name, cam) => {
@@ -1058,7 +1143,47 @@ function start() {
     },
     lighting,
   )
+  flightTour = tourControls(
+    savedViews,
+    () => ({
+      name: el('area').textContent,
+      cam: [view.x, view.z, view.d, view.yaw, view.tilt, view.height, view.fov],
+      light: el('lightMode').value,
+    }),
+    () => {
+      focus(null)
+      resetArea()
+      flightHeight = 0
+    },
+    (cam, light) => {
+      goal = cameraState(cam)
+      view = { ...goal }
+      if (el('lightMode').value !== light) lighting(light)
+    },
+  )
+  const report = el('reportView')
+  report.onclick = async () => {
+    const url = shareView(view, el('lightMode').value)
+    const text = [
+      url,
+      'Nederland3D ' + el('releaseTag').textContent,
+      'Detailniveau ' + el('scale').textContent,
+      'Beeldkwaliteit ' + qualityControl.selectedOptions[0].textContent,
+      'Cartoon ' + el('cartoon').value + '×',
+      'Reliëf ' + el('heightScale').value + '×',
+    ].join('\n')
+    try {
+      await navigator.clipboard.writeText(text)
+      report.textContent = 'Foutlocatie gekopieerd'
+      setTimeout(() => (report.textContent = 'Kopieer foutlocatie'), 2200)
+    } catch {
+      window.prompt('Kopieer foutlocatie', text)
+    }
+  }
+  let flightHeight = 0
   function openView() {
+    const route = readTour(location.hash)
+    if (route) return flightTour.play(route)
     const link = readView(location.hash)
     if (!link) return
     chooseLocation('Verkennen', link.cam)
@@ -1081,8 +1206,7 @@ function start() {
   }
   view = { ...goal }
   let previous = performance.now(),
-    lastShadow = 0,
-    flightHeight = 0
+    lastShadow = 0
   renderer.shadowMap.autoUpdate = false
   let lost = false,
     recovering = false,
@@ -1121,6 +1245,7 @@ function start() {
       if (el('status').textContent !== status) el('status').textContent = status
       el('status').classList.toggle('active', live)
     }
+    flightTour.step(dt)
     updateScenery(view, dt)
     moving.step(dt, selected)
     if (!__SIM_ONLY__ && el('panel').open) tripControl(moving)
@@ -1137,18 +1262,35 @@ function start() {
         }
         state.railInfo.update(p)
         state.journeys.updateStops(p)
-        el('title').textContent = p.title
+        if (el('title').textContent !== p.title) el('title').textContent = p.title
         const feed = { train: 'trains', bus: 'ov', boat: 'boats', flight: 'flights' }[p.kind]
-        el('subtitle').textContent = (state.backup?.has(feed) ? 'Laatste meting · ' : '') + p.source
+        const subtitle = (state.backup?.has(feed) ? 'Laatste meting · ' : '') + p.source
+        if (el('subtitle').textContent !== subtitle) el('subtitle').textContent = subtitle
       }
     }
     const blend = 1 - Math.exp(-dt * 6.5)
     for (const key in view) {
+      if (key === 'd' && goal === zoomGoal) {
+        view.d = zoomDistance(view.d, goal.d, dt)
+        if (view.d === goal.d) zoomGoal = undefined
+        continue
+      }
       const delta = goal[key] - view[key]
       view[key] =
         Math.abs(delta) < (key === 'tilt' || key === 'yaw' ? 0.000003 : 0.001)
           ? goal[key]
           : view[key] + delta * blend
+    }
+    if (anchor) {
+      pinCursor(view)
+      if (
+        view.d === goal.d &&
+        view.tilt === goal.tilt &&
+        view.fov === goal.fov &&
+        view.yaw === goal.yaw &&
+        view.height === goal.height
+      )
+        anchor = null
     }
     const followed = selected && moving.targets.get(selected)
     const flying = followed?.kind === 'flight'
@@ -1159,7 +1301,8 @@ function start() {
       goal.d = Math.max(130, goal.d)
     }
     const { x, z, d, yaw, tilt, height } = view
-    const terrainHeight = d >= OVERVIEW_DISTANCE ? 0 : elevationAt(x, z)
+    const terrainHeight =
+      d >= OVERVIEW_DISTANCE ? 0 : elevationAt(x, z) * Math.min(1, (OVERVIEW_DISTANCE - d) / 2800)
     const near = Math.max(0.65, d * 0.12)
     camera.far = Math.max(16000, d * 4)
     if (Math.abs(camera.near - near) > 0.03 || Math.abs(camera.fov - view.fov) > 0.005) {
@@ -1173,11 +1316,13 @@ function start() {
       z + Math.cos(yaw) * d * Math.cos(tilt),
     )
     camera.lookAt(x, height + flightHeight + terrainHeight, z)
-    el('north').firstElementChild.style.transform = 'rotate(' + yaw + 'rad)'
+    const north = el('north').firstElementChild.style
+    const rotation = 'rotate(' + yaw.toFixed(5) + 'rad)'
+    if (north.transform !== rotation) north.transform = rotation
     setRouteRange(d)
     scene.fog.density = 1 / Math.max(525 + flightHeight * 5, d * 1.85)
     camera.updateMatrixWorld()
-    const far = atlas.update(view, camera, night)
+    const far = atlas.update(view, camera, night, goal, renderer)
     el('legend').hidden = !far
     if (!__SIM_ONLY__) el('legendTrains').hidden = !state.trains?.length || !state.train
     const travelling = Math.hypot(goal.x - x, goal.z - z) > 1200
@@ -1186,10 +1331,17 @@ function start() {
     if (home.visible) {
       // Avoid uploading the entire high-detail city on the first frame after launch or recovery.
       const radius = d < 2400 ? Infinity : Math.min(recovering ? 1100 : 2150, 340 + warmup * 265)
-      tiles(x, z, d, radius)
+      tiles(x, z, d, radius, quality.trees)
       warmup = Math.min(8, warmup + 1)
     }
-    local.update(x, z, d, travelling, state.activity?.ahead())
+    local.update(
+      x,
+      z,
+      d,
+      travelling,
+      now < manualUntil ? null : state.activity?.ahead() || aheadOf(followed),
+      quality.trees,
+    )
     if (now - lastCheck > 220 || !lastArea) {
       lastCheck = now
       nearby = settlementAt(catalogNL, x, z)

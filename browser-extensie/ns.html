@@ -16,6 +16,7 @@ body{background:#fffef6;color:#153e41}main{margin:0 auto;padding:10px 16px;box-s
 <p id="gStatus" role="status">Geen Garmin-account verbonden.</p>
 <form id="gForm" autocomplete="off">
 <label>Alleen deze lokale kaart mag tracks opvragen<select id="gFile" required></select></label>
+<button type="button" id="gGrant" hidden>Deze kaart toegang geven</button>
 <article><section>
 <h2>Persoonlijke API-sleutel</h2>
 <p>Sta toegang tot bestands-URL’s toe. Kies daarna je sleutelbestand of voer de sleutel in.</p>
@@ -23,6 +24,7 @@ body{background:#fffef6;color:#153e41}main{margin:0 auto;padding:10px 16px;box-s
 <input type="password" id="gKey" placeholder="Garmin Connect Personal API key" autocomplete="off" aria-label="Garmin API-sleutel">
 <label>Vanaf<input type="date" id="gSince"></label>
 <label>Aantal activiteiten<select id="gLimit"><option>25</option><option selected>100</option><option>250</option><option>500</option><option value="0">Alle activiteiten</option></select></label>
+<label><input type="checkbox" id="gOpen" checked> Bij openen synchroniseren</label>
 <label><input type="checkbox" id="gAuto"> Elke zes uur bijwerken</label>
 </section>
 <section>

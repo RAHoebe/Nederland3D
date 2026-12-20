@@ -298,7 +298,7 @@ function course(root, row) {
     }
   }
 }
-function wheel(root, r) {
+function wheel(root, r, count = 16) {
   const radius = clamp(r || 12, 6, 26),
     y = radius + 3.1
   const b = new Batch()
@@ -308,8 +308,8 @@ function wheel(root, r) {
   b.finish(root, false)
   const seats = []
   const hub = object(root, (b) => {
-    for (let i = 0; i < 16; i++) {
-      const a = (TAU * i) / 16,
+    for (let i = 0; i < count; i++) {
+      const a = (TAU * i) / count,
         ca = Math.cos(a),
         sa = Math.sin(a)
       for (const side of [-1.12, 1.12]) {
@@ -319,7 +319,7 @@ function wheel(root, r) {
           b,
           0xaf352e,
           p,
-          new T.Vector3(Math.cos(a + TAU / 16) * radius, Math.sin(a + TAU / 16) * radius, side),
+          new T.Vector3(Math.cos(a + TAU / count) * radius, Math.sin(a + TAU / count) * radius, side),
           0.25,
         )
       }
@@ -327,7 +327,7 @@ function wheel(root, r) {
     }
   })
   hub.position.y = y
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < count; i++) {
     const pod = object(hub, (b) => {
       b.box(colors[i % 8], 0, -1.43, 0, 1.56, 0.68, 1.91)
       for (const k of [-1, 1]) {
@@ -336,11 +336,11 @@ function wheel(root, r) {
       }
       b.box(colors[i % 8], 0, 0.08, 0, 1.58, 0.16, 2)
     })
-    pod.position.set(Math.cos((i * TAU) / 16) * radius, Math.sin((i * TAU) / 16) * radius, 0)
+    pod.position.set(Math.cos((i * TAU) / count) * radius, Math.sin((i * TAU) / count) * radius, 0)
     seats.push(pod)
   }
   return (t) => {
-    hub.rotation.z = t * 0.098
+    hub.rotation.z = t * (count === 36 ? 0.033 : 0.098)
     for (const p of seats) {
       p.rotation.z = -hub.rotation.z
       p.scale.set(...fit(1.13, 1.25, 1.15))
@@ -867,6 +867,11 @@ export function parkRides(rows = [], models) {
         z,
         (root) => {
           root.position.set(x, elevationAt(x, z), z)
+          if (k === 'big_wheel' && Math.hypot(x + 75681, z - 4079) < 4) {
+            root.position.y = 8
+            root.rotation.y = -0.74
+            return wheel(root, 21, 36)
+          }
           if (trackTypes.includes(k)) return course(root, row)
           if (k === 'gate') {
             if (name === 'Efteling') {

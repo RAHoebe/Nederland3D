@@ -187,11 +187,11 @@ export function identify(x, y, camera, view) {
       for (const [n, pin, ring] of map.gardens || []) {
         if (n && inside(px, pz, ring)) test(pin ? 'Pinetum' : 'Bomentuin', n, px, pz, 6, 3, ring)
       }
-      for (const [u, v, k, n, h] of map.art || []) test(mappedKind.art, n, u, v, 1.3, h || 3.8)
-      for (const [k, n, u, v, L, W, a, r, h] of map.sites || [])
+      for (const [u, v, , n, h] of map.art || []) test(mappedKind.art, n, u, v, 1.3, h || 3.8)
+      for (const [k, n, u, v, , W, , r, h] of map.sites || [])
         test(mappedKind[k], n, u, v, Math.min(20, W / 2 || 3), h || 8, r)
-      for (const [u, v, l, w, a, n] of map.arena || []) test('Stadion', n, u, v, w * 0.45, 21)
-      for (const [u, v, l, w, a, animals, n] of map.zoo || []) test('Dierenverblijf', n, u, v, w * 0.46, 2)
+      for (const [u, v, , w, , n] of map.arena || []) test('Stadion', n, u, v, w * 0.45, 21)
+      for (const [u, v, , w, , , n] of map.zoo || []) test('Dierenverblijf', n, u, v, w * 0.46, 2)
       for (const [k, u, v, n, r] of extraData(key).p || []) {
         const building = [5, 6, 7, 8, 15, 16, 17, 18, 19, 20, 21].includes(k)
         test(
@@ -218,7 +218,7 @@ export function identify(x, y, camera, view) {
           details.join(' · '),
         )
       }
-      for (const [k, u, v, n, r] of outsideData(key).rides || [])
+      for (const [, u, v, n, r] of outsideData(key).rides || [])
         if (n) test('Attractie', n, u, v, Math.max(4, r || 0), 12)
       if (key === '80,-53') {
         test('Uitkijktoren', 'Sky Tower', 80569, -52121, 6, 75)

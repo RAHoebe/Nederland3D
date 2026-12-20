@@ -3,7 +3,8 @@ import { fit } from './cartoon.js'
 import * as T from 'three'
 import { generator, Batch } from './geometry.js'
 import { inside } from './grounds.js'
-import { elevationAt } from './relief.js'
+import { person } from './figures.js'
+import { elevationAt, onShore } from './relief.js'
 import { walker, animated } from './nature.js'
 import { match } from './matches.js'
 import { pitches } from './district.js'
@@ -122,6 +123,71 @@ function swimmer(x, z, a, phase) {
     550,
   )
 }
+export function shoreLife(segments, features, tx, tz, wildlife) {
+  if (!segments?.length) return
+  const sand = features.filter(([k, , , c]) => k === 15 || c === 0xf1dca6 || c === 0xf5dfaa)
+  const beach = (x, z) => sand.some(([, p, h]) => inside(x, z, p) && !h?.some((r) => inside(x, z, r)))
+  if (!sand.length) return
+  const rand = generator(34725 + tx * 38 + tz)
+  let n = 0
+  for (const [[x, z], [u, v]] of segments) {
+    const l = Math.hypot(u - x, v - z),
+      a = Math.atan2(v - z, u - x),
+      c = Math.cos(a),
+      s = Math.sin(a)
+    for (let d = rand() * 22; d < l && n < 56; d += 18 + rand() * 19) {
+      const X = x + d * c,
+        Z = z + d * s
+      if (Math.floor(X / 1000) !== tx || Math.floor(Z / 1000) !== tz) continue
+      const side = onShore(X - 6 * s, Z + 6 * c) ? -1 : 1
+      if (onShore(X - side * 8 * s, Z + side * 8 * c)) continue
+      if (![5, 15, 32, 55].some((r) => beach(X + side * r * s, Z - side * r * c))) continue
+      const kind = n++ % 4
+      const offset = side * (kind === 0 ? 1.8 : kind === 1 ? -6 - rand() * 19 : 5 + rand() * 12)
+      const px = X - s * offset,
+        pz = Z + c * offset
+      if (kind > 1 && onShore(px, pz)) continue
+      if (kind === 1 && !beach(px, pz)) continue
+      const actor =
+        kind > 1
+          ? swimmer(px, pz, a, n)
+          : animated(
+              px,
+              pz,
+              (root) => {
+                const batch = new Batch()
+                person(batch, 0, 0, 0, n, 0, false, 1, false, true)
+                batch.finish(root, false)
+                const legs = [-1, 1].map((side) => {
+                  const leg = new T.Group(),
+                    b = new Batch()
+                  b.box(0xd09769, 0, -0.4, side * 0.12, 0.16, 0.79, 0.15)
+                  b.finish(leg, false)
+                  leg.position.y = 0.79
+                  root.add(leg)
+                  return leg
+                })
+                return (t) => {
+                  const phase = t * 0.29 + px,
+                    distance = Math.sin(phase) * (kind ? 3.5 : 1.55)
+                  const scale = fit(1.7, 2.4, 1.7)
+                  root.scale.set(...scale)
+                  root.rotation.y = -a + (Math.cos(phase) < 0 ? Math.PI : 0)
+                  root.position.set(
+                    px + distance * c,
+                    elevationAt(px, pz) + (kind ? 0.13 : -0.39 * scale[1]),
+                    pz + distance * s,
+                  )
+                  legs.forEach((leg, j) => (leg.rotation.z = (j ? -1 : 1) * 0.41 * Math.sin(distance * 5)))
+                }
+              },
+              550,
+            )
+      actor.visitor = true
+      wildlife.push(actor)
+    }
+  }
+}
 function beach(part, r, holes, water, rand, wildlife, clear) {
   const X = r.map((p) => p[0]),
     Z = r.map((p) => p[1]),
@@ -174,8 +240,8 @@ function beach(part, r, holes, water, rand, wildlife, clear) {
     }
     if (bathers >= 3 || i % 7 !== 0) continue
     for (let j = 0; j < 12; j++) {
-      const u = x + Math.sin(j * 2.4) * (4 + j * .72),
-        v = z + Math.cos(j * 2.4) * (4 + j * .72)
+      const u = x + Math.sin(j * 2.4) * (4 + j * 0.72),
+        v = z + Math.cos(j * 2.4) * (4 + j * 0.72)
       if (water(u, v) && water(u + 2, v) && water(u - 2, v) && water(u, v + 2) && water(u, v - 2)) {
         wildlife.push(swimmer(u, v, 0, i))
         bathers++

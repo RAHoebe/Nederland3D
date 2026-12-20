@@ -1,3 +1,4 @@
+import { poultryRun } from './fields.js'
 import { windowGlass } from './geometry.js'
 import { extraData } from './facilities.js'
 
@@ -66,7 +67,18 @@ export function farmBuildings(local, blocks, part, skip, traits, roofs, extra = 
       traits[id] = { kind: 1 }
       continue
     }
-    shed(part(...b).basic, b, id, industries.has(id))
+    const [x, z, l, w] = b
+    // A minority of elongated agricultural sheds get a simulated outdoor run.
+    if (
+      !industries.has(id) &&
+      Math.max(l, w) > 57 &&
+      Math.min(l, w) > 11 &&
+      Math.min(l, w) < 25 &&
+      Math.max(l, w) > 3.6 * Math.min(l, w) &&
+      Math.round(x + z) % 6 === 0
+    )
+      poultryRun(part(x, z), b)
+    else shed(part(...b).basic, b, id, industries.has(id))
     skip.add(id)
   }
 }

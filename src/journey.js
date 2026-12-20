@@ -220,7 +220,7 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
     overview(trip.path)
     header(trip.title, 'Lijnroute · ' + trip.calls.length + ' haltes')
     const start = entry.i / 3
-    for (const stop of trip.calls.slice(start, start + 4)) {
+    for (const stop of trip.calls.slice(start)) {
       row((entry.start != null ? hhmm(entry.start + stop.arrive) + '   ' : '') + stop.name, () =>
         setView([stop.x, stop.z, 92, -0.26, 0.63]),
       )

@@ -41,3 +41,11 @@ test('Forten krijgen geen industriële schoorstenen voor kleine afvoeren', () =>
     assert(tile.blocks[0][5] < 6)
   }
 })
+
+test('Durgerdam krijgt kleine afvoeren op het kazemattendak', () => {
+  const key = '-26,-25'
+  const local = { e: [...extraData(key).e] }
+  const vents = fortOutlets(objectsAt(key), local, key)
+  assert.ok(vents.length >= 10)
+  assert.ok(!local.e.some(([k, x, z]) => k === 'chimney' && Math.hypot(x + 25561, z + 24303) < 40))
+})

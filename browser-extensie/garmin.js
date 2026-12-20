@@ -166,7 +166,7 @@ async function syncRoutes(config, auth) {
     }
   }
   try {
-    for (let start = 0; !limit || start < limit;) {
+    for (let start = 0; !limit || start < limit; ) {
       const args = new URLSearchParams({ start, limit: 100, sortOrder: 'desc', excludeChildren: 'true' })
       if (since) args.set('startDate', since)
       const rows = JSON.parse(
@@ -251,7 +251,9 @@ chrome.alarms.onAlarm.addListener(async (a) => {
   const c = await profile()
   if (c && (c.auto || a.name === 'resumeGPS')) await refreshRoutes(c)
 })
+let lastOpenSync = 0
 async function handleGarmin(m, sender) {
+  const file = sender.url?.split('#')[0]
   const framed = sender.frameId > 0 && sender.url === chrome.runtime.getURL('ns.html')
   const options =
     sender.url === chrome.runtime.getURL('ns.html') &&
@@ -265,21 +267,31 @@ async function handleGarmin(m, sender) {
       sender.tab &&
       sender.frameId === 0 &&
       sender.url?.startsWith('file:///') &&
-      /\/Nederland3D[^/]*\.html$/i.test(sender.url)
+      /\/Nederland3D[^/]*\.html$/i.test(file)
     ) {
-      await chrome.storage.session.set({ requestedMap: sender.url, settingsTab: sender.tab.id })
+      await chrome.storage.session.set({ requestedMap: file, settingsTab: sender.tab.id })
       if (!m.inline) await chrome.runtime.openOptionsPage()
       return true
     }
-    if (
-      m.garmin !== 'kaart' ||
-      sender.frameId !== 0 ||
-      !sender.tab ||
-      !c ||
-      sender.url !== c.file ||
-      !sender.url.startsWith('file:///')
-    )
+    if (m.garmin !== 'kaart' || sender.frameId !== 0 || !sender.tab || !sender.url?.startsWith('file:///'))
       return null
+    if (!c) return m.refs ? null : { tracks: [], status: 'Kies ⚙ om Garmin te koppelen.' }
+    if (file !== c.file)
+      return m.refs || !/\/Nederland3D[^/]*\.html$/i.test(file)
+        ? null
+        : { tracks: [], status: 'Dit kaartbestand heeft geen toegang. Kies ⚙ en geef deze kaart toegang.' }
+    if (
+      m.start &&
+      !m.refs &&
+      c.onOpen !== false &&
+      !running &&
+      !(await chrome.alarms.get('resumeGPS')) &&
+      Date.now() - lastOpenSync > 60000 &&
+      Date.now() >= nextGarmin
+    ) {
+      lastOpenSync = Date.now()
+      refreshRoutes(c)
+    }
     const rows = await archive(c)
     const batchKey = [c.file, c.limit, c.since].join('|')
     if (catalogue?.rows === rows && catalogue.batchKey !== batchKey) {
@@ -309,12 +321,20 @@ async function handleGarmin(m, sender) {
       tracks: all.map(({ ref, title, date, category }) => ({ ref, title, date, category })),
       color: c.color,
       width: c.width,
-      status,
+      status: status || (!all.length ? 'Nog geen GPS-tracks voor deze selectie.' : ''),
     }
   }
   if (m.garmin === 'status') {
     const settings = c
-      ? { file: c.file, since: c.since, color: c.color, width: c.width, limit: c.limit, auto: c.auto }
+      ? {
+          file: c.file,
+          since: c.since,
+          color: c.color,
+          width: c.width,
+          limit: c.limit,
+          auto: c.auto,
+          onOpen: c.onOpen !== false,
+        }
       : null
     return {
       settings,
@@ -329,6 +349,20 @@ async function handleGarmin(m, sender) {
       await routeStatus('Gestopt · bewaarde tracks blijven beschikbaar.')
       return { ok: true }
     }
+  }
+  if (m.garmin === 'toegang' && c) {
+    const { requestedMap } = await chrome.storage.session.get('requestedMap')
+    if (
+      !requestedMap ||
+      requestedMap !== m.file ||
+      !requestedMap.startsWith('file:///') ||
+      !/\/Nederland3D[^/]*\.html$/i.test(requestedMap)
+    )
+      return { error: 'Open de instellingen vanuit de gewenste kaart.' }
+    await storeRoute('put', { ...c, file: requestedMap }, 'config')
+    forgetCatalogue()
+    await notifyRoutes()
+    return { ok: true }
   }
   if (running && m.garmin !== 'wis') return { error: 'De synchronisatie loopt nog.' }
   if (m.garmin === 'wis') {
@@ -362,6 +396,7 @@ async function handleGarmin(m, sender) {
       secret: m.key ? await seal(m.key, key) : c.secret,
       file: m.file,
       auto: !!m.auto,
+      onOpen: m.onOpen !== false,
       since: /^\d{4}-\d{2}-\d{2}$/.test(m.since) ? m.since : '',
       limit: [0, 25, 100, 250, 500].includes(m.limit) ? m.limit : 100,
       color: /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : '#ff7a18',

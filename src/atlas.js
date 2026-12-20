@@ -1,5 +1,10 @@
+import { motorwayGraph } from './motorways.js'
+import { registerMotorways } from './lanes.js'
+import { overviewPainter, paint, timing } from './overview.js'
+import { shoalPoint } from './nature.js'
+const sandbank = ([ring]) => ring.every(([x, z]) => shoalPoint(x, z))
 import { overviewWater } from './water.js'
-import { OVERVIEW_DISTANCE, BACKDROP_DISTANCE } from './mapScale.js'
+import { OVERVIEW_DISTANCE, BACKDROP_DISTANCE, atlasSpan } from './mapScale.js'
 import * as T from 'three'
 import { landscapeMaterial } from './seasons.js'
 import { networkLines } from './networkLines.js'
@@ -63,98 +68,18 @@ export const cameraFor = ([kind, name, x, z]) => {
     inRegion(x, z) ? 0.75 : 1.39,
   ]
 }
-// The overview is painted locally from the same OSM network as the 3D scene.
-function overview(data, x0, z0, span, localLines) {
-  const c = document.createElement('canvas')
-  const large = span >= 300000
-  c.width = c.height = large ? 3840 : 3072
-  const ctx = c.getContext('2d')
-  ctx.scale(c.width / span, c.height / span)
-  ctx.translate(span / 2 - x0, span / 2 - z0)
-  ctx.fillStyle = '#77b8c2'
-  ctx.fillRect(x0 - span / 2, z0 - span / 2, span, span)
-  const scale = clamp(span / 352000, 0.038, 1.4)
-  const visible = (pts) =>
-    large || (Math.abs(pts[0][0] - x0) < span * 0.55 + 4200 && Math.abs(pts[0][1] - z0) < span * 0.55 + 4200)
-  function line(pts) {
-    ctx.moveTo(...pts[0])
-    for (let i = 1; i < pts.length; i++) ctx.lineTo(...pts[i])
+function overview(c, x0, z0, span) {
+  const map = c.pixels ? new T.DataTexture(c.pixels, c.width, c.width) : new T.CanvasTexture(c)
+  if (c.pixels) {
+    map.needsUpdate = true
+    map.magFilter = T.LinearFilter
+    map.flipY = false
+    map.repeat.y = -1
+    map.offset.y = 1
   }
-  function fill(rings, col) {
-    ctx.fillStyle = col
-    ctx.beginPath()
-    for (const pts of rings) {
-      line(pts)
-      ctx.closePath()
-    }
-    ctx.fill('evenodd')
-  }
-  // Natural Earth extends the coastline across administrative borders.
-  for (const p of data.surround?.[0] || []) fill([p], '#b3c998')
-  if (data.surround && (large || Math.abs(x0) > 55000 || z0 > 41000 || z0 < -67000 || span > 50000)) {
-    ctx.save()
-    ctx.beginPath()
-    for (const p of data.surround[0]) {
-      line(p)
-      ctx.closePath()
-    }
-    ctx.clip()
-    for (const [k, p] of data.surround[1]) {
-      if (!k) fill([p], '#d2c8ae')
-      else {
-        ctx.beginPath()
-        line(p)
-        ctx.strokeStyle = k === 1 ? '#e7e2cc' : '#82b9bc'
-        ctx.lineWidth = clamp(span / 1800, 40, 440)
-        ctx.stroke()
-      }
-    }
-    ctx.restore()
-  }
-  for (const p of data.coast) fill(p, '#b4cf88')
-  // The actual lake shores are present in overviewWater and the closed OSM ways.
-  const woods = [
-    '',
-    '#77b8c2',
-    '#78af70',
-    '#adab8d',
-    '#ecd7a8',
-    '#80b699',
-    '#a1cc79',
-    '#aed581',
-    '#c6d88c',
-    '#80bd73',
-    '#e0ccb1',
-    '#c4bab0',
-    '#87bc7b',
-  ]
-  for (const [k, pts] of data.summary) if (k < 20 && k !== 1 && visible(pts)) fill([pts], woods[k])
-  for (const [k, pts] of data.summary) if (k === 1 && visible(pts)) fill([pts], woods[1])
-  for (const [[a, b, u, v], rings] of overviewWater)
-    if (large || (a < x0 + span / 2 && u > x0 - span / 2 && b < z0 + span / 2 && v > z0 - span / 2))
-      fill(rings, woods[1])
-  if (span < 130000) {
-    ctx.beginPath()
-    for (const [k, pts] of data.summary) if (k > 20 && visible(pts)) line(pts)
-    ctx.lineWidth = Math.max(9, scale * 126)
-    ctx.strokeStyle = '#f8efd9'
-    ctx.stroke()
-  }
-  if (span < 135000 && localLines) {
-    ctx.lineJoin = ctx.lineCap = 'round'
-    ctx.lineWidth = Math.max(9, span / 2800)
-    ctx.strokeStyle = '#fbf1d8'
-    ctx.beginPath()
-    for (const p of localLines) {
-      if (p.x1 > x0 + span / 2 || p.x2 < x0 - span / 2 || p.z1 > z0 + span / 2 || p.z2 < z0 - span / 2)
-        continue
-      line(p.points)
-    }
-    ctx.stroke()
-  }
-  const map = new T.CanvasTexture(c)
   map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 4
+  map.generateMipmaps = false
+  map.minFilter = T.LinearFilter
   const mesh = new T.Mesh(new T.PlaneGeometry(span, span), new T.MeshBasicMaterial({ map, fog: false }))
   mesh.rotation.x = -Math.PI * 0.5
   mesh.position.set(x0, -0.8, z0)
@@ -166,14 +91,18 @@ function overview(data, x0, z0, span, localLines) {
 function gridKey(x, z) {
   return Math.floor(x / 2000) * 1000 + Math.floor(z / 2000)
 }
-export function indexNetwork(routes) {
+import { installHighways } from './highways.js'
+export function indexNetwork(routes, decks = new Set()) {
+  let order = 0
   const grid = new Map()
   const items = []
-  for (const [kind, name, pts] of routes) {
+  for (const [kind, name, pts, count, aux] of routes) {
     if (kind === 41) continue
+    const deck = (kind === 20 || kind === 21) && decks.has(order++)
     const path = new Path(pts)
     if (path.length < 1) continue
-    const item = { kind, name, path, seed: items.length }
+    const item = { kind, name, path, seed: items.length, aux, deck }
+    if (kind === 20 || kind === 21) item.lanes = count || (kind === 20 ? 2 : 1)
     items.push(item)
     const cells = new Set()
     for (let d = 0; d < path.length + 240; d += 240) {
@@ -240,7 +169,10 @@ export function matchRail(grid, row) {
   return best?.score < 90 ? best : null
 }
 export function national(scene, data, places, state, onLocation) {
-  const { grid, items } = indexNetwork(data.routes)
+  const { grid, items } = indexNetwork(data.routes, new Set(data.decks))
+  const highwayGraph = motorwayGraph(items)
+  installHighways(highwayGraph.roads)
+  registerMotorways(items)
   const sidings = []
   for (const [kind, , points, special] of data.routes) {
     if (kind !== 40 || !special) continue
@@ -305,7 +237,15 @@ export function national(scene, data, places, state, onLocation) {
   base.receiveShadow = true
   base.material.depthWrite = false
   base.renderOrder = -80
-  scene.add(base)
+  const sand = new T.Mesh(
+    new T.ShapeGeometry(land.filter((_, i) => sandbank(data.coast[i]))),
+    new T.MeshLambertMaterial({ color: 0xe4cc94, side: T.DoubleSide, depthWrite: false }),
+  )
+  sand.rotation.x = base.rotation.x
+  sand.position.y = -0.11
+  sand.renderOrder = -79
+  sand.receiveShadow = true
+  scene.add(base, sand)
 
   const daylight = new T.Color()
   const ocean = new T.Mesh(
@@ -365,32 +305,62 @@ export function national(scene, data, places, state, onLocation) {
       }
     }
   }
+  let painter
+  const activeLabels = new Set()
+  const labelProjection = new T.Matrix4(),
+    labelView = new T.Matrix4()
+  let labelWidth, labelHeight, labelDistance
   let atlas,
     prior,
     live = [],
     sampleTime = 0
-  function update(view, camera, night) {
+  function update(view, camera, night, goal = view, renderer) {
     const { x, z, d } = view
     const far = d >= OVERVIEW_DISTANCE
-    const span =
-      d > 92000
-        ? 395000
-        : Math.max(16384, 2 ** Math.ceil(Math.log2(d * Math.max(2.15, (innerWidth / innerHeight) * 1.3))))
-    if (
-      d > BACKDROP_DISTANCE &&
+    const aspect = innerWidth / innerHeight
+    const span = atlasSpan(d, aspect, atlas?.userData.span)
+    const target = atlasSpan(goal.d, aspect, span)
+    const anticipating = goal.d > BACKDROP_DISTANCE && Math.hypot(x - goal.x, z - goal.z) < d * 0.3
+    const next = anticipating && goal.d > d ? target : span
+    const active = d > BACKDROP_DISTANCE || anticipating
+    const size = Math.min(
+      3072,
+      Math.max(2048, Math.ceil((Math.max(innerWidth, innerHeight) * 1.45) / 512) * 512),
+    )
+    const refresh =
+      active &&
       (!atlas ||
-        atlas.userData.span !== span ||
-        (span < 300000 && distance(atlas.position.x, atlas.position.z, x, z) > span * 0.19))
-    ) {
+        atlas.userData.span !== next ||
+        atlas.userData.size !== size ||
+        (next < 300000 && distance(atlas.position.x, atlas.position.z, x, z) > next * 0.19))
+    if (refresh && !painter)
+      painter = overviewPainter({
+        coast: data.coast,
+        sand: data.coast.map(sandbank),
+        water: overviewWater,
+        surround: data.surround,
+        lines: localLines,
+      })
+    const done = painter?.(
+      refresh ? { x: next >= 300000 ? -8000 : x, z: next >= 300000 ? 3000 : z, span: next, size } : null,
+    )
+    if (done) {
       if (atlas) {
         atlas.removeFromParent()
         atlas.geometry.dispose()
         atlas.material.map.dispose()
         atlas.material.dispose()
       }
-      atlas = overview(data, span >= 300000 ? -8000 : x, span >= 300000 ? 3000 : z, span, localLines)
+      atlas = overview(done.image, done.x, done.z, done.span)
+      atlas.userData.size = done.size
+      if (renderer) {
+        const start = performance.now()
+        renderer.initTexture(atlas.material.map)
+        timing('upload', performance.now() - start)
+      }
       scene.add(atlas)
     }
+    const showAtlas = !!atlas && d > BACKDROP_DISTANCE
     cityscape(x, z, d)
     lines(d, night)
     stationRails.visible = !far
@@ -401,27 +371,55 @@ export function national(scene, data, places, state, onLocation) {
 
     ocean.visible = far
     ocean.material.color.setHex(0x77b8c2).multiply(atlas?.material.color || daylight)
-    abroad.visible = base.visible = sea.visible = d <= BACKDROP_DISTANCE
-    if (d > BACKDROP_DISTANCE && !context && data.surround) {
-      context = overview({ ...data, coast: [], lake: null, summary: [] }, 0, 0, 1620000, [])
+    abroad.visible = sand.visible = base.visible = sea.visible = !showAtlas
+    if (showAtlas && !context && data.surround) {
+      context = overview(
+        paint(
+          document.createElement('canvas'),
+          { surround: data.surround, coast: [], water: [], summary: [] },
+          0,
+          0,
+          1620000,
+          [],
+        ),
+        0,
+        0,
+        1620000,
+      )
       context.renderOrder = -89
       context.position.y = -1.5
       scene.add(context)
     }
     if (context) {
-      context.visible = d > BACKDROP_DISTANCE
+      context.visible = showAtlas
       context.material.color.copy(atlas.material.color)
     }
+    if (d <= 3200) {
+      for (const item of activeLabels) item.btn.hidden = true
+      activeLabels.clear()
+      labelDistance = undefined
+      return far
+    }
+    if (
+      labelDistance === d &&
+      labelWidth === innerWidth &&
+      labelHeight === innerHeight &&
+      labelView.equals(camera.matrixWorldInverse) &&
+      labelProjection.equals(camera.projectionMatrix)
+    )
+      return far
+    labelDistance = d
+    labelWidth = innerWidth
+    labelHeight = innerHeight
+    labelView.copy(camera.matrixWorldInverse)
+    labelProjection.copy(camera.projectionMatrix)
     const used = []
+    const previousLabels = new Set(activeLabels)
+    activeLabels.clear()
     for (const item of labels) {
+      if (used.length >= 28) break
       const [, name, px, pz] = item.place
-      let show = false
-      if (
-        d > 3200 &&
-        used.length < 28 &&
-        (d < 210000 || order(item.place) < 50) &&
-        distance(px, pz, x, z) < d * 1.35
-      ) {
+      if ((d < 210000 || order(item.place) < 50) && distance(px, pz, x, z) < d * 1.35) {
         project.set(px, 0, pz).project(camera)
         const left = (project.x + 1) * innerWidth * 0.5,
           top = (1 - project.y) * innerHeight * 0.5 + (name === 'Amersfoort' && d > 210000 ? -28 : 0)
@@ -445,11 +443,13 @@ export function national(scene, data, places, state, onLocation) {
           item.btn.style.transform =
             'translate(' + Math.round(left) + 'px,' + Math.round(top) + 'px) translate(-50%,-50%)'
           used.push([left, top, w])
-          show = true
+          if (item.btn.hidden) item.btn.hidden = false
+          activeLabels.add(item)
+          previousLabels.delete(item)
         }
       }
-      if (item.btn) item.btn.hidden = !show
     }
+    for (const item of previousLabels) item.btn.hidden = true
     return far
   }
   let priorBoard,
@@ -591,5 +591,5 @@ export function national(scene, data, places, state, onLocation) {
       )
     return cells.get(key)
   }
-  return { update, traffic, items, busRoads, onLand }
+  return { update, traffic, items, busRoads, onLand, highwayGraph }
 }

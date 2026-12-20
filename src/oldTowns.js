@@ -1,3 +1,6 @@
+import { heritageAt } from './heritage.js'
+import { facadeLevels } from './facades.js'
+import counts from '../data/bouwlagen.json' with { type: 'json' }
 import { lift } from './relief.js'
 import * as T from 'three'
 import { Batch, painted, generator } from './geometry.js'
@@ -11,7 +14,7 @@ export function townData([grid, polygons, views, walls], panden, scene) {
   zones = polygons
   tours = views
   metadata = panden
-  for (const [name, x, z, edges] of walls) {
+  for (const [name, , , edges] of walls) {
     const b = new Batch(),
       small = name === 'Bourtange'
     const high = small ? 3.9 : name === 'Naarden' ? 5.6 : 2.46
@@ -52,14 +55,18 @@ export function townData([grid, polygons, views, walls], panden, scene) {
   }
 }
 export function localHistory(key) {
+  const listed = heritageAt(key),
+    floors = counts[key] || [],
+    levels = {}
+  for (let i = 0; i < floors.length; i += 2) levels[floors[i]] = floors[i + 1]
   const hints = metadata?.[key] || [],
     values = []
   for (let i = 0; i < hints.length; i += 2) values[hints[i]] = hints[i + 1]
   const areas = (districts?.[key] || []).map((i) => zones[i])
   return (id, [x, z, w, d, a, h]) => {
     const bits = values[id] || 0,
-      kind = bits & 31,
-      old = !!(bits & 32),
+      kind = listed.get(id) & 2 ? 9 : bits & 31,
+      old = !!(bits & 32 || listed.get(id) & 1),
       shape = (bits >> 6) & 15
     const area = areas.find(([, , r, holes]) => inside(x, z, r) && !holes.some((p) => inside(x, z, p)))
     const historic = old || (!!area && !(bits & 2048))
@@ -71,10 +78,12 @@ export function localHistory(key) {
       Math.min(w, d) < 18.5 &&
       Math.max(w, d) < 47 &&
       h <= 26 &&
-      ![1, 5, 6, 7, 8, 11, 12, 13, 15].includes(kind)
+      ![1, 5, 6, 7, 8, 9, 11, 12, 13, 15].includes(kind)
     return {
       kind,
       hidden,
+      levels: levels[id],
+      townHall: !!(listed.get(id) & 2),
       historic,
       old,
       area: area?.[0] || '',
@@ -89,12 +98,13 @@ const stone = 0xeedbc1,
   slate = 0x465269,
   glass = 0x294660
 export function historicHouse(t, [x, z, l, w, a, h], info) {
-  if (l > w) {
+  const tiny = info.village || info.area === 'Bourtange'
+  if (tiny ? w > l : l > w) {
     ;[w, l] = [l, w]
     a += Math.PI / 2
   }
   const seed = generator((x * 1541 + z * 8353) | 0)
-  const tiny = info.village || info.area === 'Bourtange'
+
   const dutch = /Marken|Volendam|Zaan|Broek in Waterland|Urk/.test(info.area)
   const lime = info.area === 'Thorn'
   const thatch = info.area === 'Giethoorn'
@@ -104,7 +114,7 @@ export function historicHouse(t, [x, z, l, w, a, h], info) {
     : lime
       ? [0xfff8ea, 0xf5ebd7]
       : [0x88473c, 0xa35846, 0xc08661, 0x754942, 0xb26b51, 0xc2ac8f, 0x864339]
-  const bays = l > 11.4 && !tiny ? 2 : 1,
+  const bays = tiny ? Math.max(1, Math.round(l / 6.7)) : l > 11.4 ? 2 : 1,
     depth = Math.max(2, w - 0.24)
   for (let i = 0; i < bays; i++) {
     const width = l / bays - 0.11,
@@ -245,9 +255,20 @@ export function specialBlock(t, b, info) {
               ? 0xa66650
               : 0xd9c3aa
   const roof = historic ? 0x8c4a36 : slate
-  if (!info.height && shed) h = Math.min(10, h)
-  if (!info.height && kind === 4 && !historic) h = Math.max(h, 13)
-  add('box', wall, 0, h / 2, 0, l, h, w, 0, shed ? undefined : historic ? historicMaterial : officeMaterial)
+  if (!info.height && !info.levels && shed) h = Math.min(10, h)
+
+  add(
+    'box',
+    wall,
+    0,
+    h / 2,
+    0,
+    l,
+    h,
+    w,
+    0,
+    shed ? undefined : facadeLevels(historic ? historicMaterial : officeMaterial, info.levels),
+  )
   add('box', stone, 0, h, 0, l + 0.33, 0.42, w + 0.34)
   if (kind === 15 || shape === 6) {
     add('ball', 0x65938a, 0, h + 0.5, 0, w * 0.83, w * 0.83, w * 0.83)
@@ -293,9 +314,10 @@ export function specialBlock(t, b, info) {
         if (kind !== 7) add('box', glass, u, h * 0.76, v, (l / n) * 0.87, 0.96, 0.16)
         if (j % 3 === 0) add('box', 0x485763, u, 1.96, v, Math.min((l / n) * 0.79, 4.2), 3.88, 0.21)
       } else if (!historic && (kind === 4 || kind === 10)) {
-        for (let k = 1; k < Math.min(16, h / 3.2); k++) {
-          add('box', stone, u, k * 3.2, v, (l / n) * 0.69, 0.21, 1.85)
-          add('box', 0x728a92, u, k * 3.2 + 0.49, v + side * 0.84, (l / n) * 0.69, 0.83, 0.11)
+        const floors = info.levels || Math.max(1, Math.round(h / 3.75))
+        for (let k = 1; k < Math.min(16, floors); k++) {
+          add('box', stone, u, (k * h) / floors, v, (l / n) * 0.69, 0.21, 1.85)
+          add('box', 0x728a92, u, (k * h) / floors + 0.49, v + side * 0.84, (l / n) * 0.69, 0.83, 0.11)
         }
       } else add('box', stone, u, h / 2, v, 0.33, h, 0.41)
     }
@@ -313,4 +335,19 @@ export function specialBlock(t, b, info) {
       )
     }
   }
+}
+
+// A wide footprint alone is not evidence of additional floors.
+export function buildingHeight([, , w, d, , h], info) {
+  if (
+    info.height ||
+    info.levels ||
+    (w * d < 360 && Math.max(w, d) < 28) ||
+    [8, 13, 15, 17].includes(info.kind)
+  )
+    return h
+  const cap =
+    { 1: 9, 2: 8, 3: 14, 4: 15, 5: 16, 6: 9, 7: 9, 9: 13, 10: 14, 11: 11, 12: 10, 14: 6 }[info.kind] ??
+    (info.historic ? 11 : 10)
+  return Math.min(h, cap)
 }

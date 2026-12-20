@@ -4,7 +4,56 @@ import { animated } from './nature.js'
 import { geometries } from './geometry.js'
 import { elevationAt } from './relief.js'
 
+// A line of backs runs upfield and passes laterally and backwards. The
+// opposing side presses as a line, then takes possession at the breakdown.
+export function rugbyPlay(L, W, t, team = 15) {
+  const phase = (t * Math.PI) / 19,
+    side = Math.cos(phase) >= 0 ? 1 : -1
+  const u = Math.sin(phase) * L * 0.29
+  const run = Math.abs(Math.cos(phase))
+  const v = Math.sin(phase * 2) * W * 0.08
+  const step = Math.min(6.6, W * 0.097)
+  const sequence = [0, 1, 2, 1, 0, -1, -2, -1]
+  const beat = t / 2.375,
+    i = Math.floor(beat) % 8
+  const f = Math.min(1, Math.max(0, ((beat % 1) - 0.7) / 0.3))
+  const from = sequence[i],
+    to = sequence[(i + 1) % 8]
+  const reach = run * Math.abs(to - from)
+  const players = []
+  // During a carry the backs run up from behind. At release the next
+  // receiver is behind the carrier, including passes back towards midfield.
+  const approach = Math.min(1, (beat % 1) / 0.7)
+  const previous = sequence[(i + 7) % 8]
+  const line = (k) => ((1 - approach) * Math.abs(k - previous) + approach * Math.abs(k - from)) * 1.86
+  const depth = Math.min(1, L / 100)
+  const turnover = Math.max(0, 1 - Math.abs(Math.cos(phase)) * 14)
+  for (const s of [-1, 1]) {
+    const attack = s === side
+    for (let j = 0; j < team; j++) {
+      const k = (j % 7) - 3,
+        rank = Math.floor(j / 7)
+      const stagger = 1.1 * Math.sin(j * 3.7 + t * 0.74 + s) + 0.68 * Math.cos(t * 1.4 + j)
+      const back = attack ? line(k) + stagger * 0.28 : 5.2 + 0.65 * Math.abs(k) + stagger
+      const x = u - s * (1.1 + rank * L * 0.076 + run * depth * back)
+      const z =
+        v + k * step + (rank ? step * 0.36 : 0) + Math.min(0.86, W * 0.017) * Math.sin(t * 1.35 + j + s)
+      players.push({ u: x, v: z, side: s, yaw: (s > 0 ? 0 : Math.PI) + 0.24 * Math.sin(t + j) })
+    }
+  }
+  const a = players[(side === 1 ? team : 0) + 3 + from],
+    b = players[(side === 1 ? team : 0) + 3 + to]
+  const bx = a.u + (b.u - a.u) * f + side * 0.4,
+    bz = a.v + (b.v - a.v) * f
+  return {
+    rugby: true,
+    players,
+    ball: [bx + (u - bx) * turnover, 1.22 + reach * 3 * f * (1 - f), bz + (v - bz) * turnover],
+  }
+}
+
 export function play([sport, x, z, L, W, a], clock) {
+  if (sport.startsWith('rugby')) return rugbyPlay(L, W, clock, sport === 'rugby_league' ? 13 : 15)
   if (/^(baseball|softball|cricket)$/.test(sport)) return batGame(sport, L, W, clock)
   if (sport === 'athletics') {
     const players = Array.from({ length: 6 }, (_, i) => {
@@ -180,7 +229,7 @@ export function match(field) {
       root.position.set(x, elevationAt(x, z) + 0.21, z)
       root.rotation.y = -a
       const mat = new T.MeshLambertMaterial()
-      const mesh = new T.InstancedMesh(geometries.box, mat, 448),
+      const mesh = new T.InstancedMesh(geometries.box, mat, field[0].startsWith('rugby') ? 480 : 448),
         ball = new T.Mesh(
           geometries.ball.clone(),
           new T.MeshLambertMaterial({
@@ -195,12 +244,16 @@ export function match(field) {
       return (t) => {
         const p = play(field, t)
         mesh.count = 0
-        const [bu, by, bv] = p.ball
+        const [bu, , bv] = p.ball
         ball.position.set(...p.ball)
         ball.visible = !p.noBall
         ball.scale.setScalar(
           (p.bat || p.hockey || p.boules ? 0.132 : p.racquet ? 0.114 : 0.257) * Math.min(2, cartoon),
         )
+        if (p.rugby) {
+          ball.scale.x *= 1.62
+          ball.rotation.y = t * 3
+        }
         const size = Math.min(cartoon, field[0] === 'table_tennis' ? 1.31 : p.board || p.boules ? 1.67 : 4)
         if (!p.noBall && !p.hockey && !p.boules) ball.position.y *= Math.min(2, size)
 
@@ -237,7 +290,14 @@ export function match(field) {
             const r = sw * k
             limb(0x253442, r * 0.61 + 0.052, 0.066, k * 0.132, 0.273, 0.125, 0.146)
             limb(skin, r * 0.31, 0.423, k * 0.125, 0.155, 0.726, 0.147, r)
-            const arm = p.volley || p.basket ? 1 + reach * 1.56 : p.racquet || p.hockey ? 0.64 : 0.29 - r
+            const arm =
+              p.rugby && reach > 0.26
+                ? 1.28
+                : p.volley || p.basket
+                  ? 1 + reach * 1.56
+                  : p.racquet || p.hockey
+                    ? 0.64
+                    : 0.29 - r
             limb(skin, 0.32 * Math.sin(arm), 1.365 - 0.32 * Math.cos(arm), k * 0.303, 0.126, 0.69, 0.14, arm)
             limb(top, 0.1 * Math.sin(arm), 1.36 - 0.106 * Math.cos(arm), k * 0.298, 0.174, 0.26, 0.18, arm)
           }

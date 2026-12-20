@@ -1,3 +1,5 @@
+import { surveyPlace, burcht, manor } from './monuments.js'
+import { inside } from './grounds.js'
 import { amc, bijenkorf, amcContains } from './amsterdam.js'
 import { elevationAt } from './relief.js'
 import * as T from 'three'
@@ -16,7 +18,8 @@ const quarter = Math.PI / 2
 export function buildPlaces(scene, inventory) {
   const sites = []
   const replaced = new Set()
-  for (const place of inventory.places) {
+  for (const site of inventory.places) {
+    const place = surveyPlace(site, inventory.extra || inventory.lookup?.(site))
     for (const i of place.replace || []) replaced.add(i)
     const { x, z, angle, length: L, width: W, type } = place
     const group = new T.Group()
@@ -57,7 +60,9 @@ export function buildPlaces(scene, inventory) {
       block(slate, x, h + 0.13, z, l + 0.4, 0.36, w + 0.4)
       block(sandstone, x, h - 0.18, z, l + 0.52, 0.23, w + 0.52)
     }
-    if (type === 'amc') amc(batch, group)
+    if (type === 'burcht') burcht(group, batch)
+    else if (place.outline) manor(group, batch, place)
+    else if (type === 'amc') amc(batch, group)
     else if (place.city === 'Zaltbommel' && place.name.includes('Maartenskerk')) {
       nave(-6, 0, 66, 29, 14)
       nave(-10, 0, 39, 26, 12, quarter)
@@ -283,7 +288,7 @@ export function buildPlaces(scene, inventory) {
         batch.add('cap', 0x527a69, 0, y + 6.6, 0, w * 1.18, 5, w * 1.18)
       }
       batch.add('pine', 0x48715d, 0, 91, 0, 3, 12, 3)
-      cross(0, 97, 0, 2)
+      cross(0, 96, 0, 2)
     } else if (type === 'castle') {
       const w = clamp(W * 0.22, 3, 12),
         h = clamp(L * 0.29, 8, 19)
@@ -765,7 +770,7 @@ export function buildPlaces(scene, inventory) {
       part('entree', 0, W * 0.3, 1, 0.97, 1)
       if (type === 'berg') batch.add('roof', slate, -L * 0.1, h, -W * 0.09, W * 0.81, 5.1, L * 0.81, quarter)
     } else {
-      const h = clamp(W * 1.14, 8, 21)
+      const h = place.naveHeight ?? clamp(W * 1.14, 8, 21)
       const big = ['basilica', 'steeple', 'classical', 'neo'].includes(type)
       const span = big ? W * 0.61 : Math.min(W, 15.2)
       nave(0, 0, L, h, span)
@@ -776,13 +781,13 @@ export function buildPlaces(scene, inventory) {
           for (let k = -2; k <= 2; k++) batch.add('pillar', sandstone, -L * 0.5 - 1, 7, 5 * k, 1.29, 14, 1.29)
           batch.add('roof', sandstone, -L * 0.5, 15.8, 0, 25, 5.2, 3, quarter)
           cross(-L * 0.5, 22, 0)
-        } else {
-          const base = place.tower?.width || clamp(W * 0.246, 3.8, 8.7)
+        } else if (place.spireHeight !== 0) {
+          const base = place.tower?.width || clamp((place.spireHeight || h * 1.63) * 0.154, 3.8, 14)
           spire(
             place.tower?.x ?? -L * 0.39,
             place.tower?.z ?? (type === 'steeple' ? -W * 0.26 : 0),
             base,
-            place.tower?.height || h * 1.63,
+            (place.spireHeight ?? place.tower?.height) || h * 1.63,
           )
         }
       } else if (type === 'lantern') {
@@ -795,7 +800,7 @@ export function buildPlaces(scene, inventory) {
       part('entree', 0, span / 2, 0.79, 0.96, 0.64)
     }
     batch.finish(group)
-    sites.push({ group, x, z, angle, type, l: L * 0.5, w: W * 0.5 })
+    sites.push({ group, x, z, angle, type, outline: place.outline, l: L * 0.5, w: W * 0.5 })
   }
   return {
     replaced,
@@ -806,6 +811,8 @@ export function buildPlaces(scene, inventory) {
           dz = z - s.z,
           c = Math.cos(s.angle),
           si = Math.sin(s.angle)
+        if (s.type === 'burcht') return Math.hypot(dx, dz) < 30
+        if (s.outline) return inside(dx * c + dz * si, dz * c - dx * si, s.outline)
         if (s.type === 'bijenkorf' && Math.hypot(x + 33671, z + 24424) < 10) return true
         if (s.type === 'central' && Math.abs(dx * c + dz * si) < 141 && Math.abs(dz * c - dx * si + 114) < 17)
           return true

@@ -86,7 +86,7 @@ export function estates(extra, features, blocks, part, skip, traits, roofs, loca
       x = u,
       z = v
     let best = 25
-    for (const [i, [a, b, l, h, r]] of blocks.entries()) {
+    for (const [a, b, l, h, r] of blocks) {
       const dist = Math.hypot(u - a, v - b)
       if (dist > best || Math.max(l, h) > 60 || l * h < 60) continue
       best = dist
@@ -120,7 +120,7 @@ export function estates(extra, features, blocks, part, skip, traits, roofs, loca
   const land = features.filter(([k]) => [6, 7, 8, 9, 10, 11, 12, 13].includes(k))
   const known = new Set(roofs.filter((p) => p[3]).map((p) => p[0]))
   const barns = new Set(local.b || [])
-  for (const [i, [x, z, w, d, a, h, home]] of blocks.entries()) {
+  for (const [i, [x, z, w, d, , h, home]] of blocks.entries()) {
     const t = traits[i]
     if (
       skip.has(i) ||

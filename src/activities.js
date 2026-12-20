@@ -8,6 +8,14 @@ import { elevationAt, reliefScale } from './relief.js'
 import { bridgeLevel } from './bridges.js'
 
 const el = (id) => document.getElementById(id)
+// Position the horizon about a quarter of the way down a 51° field of view.
+export function trackCamera(speed, zoom = 1, tilt = null) {
+  return {
+    d: (speed > 4 ? 46 : 35) * zoom,
+    tilt: tilt ?? Math.min(1.09, 0.245 + 0.17 * Math.log2(Math.max(1, zoom))),
+    fov: 51,
+  }
+}
 // The LeefRadar ramp interpolates sRGB at log-scaled visit counts.
 export function activityTone(hex, count) {
   const base = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
@@ -147,13 +155,15 @@ function typeName(category) {
   if (['cycling', 'walking', 'running'].includes(category)) return name
   return name + ' · ' + category.replaceAll('_', ' ')
 }
-export function activities(scene, locate, aim, match) {
+export function activities(scene, locate, aim, match, seek) {
   let cache,
     chosen,
     heat,
     route,
     active = false,
     playing = false,
+    dragging = false,
+    preview = false,
     paths = [],
     length = 0,
     distance = 0,
@@ -290,7 +300,11 @@ export function activities(scene, locate, aim, match) {
   }
   function progress() {
     el('gKm').textContent = (distance / 1000).toFixed(2).replace('.', ',') + ' km'
-    el('gProgress').value = distance / (length || 1)
+    slider.value = distance / (length || 1)
+    slider.setAttribute(
+      'aria-valuetext',
+      el('gKm').textContent + ' van ' + (length / 1000).toFixed(2).replace('.', ',') + ' km',
+    )
   }
   function pause() {
     playing = false
@@ -301,6 +315,7 @@ export function activities(scene, locate, aim, match) {
     zoomFactor = 1
     cameraTilt = null
     chosen = t
+    dragging = preview = false
     distance = length = phase = 0
     yaw = undefined
     paths = []
@@ -405,18 +420,44 @@ export function activities(scene, locate, aim, match) {
     }
   }
   menu.onchange = () => selectTrack(menu.value === '' ? null : cache.tracks[Number(menu.value)])
+  const slider = el('gProgress')
+  slider.onpointerdown = (e) => {
+    slider.setPointerCapture(e.pointerId)
+    dragging = true
+  }
+  slider.onlostpointercapture = slider.onpointercancel = () => {
+    dragging = false
+  }
+  slider.oninput = () => {
+    if (!chosen || !length) return
+    distance = length * slider.valueAsNumber
+    preview = true
+    const [path, start] = paths.findLast(([, s]) => s <= distance)
+    lookAhead = path.at(distance - start)
+    yaw = seek({ x: lookAhead.x, z: lookAhead.z })
+    if (!playing || (!dragging && distance === length)) pause()
+    progress()
+  }
   play.onclick = () => {
-    if (!chosen) return
+    if (!chosen || !length) return
     if (playing) return pause()
     if (distance >= length) distance = 0
+    focusTrack()
+  }
+  function focusTrack() {
     const [path, start] = paths.findLast(([, s]) => s <= distance)
     const p = path.at(distance - start)
     yaw = -Math.PI * 0.5 - p.angle
-    locate(activityKind(chosen.category)[0], [p.x, p.z, 16 * zoomFactor, yaw, 0.36, 1.2, 51], true)
+    const cam = trackCamera(activityKind(chosen.category)[2], zoomFactor, cameraTilt)
+    const deck = bridgeLevel(p.x, p.z, p.angle)
+    const height = 1.36 + (deck ? deck.height - elevationAt(p.x, p.z) : 0)
+    locate(activityKind(chosen.category)[0], [p.x, p.z, cam.d, yaw, cam.tilt, height, cam.fov], true)
+    lookAhead = p
     playing = true
     play.textContent = 'Ⅱ Pauze'
   }
   el('gStop').onclick = () => {
+    preview = false
     distance = 0
     pause()
     progress()
@@ -483,12 +524,13 @@ export function activities(scene, locate, aim, match) {
     if (changed) heatData = null
     if (active) densityLayer()
   })
+  window.postMessage({ type: 'nl3d-catalogue' }, '*')
   return {
     pause,
     tilt(dy) {
       if (!playing) return false
       cameraTilt = clamp(
-        (cameraTilt ?? Math.min(1.09, 0.36 + 0.17 * Math.log2(Math.max(1, zoomFactor)))) + dy * 0.006,
+        trackCamera(activityKind(chosen.category)[2], zoomFactor, cameraTilt).tilt + dy * 0.006,
         0.09,
         1.49,
       )
@@ -496,7 +538,7 @@ export function activities(scene, locate, aim, match) {
     },
     zoom(factor) {
       if (!playing) return false
-      zoomFactor = clamp(zoomFactor * factor, 0.48, 64)
+      zoomFactor = clamp(zoomFactor * factor, 0.19, 64)
       return true
     },
     ahead() {
@@ -509,12 +551,12 @@ export function activities(scene, locate, aim, match) {
       }
       if (!chosen || !paths.length) return
       const [, model, speed] = activityKind(chosen.category)
-      if (playing) {
+      if (playing && !dragging) {
         distance = Math.min(length, distance + dt * speed * Number(el('gSpeed').value))
         phase += dt * (speed > 2 ? 9 : 5.7)
         progress()
       }
-      if (!playing && distance === 0) return
+      if (!playing && !preview && distance === 0) return
       const [path, start] = paths.findLast(([, s]) => s <= distance)
       const d = distance - start,
         p = path.at(d),
@@ -525,7 +567,7 @@ export function activities(scene, locate, aim, match) {
       p.priority = true
       lookAhead = path.at(d + Math.min(460, 160 + speed * Number(el('gSpeed').value) * 3))
       draw.place(model, p, course, phase)
-      if (playing) {
+      if (playing && !dragging) {
         const diff = -Math.PI / 2 - course - yaw
         yaw += Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-dt * 5))
         const deck = bridgeLevel(p.x, p.z, course)
@@ -535,11 +577,9 @@ export function activities(scene, locate, aim, match) {
           z: p.z,
           yaw,
           height,
-          d: (speed > 4 ? 19 : 14) * zoomFactor,
-          tilt: cameraTilt ?? Math.min(1.09, 0.36 + 0.17 * Math.log2(Math.max(1, zoomFactor))),
-          fov: 51,
+          ...trackCamera(speed, zoomFactor, cameraTilt),
         })
-        if (distance === length) pause()
+        if (!dragging && distance === length) pause()
       }
     },
   }

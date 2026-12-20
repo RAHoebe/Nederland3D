@@ -1,6 +1,6 @@
 import { splitMap } from './tools/split-map.mjs'
 import { build } from 'esbuild'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
@@ -21,7 +21,34 @@ const bundle = await build({
 
 const font = await readFile('node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2')
 const models = gzipSync(await readFile('models/modellen.json'), { level: 9 })
-const atlas = gzipSync(await readFile('data/netwerk.json'), { level: 9 })
+const { summary, ...network } = JSON.parse(await readFile('data/netwerk.json'))
+const counts = (await readFile('data/rijstroken.txt', 'utf8')).trim()
+const roles = (await readFile('data/strookfunctie.txt', 'utf8')).trim()
+if (roles.length !== counts.length || /[^EM-]/.test(roles)) throw Error('Onbekende strookfunctie')
+network.decks = JSON.parse(await readFile('data/viaducten.json'))
+let laneIndex = 0
+for (const row of network.routes)
+  if (row[0] === 20 || row[0] === 21) {
+    row[3] = Number(counts[laneIndex])
+    if (roles[laneIndex] !== '-') row[4] = roles[laneIndex]
+    laneIndex++
+  }
+if (laneIndex !== counts.length || /[^1-7]/.test(counts))
+  throw Error('Rijstroken en wegen komen niet overeen')
+const atlas = gzipSync(JSON.stringify(network), { level: 9 })
+// Each record is a kind, point count and x/z pairs, in the original drawing order.
+const records = new Float32Array(summary.reduce((n, [, points]) => n + 2 + points.length * 2, 0))
+let cursor = 0
+for (const [kind, points] of summary) {
+  records[cursor++] = kind
+  records[cursor++] = points.length
+  for (const [x, z] of points) {
+    records[cursor++] = x
+    records[cursor++] = z
+  }
+}
+const backdrop = gzipSync(records, { level: 9 })
+
 const tiles = JSON.parse(await readFile('data/kaartindex.json', 'utf8'))
 const meters = gzipSync(await readFile('data/meters.json'), { level: 9 })
 const regionRoutes = await readFile('data/ov.json.gz')
@@ -87,6 +114,7 @@ const html = template
   .replace('MODEL_DATA', models.toString('base64'))
   .replace('HORIZON_DATA', (await readFile('data/horizon.gz')).toString('base64'))
   .replace('SENSOR_DATA', meters.toString('base64'))
+  .replace('BACKDROP_DATA', backdrop.toString('base64'))
   .replace('NETWORK_DATA', atlas.toString('base64'))
   .replace('REGIONAL_CELLS', () => JSON.stringify(tiles))
   .replace('REGIONAL_BUS', regionRoutes.toString('base64'))
@@ -119,6 +147,8 @@ if (simulation || process.argv[2] === '--inline') {
   }
   const objects = await readFile('kaart/objecten.js', 'ascii')
   const neighbours = await readFile('kaart/buurt.js', 'ascii')
+  const regio = await readFile('kaart/regio.js', 'ascii')
+  const terrain = await readFile('kaart/terrein.js', 'ascii')
   const district = await readFile('kaart/streek.js', 'ascii')
   const outdoors = await readFile('kaart/buiten.js', 'ascii')
   const life = await readFile('kaart/leven.js', 'ascii')
@@ -130,6 +160,8 @@ if (simulation || process.argv[2] === '--inline') {
     .replace('<script src="./kaart/buiten.js"></script>', () => '<script>' + outdoors + '</script>')
     .replace('<script src="./kaart/leven.js"></script>', () => '<script>' + life + '</script>')
     .replace('<script src="./kaart/bouw.js"></script>', () => '<script>' + buildingLayer + '</script>')
+    .replace('<script src="./kaart/regio.js"></script>', () => '<script>' + regio + '</script>')
+    .replace('<script src="./kaart/terrein.js"></script>', () => '<script>' + terrain + '</script>')
     .replace('<script src="./kaart/streek.js"></script>', () => '<script>' + district + '</script>')
     .split('<!-- TUIN_PACKS -->')
   await out.writeFile('}' + before)

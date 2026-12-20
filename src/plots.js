@@ -46,7 +46,7 @@ export function decodePlots(text, tx, tz) {
   if (!text) return index
   const buf = unzlibSync(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)))
   const d = new DataView(buf.buffer, buf.byteOffset, buf.byteLength)
-  for (let i = 0; i < buf.length; ) {
+  for (let i = 0; i < buf.length;) {
     const n = buf[i++],
       ring = []
     let x1 = 1e9,
@@ -97,6 +97,7 @@ export function waterVillage(x, z) {
     Math.hypot(x - 48130, z + 63090) < 470
   )
 }
+import { bird } from './birds.js'
 const lawn = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, depthWrite: false })
 const inHouse = ([u, v, w, d, a], x, z, r = 0) =>
   Math.abs((x - u) * Math.cos(a) + (z - v) * Math.sin(a)) < w / 2 + r &&
@@ -206,6 +207,15 @@ export function gardenPlans(blocks, rings = [], features = [], widths = []) {
             zz = Z + 0.65 * sign * Math.cos(angle)
           if (clear(xx, zz, 0.79) && inside(xx, zz, ring)) {
             shrubs.add('ball', seed() < 0.42 ? 0x659947 : 0x407541, xx, 0.48, zz, 1.52, 1.12, 1, angle)
+            if ((Math.floor(xx * 31 + zz * 13) & 31) === 0)
+              bird(
+                () => tile,
+                xx,
+                zz,
+                1.07,
+                ['merel', 'roodborst', 'mus', 'koolmees'][Math.abs(Math.floor(xx * 13)) % 4],
+                angle,
+              )
             if (seed() < (village ? 0.63 : 0.28))
               shrubs.add(
                 'ball',

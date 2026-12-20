@@ -2,6 +2,19 @@
 
 [Demo](https://rahoebe.github.io/Nederland3D/) · [Downloads](https://github.com/RAHoebe/Nederland3D/releases) · [Handleiding en bronnen](handleiding.md)
 
+## 1.9.0
+
+[Open de simulatie](https://rahoebe.github.io/Nederland3D/) · [Bekijk knooppunt Hoevelaken](https://rahoebe.github.io/Nederland3D/#view=52.1757041,5.4283123,704,35,62,3,42&light=day) · [Handleiding](https://github.com/RAHoebe/Nederland3D/blob/v1.9.0/handleiding.md)
+
+- Mountainbikers volgen hun route ook over gedeelde stukken. Op afzonderlijke MTB-paden blijven gewone fietsers en wandelaars weg. De trapbeweging draait nu vooruit.
+- Snelwegen gebruiken dezelfde rijstroken en hoogtes voor het wegdek en de voertuigen. Verkeer houdt rekening met invoegers en splitsingen. Bij Amersfoort en Hoevelaken zijn viaducten en verbindingswegen aangepast.
+- De kaart herkent meer vakantieparken via TOP10NL, waaronder De Scheleberg bij Lunteren. Ook dorpen, binnensteden, monumenten, sportparken en winkels hebben meer detail.
+- Vogels zwemmen of lopen en schalen mee met de cartoonstand. Zwemmende vogels zijn een derde kleiner. Er staat geen riet meer in open zee langs het strand.
+- De kaart wisselt geleidelijker van detailniveau. Je kunt uitzichten bewaren, een rondvlucht maken en door lange lijsten met OV-haltes scrollen.
+- De Garmin-schuifregelaar behoudt zoom en perspectief. Bij het openen van de gekoppelde kaart zijn opgeslagen tracks al beschikbaar tijdens de synchronisatie.
+
+Pak een zip volledig uit voor een snelle start. Kies een bestand met `-offline.html` voor de complete kaart in één bestand. De simulatie werkt zonder extensie. Voor livegegevens en Garmin gebruik je de lokale versie met de meegeleverde extensie 1.6.2. Herlaad na het bijwerken eerst de extensie en daarna de kaart.
+
 ## 1.8.0
 
 - De simulatie en de liveversie hebben elk een snelle startversie in een zip en een volledig zelfstandig kaartbestand.

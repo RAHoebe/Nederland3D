@@ -14,6 +14,7 @@ export function loadDunes([coast, regions], tiles) {
   lastCell = undefined
   detail = undefined
   dunes = tiles
+  reconcileDunes(tiles)
   coastalLand = regions
   for (const [ring] of coast) {
     for (let i = 1; i < ring.length; i++) {
@@ -37,7 +38,25 @@ export function onShore(x, z) {
 export function coastalTerrain(key) {
   return coastalLand[key] || []
 }
-function duneLevel(x, z, h) {
+// Heights are sampled on overlapping 51×51 grids. Share the border samples,
+// including four-way corners. Only taper at the outside of the surveyed area.
+export function reconcileDunes(tiles) {
+  const edges = new Map()
+  for (const [key, value] of Object.entries(tiles)) {
+    const [x, z] = key.split(',').map(Number)
+    const grid = typeof value === 'string' ? Uint8Array.from(atob(value), (c) => c.charCodeAt(0)) : value
+    tiles[key] = grid
+    for (let j = 0; j <= 50; j++)
+      for (let i = 0; i <= 50; i += j === 0 || j === 50 ? 1 : 50) {
+        const id = (x * 50 + i) * 65536 + z * 50 + j
+        const index = j * 51 + i
+        const prior = edges.get(id)
+        if (prior) grid[index] = prior.grid[prior.index]
+        else edges.set(id, { grid, index })
+      }
+  }
+}
+export function duneLevel(x, z, h) {
   if (x > -38000 && z > -104000) return h
   const tx = Math.floor(x / 1000),
     tz = Math.floor(z / 1000),
@@ -47,17 +66,16 @@ function duneLevel(x, z, h) {
     originX = tx * 1000
     originZ = tz * 1000
     const key = tx + ',' + tz
-    if (typeof dunes[key] === 'string') dunes[key] = Uint8Array.from(atob(dunes[key]), (c) => c.charCodeAt(0))
     detail = dunes[key]
   }
   if (!detail) return h
   const u = (x - originX) / 20,
     v = (z - originZ) / 20,
-    i = Math.floor(u),
-    j = Math.floor(v)
-  // A road edge at z ≈ -1e-16 can round up to row 50. The fine grid
-  // has zero weight on the boundary and no row 51 for interpolation.
-  if (i < 0 || j < 0 || i >= 50 || j >= 50) return h
+    // Round-off at a shared edge can give exactly 50. Use the last
+    // interpolation interval with fraction 1, never a nonexistent row 51.
+    i = Math.min(49, Math.floor(u)),
+    j = Math.min(49, Math.floor(v))
+  if (i < 0 || j < 0) return h
   const k = 51 * j + i,
     f = u - i,
     g = v - j
@@ -65,7 +83,17 @@ function duneLevel(x, z, h) {
     ((1 - g) * ((1 - f) * detail[k] + f * detail[k + 1]) +
       g * ((1 - f) * detail[k + 51] + f * detail[k + 52])) *
     0.25
-  const fade = Math.min(1, Math.min(u, v, 50 - u, 50 - v) / 3)
+  let fade = 1
+  if (u < 3 || v < 3 || u > 47 || v > 47) {
+    const dx = u < 3 ? -1 : u > 47 ? 1 : 0,
+      dz = v < 3 ? -1 : v > 47 ? 1 : 0
+    const fx = Math.min(u, 50 - u) / 3,
+      fz = Math.min(v, 50 - v) / 3
+    if (dx && !dunes[tx + dx + ',' + tz]) fade = Math.min(fade, fx)
+    if (dz && !dunes[tx + ',' + (tz + dz)]) fade = Math.min(fade, fz)
+    if (dx && dz && !dunes[tx + dx + ',' + (tz + dz)]) fade = Math.min(fade, Math.max(fx, fz))
+    fade = fade * fade * (3 - 2 * fade)
+  }
   return h + (fine - h) * fade
 }
 export function loadRelief(node) {
@@ -122,21 +150,21 @@ export function groundRelief(tx, tz, distant) {
     green = new T.Color(),
     dryGrass = new T.Color(0xe4ca83)
   let row = []
-  const segments = shore[tz] || []
+
   let peak = 0
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) + tx * 1000 + 500,
       z = p.getZ(i) + tz * 1000 + 500,
       y = elevationAt(x, z)
     if (i % (n + 1) === 0)
-      row = segments
+      row = (shore[Math.floor(z / 1000)] || [])
         .filter(([, a, , b]) => a > z !== b > z)
         .map(([a, b, u, v]) => a + ((u - a) * (z - b)) / (v - b))
     const dry = row.reduce((val, e) => (e > x ? !val : val), false)
     if (dry) peak = Math.max(peak, y)
     p.setXYZ(i, x, dry ? y - 0.12 : -0.4, z)
     green
-      .setHex(n === 50 ? 0xbac873 : 0x96c665)
+      .setHex(coastalLand[tx + ',' + tz] ? 0xbac873 : 0x96c665)
       .multiplyScalar(0.92 + 0.06 * Math.sin(x * 0.022) + 0.04 * Math.cos(0.029 * z))
     if (n === 50 && y > 2) green.lerp(dryGrass, Math.min(0.6, (y - 2) * 0.036))
     green.multiplyScalar(hillshade(x, z, y))
@@ -262,5 +290,17 @@ export function terrainGeometry(positions, colors, index, distant, coast, dyke =
   geo.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
   geo.setIndex(faces)
   geo.computeVertexNormals()
+  if (coast) {
+    // Shared world-space derivatives avoid independent triangle normals on tile edges.
+    const normals = geo.attributes.normal
+    for (let i = 0; i < verts.length; i += 3) {
+      const x = verts[i],
+        z = verts[i + 2]
+      const dx = elevationAt(x - 10, z) - elevationAt(x + 10, z),
+        dz = elevationAt(x, z - 10) - elevationAt(x, z + 10)
+      const scale = (normals.getY(i / 3) < 0 ? -1 : 1) / Math.hypot(dx, 20, dz)
+      normals.setXYZ(i / 3, dx * scale, 20 * scale, dz * scale)
+    }
+  }
   return geo
 }

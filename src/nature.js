@@ -106,7 +106,8 @@ export function animals(spot, part, obstructs, wildlife) {
     sheep: 16,
     horse: 5,
     highland: 5,
-    wildhorse: 4,
+    wildhorse: 9,
+    heck: 6,
     bison: 4,
   }[type]
   const phase = rand()
@@ -138,7 +139,8 @@ function distantHerd(x, z, type, group, phase) {
         horse: 0x8e4c28,
         highland: 0x9e5128,
         bison: 0x573321,
-        wildhorse: 0x805034,
+        wildhorse: 0xa5957d,
+        heck: 0x49332b,
         boar: 0x60432f,
         deer: 0xaa7043,
       }[type]
@@ -205,7 +207,8 @@ function animal(b, type, i, scale, rig) {
     wolf: 0x706d6d,
     cow: 0xfff7dc,
     highland: 0xa64e23,
-    wildhorse: 0x9b8064,
+    wildhorse: i % 2 ? 0xa29785 : 0xb5aa94,
+    heck: i % 2 ? 0x49332b : 0x694331,
     bison: 0x603c2c,
     dog: 0x24222a,
     goat: i % 2 ? 0xa36943 : cream,
@@ -224,6 +227,7 @@ function animal(b, type, i, scale, rig) {
       cow: 1.08,
       highland: 1.19,
       wildhorse: 1.09,
+      heck: 1.16,
       bison: 1.29,
       dog: 0.51,
       sheep: 0.62,
@@ -271,7 +275,7 @@ function animal(b, type, i, scale, rig) {
   const y = back + neck,
     face = sheep ? 0x63554a : cow ? black : coat
   add(coat, 0.6, back + neck * 0.48, 0, 0.46, neck + 0.43, 0.44, -0.38)
-  if (type === 'highland' || type === 'bison') {
+  if (type === 'highland' || type === 'heck' || type === 'bison') {
     for (const sign of [-1, 1]) {
       const span = type === 'bison' ? 0.25 : 0.45
       add(cream, 0.91, y + 0.19, sign * 0.29, 0.13, 0.13, span * 1.52)
@@ -379,7 +383,7 @@ function joint(root, batch, x, y, z) {
   root.add(pivot)
   return pivot
 }
-export function walker(type, x, z, i, scale, phase, id, travel = 1, range = 940) {
+export function walker(type, x, z, i, scale, phase, id, travel = 1, range = 940, riding = false) {
   return animated(
     x,
     z,
@@ -398,7 +402,7 @@ export function walker(type, x, z, i, scale, phase, id, travel = 1, range = 940)
       const hunter = type === 'fox' || type === 'wolf' || type === 'dog'
       const period = hunter ? 22 : 31 + phase * 6
       // Offset the direction and rest times without letting neighbours drift apart.
-      const bearing = (id - 0.5) * 0.49
+      const bearing = (id - 0.5) * (['wildhorse', 'heck', 'deer'].includes(type) ? 4.9 : 0.49)
       const c = Math.cos(bearing),
         s = Math.sin(bearing)
       const grazingAngle =
@@ -420,6 +424,11 @@ export function walker(type, x, z, i, scale, phase, id, travel = 1, range = 940)
                 : 4
         root.scale.set(...fit(limit, Math.min(4, limit * 1.2), limit))
         const p = walkingPose(t, phase + 0.037 * (id - 0.5), period)
+        if (riding) {
+          p.arc = t * 0.48
+          p.graze = 0
+          p.effort = 0.86
+        }
         if (type === 'dog') {
           p.arc = t * 0.94
           p.effort = 0.81
@@ -444,26 +453,61 @@ export function walker(type, x, z, i, scale, phase, id, travel = 1, range = 940)
     range,
   )
 }
-export function flock(x, z, water, seed) {
+export function flock(x, z, water, seed, species = '') {
   const random = generator(seed),
     start = turn * random()
-  const n = water ? 4 : 1 + (random() > 0.79 ? 1 : 0)
+  const spoon = species === 'lepelaar',
+    eagle = species === 'zeearend',
+    black = species === 'aalscholver',
+    duck = species === 'eider' || species === 'bergeend'
+  const n = eagle ? 1 : species ? (spoon ? 4 : 6) : water ? 4 : 1 + (random() > 0.79 ? 1 : 0)
   return animated(x, z, (root) => {
     const birds = []
     for (let i = 0; i < n; i++) {
       const body = new T.Group(),
         b = new Batch(),
         wings = []
-      const dark = water ? 0x2d3e48 : 0x492f25,
-        feather = water ? 0xb7bbb4 : 0x916238
-      const breast = water ? 0xf9eedf : 0xd9b486
+      const dark = spoon
+          ? 0xf9f6ec
+          : eagle
+            ? 0x37291e
+            : black
+              ? 0x1e2b32
+              : duck
+                ? 0x171d24
+                : water
+                  ? 0x2d3e48
+                  : 0x492f25,
+        feather = spoon
+          ? 0xfffdf3
+          : eagle
+            ? 0x69513a
+            : black
+              ? 0x273337
+              : duck
+                ? 0xe4e1d7
+                : water
+                  ? 0xb7bbb4
+                  : 0x916238
+      const breast = eagle ? 0x775133 : black ? 0x162328 : duck ? 0x23252a : water ? 0xf9eedf : 0xd9b486
       b.add('ball', breast, 0, 0, 0, 0.79, 0.27, 0.25)
       b.add('ball', feather, -0.05, 0.053, 0, 0.69, 0.19, 0.26)
       b.add('ball', dark, -0.41, 0.039, 0, 0.31, 0.069, 0.29)
-      const reach = water ? 0.58 : 0.329
-      if (water) b.add('ball', breast, 0.4, 0.092, 0, 0.48, 0.118, 0.123, 0.23)
+      const reach = duck || eagle ? 0.36 : water ? 0.58 : 0.329
+      if (water && !duck && !eagle) b.add('ball', breast, 0.4, 0.092, 0, 0.48, 0.118, 0.123, 0.23)
       b.add('ball', dark, reach, 0.144, 0, 0.22, 0.187, 0.178)
-      b.add('ball', 0xed982c, reach + 0.12, 0.132, 0, 0.183, 0.076, 0.087)
+      b.add(
+        'ball',
+        spoon ? 0x35312d : duck ? 0x94a166 : 0xed982c,
+        reach + (spoon ? 0.24 : 0.12),
+        0.132,
+        0,
+        spoon ? 0.41 : 0.183,
+        0.076,
+        0.087,
+      )
+      if (spoon) b.add('ball', 0x342d24, reach + 0.44, 0.13, 0, 0.15, 0.046, 0.138)
+      if (eagle) b.add('ball', 0xfbf6e8, -0.4, 0.05, 0, 0.34, 0.08, 0.32)
       for (const s of [-1, 1]) {
         b.add('ball', breast, reach + 0.027, 0.14, 0.077 * s, 0.099, 0.063, 0.029)
         b.add('ball', 0x161b22, reach + 0.053, 0.166, 0.074 * s, 0.035, 0.035, 0.029)
@@ -495,14 +539,92 @@ export function flock(x, z, water, seed) {
           r = (water ? 14 : 23) + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 1.61
         const px = x + r * Math.sin(v),
           pz = z - r * 0.83 * Math.cos(v)
-        body.scale.setScalar(Math.min(cartoon, water ? 2.3 : 4))
-        body.position.set(px, elevationAt(x, z) + (water ? 6.7 : 23) + Math.sin(v * 2) + i * 0.26, pz)
+        body.scale.setScalar((eagle ? 1.46 : duck ? 0.72 : 1) * cartoon)
+        body.position.set(
+          px,
+          elevationAt(x, z) + (eagle ? 37 : water ? 6.7 : 23) + Math.sin(v * 2) + i * 0.26,
+          pz,
+        )
         body.rotation.set(0.24, -Math.atan2(0.83 * Math.sin(v), Math.cos(v)), 0.028 * Math.cos(v * 2), 'YXZ')
         const flap =
-          Math.sin(t * (water ? 12 : 8.6) + phase) *
+          Math.sin(t * (eagle ? 4 : water ? 12 : 8.6) + phase) *
           Math.min(1, Math.max(0, Math.sin(t * 1.25 + phase) + (water ? 0.67 : 0.04)))
         for (const [wing, sign] of wings) wing.rotation.x = -sign * (0.155 + 0.64 * flap)
       }
     }
   })
+}
+
+export function seals(x, z) {
+  const rand = generator(x * 719 + z)
+  return animated(
+    x,
+    z,
+    (root) => {
+      const heads = []
+      for (let i = 0; i < 28; i++) {
+        const body = new T.Group(),
+          b = new Batch(),
+          head = new Batch()
+        const coat = [0x948b80, 0x665f57, 0xc0b29c, 0x9f9e96][i % 4]
+        b.add('ball', coat, 0, 0.34, 0, 1.52, 0.62, 0.7)
+        b.add('ball', coat, -0.73, 0.32, 0, 0.74, 0.36, 0.4, -0.01, undefined, -0.27)
+        for (const side of [-1, 1]) {
+          b.add('ball', 0x514f50, -1.06, 0.46, 0.12 * side, 0.44, 0.12, 0.19, 0.38 * side)
+          b.add('ball', coat, 0.24, 0.17, 0.35 * side, 0.5, 0.13, 0.2, -0.69 * side)
+          head.add('ball', 0x241e1b, 0.89, 0.76, 0.14 * side, 0.058, 0.068, 0.07)
+          for (let j = 0; j < 5; j++)
+            b.add(
+              'ball',
+              0x544e49,
+              rand() * 0.84 - 0.42,
+              0.48 + rand() * 0.093,
+              side * 0.226,
+              0.07,
+              0.07,
+              0.075,
+            )
+        }
+        head.add('ball', coat, 0.69, 0.65, 0, 0.56, 0.52, 0.52)
+        head.add('ball', 0xd7c6ad, 0.93, 0.63, 0, 0.24, 0.17, 0.27)
+        head.add('ball', 0x353332, 1.03, 0.68, 0, 0.085, 0.064, 0.125)
+        b.finish(body, false)
+        heads.push(joint(body, head, 0.5, 0.38, 0))
+        const angle = i * 2.4,
+          radius = Math.sqrt(i) * 2.1,
+          u = x + Math.sin(angle) * radius * 1.27 + rand(),
+          v = z + Math.cos(angle) * radius * 0.76 + rand()
+        body.position.set(u, elevationAt(u, v) + 0.15, v)
+        body.rotation.y = rand() * turn
+        body.scale.setScalar(i % 4 === 0 ? 0.73 : 1)
+        root.add(body)
+      }
+      return (t) =>
+        heads.forEach((head, i) => {
+          head.rotation.z = 0.29 * Math.sin(t * 0.66 + i * 7) - 0.14
+          head.rotation.y = 0.35 * Math.sin(t * 0.43 + i)
+        })
+    },
+    950,
+  )
+}
+export function wetlandBirds(x, z, park) {
+  if (x >= -9000 && x < 2400 && z < -28500 && z > -38000 && Math.abs(z + 33000 + x * 0.53 + 1700) < 3450)
+    return ['grauwe gans', 'lepelaar', 'aalscholver', 'zeearend']
+  if (x > -41200 && x < -37000 && z < -108000 && z > -114000)
+    return ['eider', 'lepelaar', 'bergeend', 'kluut']
+  if (park === 'Lauwersmeer' || (x > 51000 && x < 62000 && z < -130000 && z > -140000))
+    return ['grauwe gans', 'lepelaar']
+  if (park === 'De Biesbosch' || park === 'Biesbosch') return ['aalscholver', 'zeearend']
+  return []
+}
+
+// Bounds around the detached sandbanks including Richel, Noorderhaaks and Simonszand.
+export function shoalPoint(x, z) {
+  return (
+    (x > 43000 && x < 46700 && z < -143400 && z > -147100) ||
+    (x > 59500 && x < 60600 && z < -147400 && z > -148000) ||
+    (x > -20000 && x < -15000 && z > -129000 && z < -124000) ||
+    (x > -50000 && x < -45000 && z > -95000 && z < -89000)
+  )
 }

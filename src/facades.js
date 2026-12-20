@@ -25,6 +25,7 @@ vec3 masonry(vec3 base, vec2 uv, float kind) {
 export const officeMaterial = new T.MeshLambertMaterial()
 officeMaterial.onBeforeCompile = (shader) => {
   shader.uniforms.dusk = dusk
+  shader.uniforms.mappedFloors = { value: shader.materialFloors || 0 }
   const fields =
     'varying vec3 localPos; varying vec3 dimensions; varying vec3 sideN; flat varying float building;'
   shader.vertexShader =
@@ -42,7 +43,7 @@ officeMaterial.onBeforeCompile = (shader) => {
     )
   shader.fragmentShader =
     fields +
-    '\nuniform float dusk;\n' +
+    '\nuniform float dusk; uniform float mappedFloors;\n' +
     surfaceGLSL +
     shader.fragmentShader
       .replace(
@@ -59,7 +60,7 @@ officeMaterial.onBeforeCompile = (shader) => {
         vec2 extent=vec2(len,dimensions.y);
         float metal=step(diffuseColor.r,diffuseColor.b);
         float panel=step(.51,diffuseColor.g);
-        float floors=max(1.,floor(.5+dimensions.y/3.42));
+        float floors=mappedFloors>0.?mappedFloors:max(1.,floor(.5+dimensions.y/3.75));
         vec2 cells=vec2(max(1.,floor(len/mix(3.56,2.52,metal))),floors);
         #ifdef HISTORIC
           float houses=max(1.,floor(.5+len/6.7));
@@ -172,4 +173,20 @@ export function finishArchitecture(shader) {
         'intensity * dusk;',
         'intensity * dusk * (intensity > .8 ? 1. : .22+.78*step(.49, randomCell(vec2(floor(seed*2.),floor(worldPoint.y/3.35)))));',
       )
+}
+
+const facadeVariants = new Map()
+export function facadeLevels(material, levels) {
+  if (!levels || !material) return material
+  const key = material.id + ':' + levels
+  if (!facadeVariants.has(key)) {
+    const variant = material.clone()
+    variant.defines = material.defines
+    variant.onBeforeCompile = (shader) => {
+      shader.materialFloors = levels
+      material.onBeforeCompile(shader)
+    }
+    facadeVariants.set(key, variant)
+  }
+  return facadeVariants.get(key)
 }

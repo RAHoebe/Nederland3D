@@ -14,7 +14,7 @@ export async function splitMap(html, tiles, plots, version, simulation) {
   const index = {},
     detail = {},
     globals = {}
-  for (const name of ['leven', 'buurt', 'buiten', 'bouw', 'streek', 'objecten']) {
+  for (const name of ['leven', 'buurt', 'buiten', 'bouw', 'streek', 'terrein', 'regio', 'objecten']) {
     const layer = 'nl' + name[0].toUpperCase() + name.slice(1)
     const source = await readFile('kaart/' + name + '.js', 'ascii')
     const data = JSON.parse(source.slice(source.indexOf('{'), source.lastIndexOf('}') + 1))
@@ -24,7 +24,8 @@ export async function splitMap(html, tiles, plots, version, simulation) {
       if (
         !key.includes(',') ||
         name === 'objecten' ||
-        (name === 'streek' && key.split(',').every((n) => Math.abs(Number(n)) <= 6))
+        (['streek', 'terrein', 'regio'].includes(name) &&
+          key.split(',').every((n) => Math.abs(Number(n)) <= 6))
       ) {
         globals[layer][key] = value
         continue
@@ -122,7 +123,7 @@ export async function splitMap(html, tiles, plots, version, simulation) {
     await script(
       id,
       'document.getElementById("' + id + '").textContent="' + data + '"',
-      !['gazetteer', 'tijden', 'horizon', 'busRegion'].includes(id),
+      !['gazetteer', 'tijden', 'horizon', 'busRegion', 'backdrop'].includes(id),
     )
   }
   page = page.replace(packed, (_, id) => '<script id="' + id + '" type="application/octet-stream"></script>')

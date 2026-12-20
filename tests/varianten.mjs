@@ -35,10 +35,19 @@ for (const sim of [false, true]) {
         this[id] = rows
       },
     }
-    for (const key of ['nlStreek', 'nlBouw', 'nlBuiten', 'nlBuurt', 'nlLeven', 'bos', 'panden', 'oevers'])
-      window[key] = {}
+    // Use the startup layer list from this build, including the regional survey.
+    const document = { getElementById: () => ({}) }
+    runInNewContext(readFileSync(root + '/basis.js', 'utf8'), { window, document })
+    assert(window.nlRegio)
+    for (const key of ['bos', 'panden', 'oevers']) window[key] = {}
     for (const file of ['kaart/-2_-1.js', root + '/-5_-3.js'])
       runInNewContext(readFileSync(file, 'utf8'), { window })
+    assert(
+      Object.keys(window.nlRegio).some((key) => {
+        const [x, z] = key.split(',').map(Number)
+        return Math.floor(x / 5) === -5 && Math.floor(z / 5) === -3
+      }),
+    )
     const part = window['-5_-3']
     assert(Object.keys(part).length > 0)
     for (const [key, value] of Object.entries(part)) {

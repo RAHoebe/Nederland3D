@@ -46,7 +46,7 @@ export function alignTraffic(data, features, moving, seed, models) {
   for (const m of old) {
     const { path, kind } = m,
       p = path.at(path.length / 2)
-    if (kind === 35 && permitted(3, p)) continue
+    if (kind === 35 && !m.mtb && permitted(3, p)) continue
     const park = inPark(p.x, p.z),
       quiet = fortress(p.x, p.z)
     if (kind <= 32 && (quiet || permitted(1, p))) {
@@ -57,11 +57,6 @@ export function alignTraffic(data, features, moving, seed, models) {
     }
     if (!m.density && (kind === 36 || kind === 37 || kind === 33)) {
       if (park || quiet) m.density = quiet ? 21 : 44
-      const mixed = permitted(2, p) && !permitted(3, p)
-      if (mixed) {
-        m.edge = -0.65
-        moving.push({ ...m, kind: 35, edge: 0.6, seed: seed(), density: park ? 43 : 91 })
-      }
       if (park && dogs < 3 && path.length > 60 && (!dogs || seed() < 0.17)) {
         dogs++
         const start = seed()
@@ -85,17 +80,6 @@ export function alignTraffic(data, features, moving, seed, models) {
     }
     moving.push(m)
   }
-  for (const [k, path] of rules) {
-    if (k !== 2 || path.length < 17) continue
-    const p = path.at(path.length / 2)
-    if (
-      !inPark(p.x, p.z) ||
-      permitted(3, p) ||
-      moving.some((m) => m.kind === 35 && m.path.project(p.x, p.z).error < 2)
-    )
-      continue
-    moving.push({ kind: 35, path, seed: seed(), density: 42, edge: 0.56 })
-  }
 }
 export function localSurroundings(tile, features) {
   const existing = features.filter(([k]) => k === 40).map(([, line]) => new Path(line))
@@ -110,7 +94,7 @@ export function localSurroundings(tile, features) {
       continue
     features.push([40, line, null, null, null, true])
   }
-  for (const [kind, , x, z, L, W, a, r] of tile.sites || []) {
+  for (const [kind, , , , L, W, , r] of tile.sites || []) {
     if (kind === 'paddock' && L > 12 && W > 6 && L < 150) features.push([18, r, [], 0xd2b987, 12.9])
     if (kind === 'graves' && r.length) features.push([18, r, [], 0x7fa957, 10.9])
   }
@@ -166,7 +150,7 @@ export function picnics(tile, features, blocks, rings, models, seed) {
 }
 export function equestrian(tile, part, models, blocks, features) {
   const areas = tile.sites || []
-  for (const [kind, name, x, z, L, W, a, r] of areas) {
+  for (const [kind, , x, z, L, W, a, r] of areas) {
     if (kind === 'manege' && r.length && L > 24) {
       const roads = features.filter(([k]) => k >= 20).map(([, p]) => new Path(p))
       const rng = generator(Math.round(x * 33 + z)),

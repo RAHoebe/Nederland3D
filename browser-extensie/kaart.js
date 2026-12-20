@@ -1,6 +1,5 @@
 if (document.querySelector('meta[name="application-name"][content="Nederland3D"]')) {
-  // A real click is required before requesting tracks. The worker also
-  // checks that this exact local file was chosen in the extension options.
+  // The worker verifies the selected file before returning the catalogue.
   let active = false,
     allowed = new Set(),
     epoch = 0
@@ -45,17 +44,32 @@ if (document.querySelector('meta[name="application-name"][content="Nederland3D"]
       return null
     }
   }
-  async function routes() {
+  async function routes(start = false) {
     const n = ++epoch
-    const data = await send({ garmin: 'kaart' })
+    const data = await send({ garmin: 'kaart', start })
     if (n !== epoch) return
-    active = !!data?.tracks
+    if (lifetime.signal.aborted) return
+    if (!data || data.error) {
+      if (!active)
+        window.postMessage(
+          {
+            type: 'nl3d-routes',
+            data: {
+              status:
+                data?.error || 'Extensie tijdelijk niet bereikbaar. Klik op Garmin om opnieuw te laden.',
+            },
+          },
+          '*',
+        )
+      return
+    }
+    active = !!data.tracks?.length
     allowed = new Set(data?.tracks?.map((t) => t.ref))
     window.postMessage({ type: 'nl3d-routes', data }, '*')
   }
   for (const id of ['density', 'gLoad', 'gSearch'])
     listen(document.getElementById(id), 'click', (e) => {
-      if (e.isTrusted && !active) routes()
+      if (e.isTrusted && (id === 'gLoad' || !active)) routes()
     })
   listen(window, 'message', async (e) => {
     if (e.source !== window || e.data?.type !== 'nl3d-lines' || !active) return
@@ -68,10 +82,13 @@ if (document.querySelector('meta[name="application-name"][content="Nederland3D"]
       !Number.isSafeInteger(request)
     )
       return
-    const n = epoch
     const result = await send({ garmin: 'kaart', refs })
     window.postMessage(
-      { type: 'nl3d-lines-result', request, tracks: n === epoch ? result?.tracks : null },
+      {
+        type: 'nl3d-lines-result',
+        request,
+        tracks: active && refs.every((r) => allowed.has(r)) ? result?.tracks : null,
+      },
       '*',
     )
   })
@@ -101,7 +118,9 @@ if (document.querySelector('meta[name="application-name"][content="Nederland3D"]
     window.postMessage({ type: 'nederland3d-rail-result', result, id }, '*')
   })
   listen(window, 'message', (e) => {
-    if (e.source === window && e.data?.type === 'nl3d-check-ns') inform()
+    if (e.source !== window) return
+    if (e.data?.type === 'nl3d-check-ns') inform()
+    if (e.data?.type === 'nl3d-catalogue') routes(true)
   })
   const last = { ndw: 0, ov: 0, boats: 0, flights: 0 }
   listen(window, 'message', async (event) => {
@@ -124,10 +143,11 @@ if (document.querySelector('meta[name="application-name"][content="Nederland3D"]
     })
     api.onMessage.addListener((data) => {
       if (data?.type === 'ns-changed') inform(true)
-      if (data?.type === 'route-update' && active) routes()
+      if (data?.type === 'route-update' && document.getElementById('gLoad')) routes()
     })
     listen(window, 'focus', runtime)
     listen(document, 'visibilitychange', runtime)
+    if (document.getElementById('gLoad')) routes(true)
     inform()
   }
 }

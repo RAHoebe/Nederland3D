@@ -9,14 +9,14 @@ import { trainPositions, advanceTrain, stationDistance, valleyRoute, lineFor } f
 import { busNetwork, along } from './buses.js'
 import { streetLife } from './streetlife.js'
 import { Path, clamp, generator } from './geometry.js'
-import { elevation } from './world.js'
+
 import { vehicles } from './vehicles.js'
 
 const wrap = (d, length) => ((d % length) + length) % length
 const names = { ic: 'Intercity', spr: 'Sprinter', valley: 'RS34 · Valleilijn' }
 export function motion(scene, data, state, cameraState, local, atlas) {
   const draw = vehicles(scene, cameraState, state)
-  const highways = motorways(scene, atlas.items, state)
+  const highways = motorways(scene, atlas.items, state, atlas.highwayGraph)
 
   const stations = ['4b', '2', '5a', '7', '1', '6', '4a']
   const tracks = [
@@ -57,9 +57,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       return road
     }
     if (road.express) {
-      road.y = 0.36 + elevation(road.z)
-      const dz = Math.sin(road.angle) * 2
-      road.pitch = Math.atan2(elevation(road.z + dz) - elevation(road.z - dz), 4)
+      road.y = 0.29
       return remember(road)
     }
     return remember(streetLevel(road))

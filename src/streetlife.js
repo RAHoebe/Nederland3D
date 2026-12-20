@@ -1,5 +1,7 @@
+import { survey } from './amenities.js'
+import { excludeSingletrack, cycleDensity, cycleOffset, outdoors } from './trails.js'
 import { cargo, sky } from './freight.js'
-import { junctions, position } from './junctions.js'
+import { delayed, drivingPose, junctions, position, restart, sidestep } from './junctions.js'
 import { bridgeTraffic } from './streetDetail.js'
 import { elevationAt } from './relief.js'
 import { dimensions } from './vessels.js'
@@ -15,11 +17,16 @@ const margin = { auto: 2.55, fiets: 1.04, voet: 0.41, winkel: 0.42 }
 export function streetLife(data, state, draw, camera, targets, local) {
   const rand = generator(2181),
     people = []
+  const env = outdoors(data.land || [], true)
   const segments = data.streets.map(([type, p]) => ({
     type,
     path: new Path(p),
     kind: type === 'auto' ? 30 : type === 'fiets' ? 35 : 36,
   }))
+  const trails = []
+  for (let i = -3; i <= 5; i++)
+    for (let j = -4; j <= 1; j++) trails.push(...(survey(i + ',' + j).routes || []))
+  excludeSingletrack(trails, segments)
   bridgeTraffic(segments)
   const network = junctions()
   network.update([{ moving: segments }])
@@ -28,20 +35,26 @@ export function streetLife(data, state, draw, camera, targets, local) {
     if (disabled) continue
     const walk = type === 'winkel' || type === 'voet',
       cycle = type === 'fiets'
-    const spacing = { auto: 560, fiets: 320, voet: 285, winkel: 8.5 }[type]
+    const spacing = { auto: 560, fiets: 320, voet: 285, winkel: 18 }[type]
 
-    const count = Math.floor((route.length * 4) / spacing + rand())
+    const count = Math.floor((route.length * 4) / cycleDensity(spacing, cycle && env.rural(route)) + rand())
     for (let i = 0; i < count; i++) {
       const sign = walk && rand() < 0.48 ? -1 : 1
       const speed = (walk ? 1.05 : cycle ? 3.7 : 6.4) * (1 + rand() * 0.45)
+      const startD = cycle
+        ? route.length * cycleOffset(i, count, rand())
+        : (route.length * (i + rand() * 0.55)) / count
       people.push({
         road,
+        home: road,
+        initialDir: sign,
         seed: Math.imul(people.length + 1, 2654435761),
         type,
         dir: sign,
         speed,
-        d: (route.length * (i + rand() * 0.55)) / count,
-        side: type === 'winkel' ? 0.32 + rand() * 0.87 : walk ? 0.31 : cycle ? 0.37 : 1.2,
+        d: startD,
+        startD,
+        side: type === 'winkel' ? 0.35 + rand() * 1.65 : walk ? 0.31 : cycle ? 0.37 : 1.39,
         model: walk
           ? 'wandelaar' + Math.floor(rand() * 4)
           : cycle
@@ -94,6 +107,7 @@ export function streetLife(data, state, draw, camera, targets, local) {
   function crowd(dt, clock) {
     const view = camera()
     if (view.d > 3050 || view.x < -5000 || view.x > 8200 || view.z < -6800 || view.z > 4500) return
+    network.begin(dt)
     busPositions.length = 0
     for (const t of targets.values())
       if (t.kind === 'bus' && Math.abs(t.x - view.x) < 2700 && Math.abs(t.z - view.z) < 2700)
@@ -104,12 +118,22 @@ export function streetLife(data, state, draw, camera, targets, local) {
       const car = item.type === 'auto',
         cycle = item.type === 'fiets'
       if (car ? !state.car : !state.people || view.d > 2200) continue
+      if (item.cooldown > 0) {
+        item.cooldown -= dt
+        continue
+      }
       const radius = margin[item.type]
       const strolling = item.type === 'winkel' || item.type === 'voet'
-      const paused = strolling && Math.sin(clock * 0.31 + item.speed * 168) > 0.891
+      const paused = strolling && Math.sin(clock * 0.31 + item.speed * 168) > 0.96
       const step = paused ? 0 : item.speed * dt
       const next = network.advance(item, step)
-      const p = position(next, item.side, item.last, step)
+      if (next.ended) {
+        restart(item)
+        continue
+      }
+      let p = car
+        ? drivingPose(network, next, item.side, item.last, step)
+        : position(next, item.side, item.last, step)
       p.y = 0.18
       if (Math.hypot(view.x - p.x, view.z - p.z) > (car ? Math.max(860, view.d * 1.6) : 620)) {
         Object.assign(item, next)
@@ -147,23 +171,36 @@ export function streetLife(data, state, draw, camera, targets, local) {
         return overlap ? 2 : danger ? 1 : 0
       }
       streetLevel(p)
-      const danger = clearance(p)
-      const pos = danger && item.last ? item.last : p
-      const overlap = danger && clearance(pos) === 2
-      if (overlap) continue
-      const cell = own(pos.x, pos.z)
-      pos.r = Math.min(radius, car ? 1 : cycle ? 0.35 : 0.26)
-      pos.scale = strolling && item.speed < 1.135 ? 0.71 : 1
-      if (draw.place(item.model, pos, pos.angle, paused || danger ? 0 : item.phase, item) === false) {
-        if (pos !== item.last && item.last && !clearance(item.last))
-          draw.place(item.model, item.last, item.last.angle, 0, item)
-        continue
+      const allowed = paused || network.mayEnter(item)
+      function place(q, phase) {
+        if (clearance(q)) return false
+        q.r = Math.min(radius, car ? 1 : cycle ? 0.35 : 0.26)
+        q.scale ??= strolling && item.speed < 1.135 ? 0.71 : 1
+        return draw.place(item.model, q, q.angle, phase, item) !== false
       }
-      if (!danger) {
+      let moved = allowed && place(p, paused ? 0 : item.phase)
+      if (!moved && allowed && !car && !paused) {
+        const alt = sidestep(p, item.last, step, cycle)
+        if (alt && place(alt, item.phase)) {
+          p = alt
+          moved = true
+        }
+      }
+      if (moved) {
+        item.wait = 0
         Object.assign(item, next)
         if (!paused) item.phase += (dt * (cycle ? 6 : 5.7) * item.speed) / (cycle ? 4 : 1.25)
+      } else {
+        if (!paused && delayed(item, dt)) {
+          restart(item)
+          continue
+        }
+        if (!item.last || !place(item.last, 0)) continue
+        p = item.last
       }
-      item.last = pos
+      item.last = p
+      const pos = p,
+        cell = own(pos.x, pos.z)
       if (!cells.has(cell)) cells.set(cell, [])
       cells.get(cell).push(pos)
       if (car) targets.set(item.id, { ...pos, kind: 'car', title: 'Stadsverkeer', source: 'Simulatie' })

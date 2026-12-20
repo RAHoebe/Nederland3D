@@ -61,6 +61,7 @@ async function options(init = false) {
   el('gSave').disabled = busy
   el('gPause').hidden = !busy
   if (init) {
+    el('gGrant').hidden = true
     const files = new Set()
     const { requestedMap } = await chrome.storage.session.get('requestedMap')
     if (requestedMap) files.add(requestedMap)
@@ -69,10 +70,22 @@ async function options(init = false) {
     select.replaceChildren(new Option('Open eerst ⚙ naast Garmin op de kaart', ''))
     for (const path of files) select.add(new Option(decodeURI(path).slice(8), path))
     if (c) {
-      select.value = requestedMap || c.file
+      select.value = c.file
+      el('gGrant').hidden = !requestedMap || requestedMap === c.file
+      if (!el('gGrant').hidden) {
+        el('gGrant').textContent = 'Toegang verplaatsen naar ' + decodeURI(requestedMap).slice(8)
+        el('gGrant').onclick = async () => {
+          const result = await call('toegang', { file: requestedMap })
+          if (!result?.ok) return gStatus(result?.error || 'Kan toegang niet wijzigen.')
+          select.value = requestedMap
+          el('gGrant').hidden = true
+          gStatus('Kaart gekoppeld. De opgeslagen tracks zijn beschikbaar.')
+        }
+      }
       el('gKey').placeholder = 'Sleutel bewaard · laat leeg voor behoud'
       el('gSince').value = c.since
       el('gLimit').value = c.limit
+      el('gOpen').checked = c.onOpen !== false
       el('gAuto').checked = c.auto
       el('gColor').value = c.color
       el('gPreset').value = c.color
@@ -109,6 +122,7 @@ el('gForm').onsubmit = async (e) => {
     since: el('gSince').value,
     limit: Number(el('gLimit').value),
     auto: el('gAuto').checked,
+    onOpen: el('gOpen').checked,
   }).catch(() => null)
   if (!result?.ok) {
     el('gSave').disabled = false

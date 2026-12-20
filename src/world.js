@@ -1,3 +1,15 @@
+import { alignHomes } from './terraces.js'
+import { updateBirds, pondLife, gardenBirds } from './birds.js'
+import { surveyedSites } from './scenery.js'
+import { outdoors } from './trails.js'
+import { lanesAt } from './lanes.js'
+import { infill, survey, facilities } from './amenities.js'
+import { afas } from './destinations.js'
+import { switchDetail } from './detail.js'
+import { streetDetail } from './mapScale.js'
+import { terrain as districtTerrain, cellKey } from './terrain.js'
+import { inside } from './grounds.js'
+import { landmark, heritageAt, flag, atHall } from './heritage.js'
 import { objectsAt } from './objectData.js'
 import { coreServices, mergeSurvey } from './landuse.js'
 import { outsideData } from './countryside.js'
@@ -6,13 +18,13 @@ import { extraData } from './facilities.js'
 import { civicBuildings, roofData } from './civic.js'
 import { historicWindows } from './oldTowns.js'
 import { landscapeMaterial } from './seasons.js'
-import { portals } from './crossings.js'
+import { portals, tunnelZone } from './crossings.js'
 import * as T from 'three'
-import { Batch, Path, generator, shade, clamp, windowGlass, painted } from './geometry.js'
+import { Batch, Path, generator, shade, windowGlass, painted } from './geometry.js'
 import { officeMaterial } from './facades.js'
 import { buildPlaces } from './architecture.js'
 import { gardenPlans, finishGardens } from './plots.js'
-import { underDeck } from './bridges.js'
+import { underDeck, onBridge } from './bridges.js'
 import { gardenSpace, parkedCars } from './grounds.js'
 import { locality } from './locality.js'
 import { grain } from './environment.js'
@@ -21,8 +33,6 @@ import { landmarks } from './landmarks.js'
 
 const random = generator(47)
 const choose = (list) => list[Math.floor(random() * list.length)]
-const walls = [0xffe6b9, 0xc96b48, 0xef9764, 0xffd692, 0xd58455, 0xfcf1ce, 0xbd5c43]
-const roofs = [0xca5030, 0xe56434, 0xec773b, 0x40556a, 0x864134, 0xa53c28]
 const leaves = [
   0x69ac3d, 0x88be37, 0x469351, 0x4a9f3c, 0xa1c93d, 0x317d4c, 0x6da843, 0x6ca936, 0xacc448, 0x88aa33,
   0x409a45, 0x4da549, 0x91bd3f, 0xffadb3,
@@ -80,16 +90,14 @@ function landscape(scene, data) {
 
 // Individual strips share edge normals, including the elevated section over the railway.
 import { coreReplacements } from './cityObjects.js'
-export function elevation(z) {
-  return 8.44 * clamp((235 - Math.abs(z + 1823)) / 165, 0, 1)
-}
 function ribbons(scene, data, getTile) {
+  const { forest } = outdoors(data.land, true)
   const positions = [],
     colors = [],
     layers = new Map()
   const color = new T.Color()
-  function strip(points, width, y, hex, offset = 0, raised = false) {
-    const order = (raised ? 1 : 0) + y
+  function strip(points, width, y, hex, offset = 0, foot = false) {
+    const order = y
     if (!layers.has(order)) layers.set(order, [])
     const indices = layers.get(order)
     color.setHex(hex)
@@ -102,23 +110,24 @@ function ribbons(scene, data, getTile) {
       const index = positions.length / 3
       if (i) {
         length += Math.hypot(x - u, z - v)
-        if (raised || !underDeck(u, v, x, z, y > 0.2))
+        if (!underDeck(u, v, x, z, y > 0.2))
           indices.push(index - 2, index - 1, index, index, index - 1, index + 1)
       }
       for (const side of [-0.5, 0.5]) {
-        const d = offset + width * side
-        positions.push(
-          x - d * Math.sin(angle),
-          y + (typeof raised === 'function' ? raised(x, z) : raised ? elevation(z) : 0),
-          z + d * Math.cos(angle),
-        )
+        const d = offset + width * side * (foot && forest(x, z) ? 0.65 : 1)
+        positions.push(x - d * Math.sin(angle), y, z + d * Math.cos(angle))
         colors.push(color.r, color.g, color.b)
       }
     }
     return length
   }
   const details = new Batch()
-  for (const [w, p] of data.roads) {
+  for (const [width, raw] of data.roads) {
+    const p = raw
+    const highway = width === 11 || width === 6 ? new Path(p) : null
+    const n = highway ? lanesAt(highway, width === 11 ? 20 : 21, highway.length / 2, 0) : 0
+    if (n) continue
+    const w = width
     // The below-grade OSM pedestrian ways have their own pavement and stairs in the arcade.
     if (
       w === 3 &&
@@ -126,51 +135,21 @@ function ribbons(scene, data, getTile) {
     )
       continue
     if (w === 1.65 && p[0][0] === -97.5 && p[0][1] === 92.4) continue
-    const flyover = (w === 8 || w === 9) && p.some(([x, z]) => x > 2390 && x < 2740 && z > -1950 && z < -1660)
-    const ramp =
-      w === 6 &&
-      p.some(
-        ([x, z]) =>
-          x > 2420 && x < 2600 && z > -2030 && z < -1610 && Math.abs(x - 2510 + (z + 1823) * 0.28) < 26,
-      )
-    if (flyover || ramp) {
-      const road = new Path(p)
-      const dense = []
-      const lift = (x, z) =>
-        ramp ? elevation(z) : 8.44 * clamp((174 - Math.abs(z + 1823 - (x - 2510) * 0.23)) / 139, 0, 1)
-      for (let d = 0; d < road.length; d += 4) {
-        const { x, z, angle } = road.at(d)
-        const height = lift(x, z)
-        dense.push([x, z])
-        if (height < 0.1) continue
-        details.box(0x878d86, x, height - 0.51, z, 4.35, 1.08, w + 1.35, angle)
-        if (Math.abs(z + 1823 - (x - 2510) * 0.23) > 24)
-          details.box(0x7d994d, x, height * 0.5 - 0.64, z, 4.38, height, w + 1, angle)
-        for (const side of [-1, 1]) {
-          const point = road.at(d, side * (w * 0.5 + 0.43))
-          details.box(0xb9c7bc, point.x, height + 1.1, point.z, 4.2, 0.26, 0.23, angle)
-          details.box(0x667882, point.x, height + 0.68, point.z, 0.16, 1.08, 0.16, angle)
-        }
-      }
-      dense.push(p.at(-1))
-      strip(dense, w + 1.55, 0.105, 0xc0ad95, 0, lift)
-      strip(dense, w, 0.16, 0x697381, 0, lift)
-      if (ramp) {
-        for (const side of [-1, 1]) strip(dense, 0.15, 0.18, 0xfffcde, 2.4 * side, lift)
-      } else strip(dense, 0.16, 0.18, 0xfffcde, 0, lift)
-    } else if (w < 0) strip(p, -w, 0.095, 0x358e9d)
+    if (w < 0) strip(p, -w, 0.095, 0x358e9d)
     else {
-      strip(p, w + 1.6, 0.105, 0xe4d2b2)
+      strip(p, w + 1.6, 0.105, 0xe4d2b2, 0, w === 1.65 || w === 3)
       strip(
         p,
         w,
         0.13 + w * 0.003,
         w === 2 ? 0xbb664d : w === 3 || w === 1.65 ? 0xcfac8c : w < 7 ? 0x8c8a83 : 0x6a7280,
+        0,
+        w === 1.65 || w === 3,
       )
     }
   }
   for (const [mode, points] of data.streets) {
-    if (mode === 'voet') strip(points, 1.64, 0.125, 0xd3c2a8)
+    if (mode === 'voet') strip(points, 1.64, 0.125, 0xd3c2a8, 0, true)
     if (mode === 'winkel') strip(points, 8.35, 0.116, 0xd2ac8f)
   }
   for (const p of data.rail) {
@@ -182,6 +161,16 @@ function ribbons(scene, data, getTile) {
     const route = new Path(p)
     for (let i = 0.43; i < length; i += 0.93) {
       const { x, z, angle } = route.at(i)
+      if (tunnelZone(x, z, 2)) {
+        // The map ribbons are painted before the concrete roof. Add physical track over the deck.
+        const b = getTile(x, z).basic
+        b.box(0x81796f, x, 0.214, z, 1.04, 0.061, 4.07, angle)
+        for (const side of [-1, 1]) {
+          const q = route.at(i, 0.89 * side)
+          b.box(0x41494e, q.x, 0.319, q.z, 0.98, 0.097, 0.19, angle)
+          b.box(0xd3cbbd, q.x, 0.373, q.z, 0.98, 0.025, 0.11, angle)
+        }
+      }
       getTile(x, z).basic.box(0x5e493e, x, 0.266, z, 0.27, 0.068, 2.77, angle)
     }
   }
@@ -198,45 +187,6 @@ function ribbons(scene, data, getTile) {
       details.box(0x607777, x, 8.1, z, 0.41, 0.42, 15.2, angle)
     }
   }
-  for (const route of data.a28) {
-    const path = new Path(route)
-    const p = []
-    for (let d = 0; d < path.length; d += 4) {
-      const point = path.at(d)
-      p.push([point.x, point.z])
-    }
-    p.push(route.at(-1))
-    strip(p, 15.2, 0.26, 0xc3b8a5, 0, true)
-    strip(p, 13.8, 0.31, 0x525b69, 0, true)
-    for (const sign of [-1, 1]) strip(p, 0.24, 0.34, 0xffffed, sign * 5.9, true)
-    for (let i = 0; i < path.length; i += 12) {
-      for (const d of [-2, 2]) {
-        const { x, z, angle } = path.at(i, d)
-        details.box(0xfff9dc, x, 0.36 + elevation(z), z, 4, 0.075, 0.22, angle)
-      }
-      for (const side of [-1, 1]) {
-        const { x, z, angle } = path.at(i, side * 7.15)
-        const height = elevation(z)
-        details.box(0xc3cbd1, x, 0.99 + height, z, 12.1, 0.38, 0.26, angle)
-        details.box(0x637886, x, 0.62 + height, z, 0.22, 0.85, 0.23, angle)
-      }
-      const { x, z, angle } = path.at(i)
-      const height = elevation(z)
-      if (i % 48 === 0 && x > 2120 && x < 2920) {
-        const pole = path.at(i, 7.55),
-          arm = path.at(i, 6.1),
-          lamp = path.at(i, 4.65)
-        details.add('pillar', 0x536571, pole.x, height + 5.25, pole.z, 0.27, 10.43, 0.27)
-        details.box(0x536571, arm.x, height + 10.42, arm.z, 0.22, 0.21, 3.2, angle)
-        details.box(0xfff0b8, lamp.x, height + 10.25, lamp.z, 0.66, 0.29, 1.35, angle)
-      }
-      if (height > 0.05) {
-        details.box(0x939ca3, x, height - 0.95, z, 12.3, 1.3, 15, angle)
-        if (Math.abs(z + 1823) > 36)
-          details.box(0x9ab272, x, height / 2 - 1.08, z, 12.25, height, 14.8, angle)
-      }
-    }
-  }
   details.finish(scene)
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
@@ -249,6 +199,16 @@ function ribbons(scene, data, getTile) {
   scene.add(mesh)
 }
 
+// Dominant wall and roof colours from the detailed model meshes.
+const housePalette = {
+  huis0: [0xbd6343, 0xba472e],
+  huis1: [0xe5a464, 0x43586a],
+  huis2: [0xa24532, 0xa83e26],
+  huis3: [0xf0d7aa, 0xd66939],
+  rijwoning0: [0xbd6144, 0xb84b2f],
+  rijwoning2: [0xcf9061, 0x596675],
+  rijwoning1: [0x815044, 0x3a4b5a],
+}
 export function town(
   tile,
   values,
@@ -260,32 +220,42 @@ export function town(
   const [x, z, w, d, a, levels, roofType] = values
   if (x > -970 && x < -720 && z > -84 && z < 2 && w > 40) return
   const house = roofType == null ? w < 15 && d < 32 && levels <= 10 : roofType > 0
-  const ridge = levels || (house ? 8.4 + random() * 2.9 : Math.min(24, 5.5 + w * 0.32 + random() * 5))
+  const ridge =
+    levels || (house ? 8.4 + random() * 2.9 : Math.min(12, 5.5 + Math.min(w, d) * 0.19 + random() * 2))
   const h = house ? ridge * 0.67 : ridge
   const historic = roofType === 2 || Math.hypot(x - cx, z - cz) < radius
   const style =
-    !historic && w < 10 && d < 21
-      ? choose(['rijwoning0', 'rijwoning1', 'rijwoning2', 'huis0', 'rijwoning0'])
-      : historic && random() < 0.45
-        ? 'huis2'
-        : choose(['huis0', 'huis1', 'huis3'])
+    values.terraced && !historic
+      ? choose(['rijwoning0', 'rijwoning1', 'rijwoning2'])
+      : !historic && w < 10 && d < 21
+        ? choose(['rijwoning0', 'rijwoning1', 'rijwoning2', 'huis0', 'rijwoning0'])
+        : historic && random() < 0.45
+          ? 'huis2'
+          : choose(['huis0', 'huis1', 'huis3'])
   const facade =
     material === 'glass' || material === 'metal'
       ? 0x628293
       : material === 'brick' || material === 'masonry' || historic
         ? choose([0xbf7151, 0x964932, 0xb96849, 0x99533f])
         : choose([0xaf6247, 0xd1936e, 0xe1d0ac, 0xe2d6c6, 0x668d9a, 0x628293])
-  const residential = house ? choose(walls) : null
-  const wall = material ? facade : (residential ?? facade)
-  const roof = choose(house ? roofs : [0x65768a, 0x84949b, 0xa8533e, 0x47566b])
-  if (historic) tile.basic.box(0xcab29c, x, 0.018, z, w + 2.46, 0.094, d + 5.52, a)
-  const g = house ? tile.simple : tile.basic
-  g.box(wall, x, h * 0.5, z, w, h, d, a, officeMaterial)
+  // Keep the random sequence stable for the following lots.
   if (house) {
-    if (style.startsWith('rij')) g.add('roof', roof, x, h, z, d + 0.5, ridge - h, w + 0.18, a + Math.PI / 2)
+    random()
+    random()
+  }
+  const [wall, roof] = house
+    ? housePalette[style]
+    : [facade, choose([0x65768a, 0x84949b, 0xa8533e, 0x47566b])]
+  if (historic) tile.basic.box(0xcab29c, x, 0.018, z, w + 2.46, 0.094, d + 5.52, a)
+  function shell(g, far) {
+    g.box(wall, x, h * 0.5, z, w, h, d, a, far ? undefined : officeMaterial)
+    if (!house) g.box(roof, x, h + 0.34, z, w + 0.42, 0.72, d + 0.42, a)
+    else if (style.startsWith('rij'))
+      g.add('roof', roof, x, h, z, d + 0.5, ridge - h, w + 0.18, a + Math.PI / 2)
     else g.add('roof', roof, x, h, z, w + 0.5, ridge - h, d + 0.55, a)
-  } else g.box(roof, x, h + 0.34, z, w + 0.42, 0.72, d + 0.42, a)
-  tile.far.box(roof, x, h * 0.49, z, w, h, d, a)
+  }
+  shell(house ? tile.simple : tile.basic, false)
+  if (tile.low) shell(tile.far, true)
   tile.buildings.push({ x, z, w, d, a, h, house, style, ridge })
 }
 export function detail(tile) {
@@ -306,6 +276,32 @@ export function detail(tile) {
         color === glass && Math.sin(x + z + y) > 0.35 ? windowGlass : undefined,
       )
     const glass = choose([0x365568, 0x497188, 0x344964, 0x437188, 0x567985])
+    if ((house || traditional) && w >= 4 && d >= 5 && h >= 2.6) {
+      for (const side of [-1, 1]) {
+        const dx = x + c * side * (w * 0.5 + 0.7),
+          dz = z + s * side * (w * 0.5 + 0.7)
+        if (
+          tile.buildings.some((o) => {
+            if ((o.x === x && o.z === z) || Math.abs(dx - o.x) > 35 || Math.abs(dz - o.z) > 35) return false
+            const u = dx - o.x,
+              v = dz - o.z
+            return (
+              Math.abs(u * Math.cos(o.a) + v * Math.sin(o.a)) < o.w * 0.5 + 1 &&
+              Math.abs(v * Math.cos(o.a) - u * Math.sin(o.a)) < o.d * 0.5 + 1
+            )
+          })
+        )
+          continue
+        const floors = Math.max(1, Math.round(h / 3.3))
+        for (let j = 0; j < floors; j++)
+          for (const v of [-d * 0.23, d * 0.23]) {
+            const y = (h * (j + 0.53)) / floors
+            local(0xede4cc, side * (w * 0.5 + 0.03), y, v, 0.12, 1.52, 1.28)
+            local(glass, side * (w * 0.5 + 0.11), y, v, 0.07, 1.3, 1.08)
+            local(0xffefd7, side * (w * 0.5 + 0.16), y + 0.32, v, 0.06, 0.065, 1.12)
+          }
+      }
+    }
     if (traditional) {
       historicWindows(b, { w, d, h, village }, local)
       continue
@@ -320,7 +316,7 @@ export function detail(tile) {
       }
       b.add(style, 0xffffff, x, 0, z, w, ridge, d, a, painted)
     } else {
-      const floors = Math.max(1, Math.round(h / 3.42))
+      const floors = Math.max(1, Math.round(h / 3.75))
       const size = Math.min(1.25, w / 5.6)
       const floorHeight = h / floors
       for (const sign of [-1, 1]) {
@@ -376,7 +372,7 @@ export function buildWorld(scene, data, inventory) {
   const sites = buildPlaces(scene, inventory)
   landscape(scene, data)
   landmarks(scene)
-  portals(scene)
+  portals(scene, data.roads)
   const tiles = new Map()
   function getTile(x, z) {
     const tx = Math.floor(x / 160) * 160 + 80,
@@ -406,16 +402,81 @@ export function buildWorld(scene, data, inventory) {
     .filter(([, , name]) => name === 'Eemhuis' || name === 'Prodentfabriek')
     .map(([id]) => id)
   const protectedIds = new Set([...custom, ...sites.replaced, ...data.moorings, ...exceptions])
+  alignHomes(
+    data.blocks,
+    data.roads.filter(([w]) => w >= 4 && w < 11).map(([, p]) => p),
+  )
+  const misplaced = data.blocks.flatMap(([x, z, w, d], id) =>
+    onBridge(x, z, w, d) || districtTerrain(cellKey(x, z)).mask?.some((r) => inside(x, z, r)) ? [id] : [],
+  )
+  for (const id of misplaced) protectedIds.add(id)
   const replaced = coreReplacements(data)
+  const coreData = {}
+  for (let i = -3; i <= 5; i++)
+    for (let j = -4; j <= 1; j++) {
+      const region = survey(i + ',' + j)
+      for (const row of region.sights || []) (coreData.sights ??= []).push(row)
+      for (const name of [
+        'chain',
+        'showroom',
+        'shop',
+        'mall',
+        'sport',
+        'visitor',
+        'fuel',
+        'kas',
+        'bedrijf',
+      ]) {
+        for (const row of region[name] || []) {
+          const [x, z] = row
+          if (x > -2180 && x < 5320 && z > -3840 && z < 1670) (coreData[name] ??= []).push(row)
+        }
+      }
+    }
+  afas(getTile(2417, 1341))
+  data.blocks.forEach(([x, z], i) => {
+    if (Math.hypot(x - 2417.5, z - 1340.8) < 3) replaced.add(i)
+  })
+  const remove = new Set(protectedIds)
+  surveyedSites(coreData, getTile, data.blocks, remove, true)
+  facilities(
+    'home',
+    coreData,
+    data.blocks,
+    getTile,
+    remove,
+    roofs,
+    data.roads.map(([, p]) => new Path(p)),
+  )
+  for (const id of remove) if (!protectedIds.has(id)) replaced.add(id)
+  infill(survey('home'), getTile, true, (x, z) => sites.occupied(x, z) || atHall(x, z))
   for (const id of replaced) protectedIds.add(id)
+  const register = heritageAt('home')
+  const hospital = data.footprints.find((r) => r[2] === 'Sint Pieters en Bloklands Gasthuis')[0]
+  protectedIds.add(hospital)
+  landmark(getTile(-150, -270), 'town')
+  landmark(getTile(-130, -420), 'gas')
+  flag(getTile(-150, -270).basic, -199, -299, 0)
   const traits = coreServices(data, getTile, protectedIds, roofs)
+  for (const [id, bits] of register) {
+    const info = (traits[id] ??= {})
+    if (bits & 1) info.historic = true
+    if (bits & 2) info.kind = 9
+  }
   const precise = civicBuildings(roofs, getTile, data.blocks, protectedIds, traits, true)
+  precise.add(hospital)
+  for (const id of misplaced) precise.add(id)
   for (const id of replaced) precise.add(id)
   for (const id of extraData('home').b || []) if (protectedIds.has(id)) precise.add(id)
   for (const id of extraData('home').i || []) if (protectedIds.has(id)) precise.add(id)
   const shapes = cityBlocks(
     scene,
-    { ...data, footprints: data.footprints.filter(([id]) => !precise.has(id)) },
+    {
+      ...data,
+      footprints: data.footprints
+        .filter(([id]) => !precise.has(id))
+        .map((r) => (register.get(r[0]) & 1 && !r[2] ? [r[0], r[1], 'Historisch', 'brick'] : r)),
+    },
     getTile,
   )
   for (const id of precise) shapes.add(id)
@@ -431,6 +492,12 @@ export function buildWorld(scene, data, inventory) {
     data.blocks,
     data.land.filter(([k]) => k === 0).map(([, p]) => [p]),
     [...data.roads.map(([w, p]) => [30, p, Math.abs(w)]), ...data.rail.map((p) => [40, p, 5])],
+  )
+  pondLife(
+    data.land.filter(([k]) => k === 0).map(([, p]) => [p]),
+    getTile,
+    generator(713),
+    420,
   )
   const preferred = new Map(data.gardens)
   for (const [id, row] of data.blocks.entries()) {
@@ -465,7 +532,7 @@ export function buildWorld(scene, data, inventory) {
     }
   const onPitch = pitchMask(fields)
   for (const [x, z] of data.trees) {
-    if (onPitch(x, z)) continue
+    if (tunnelZone(x, z, 2.1) || onPitch(x, z) || atHall(x, z)) continue
     if (sites.occupied(x, z)) continue
     if (Math.abs(x + 121) < 25 && Math.abs(z + 553) < 26) continue
     const { basic: ground, simple: basic, far, groves } = getTile(x, z)
@@ -481,29 +548,45 @@ export function buildWorld(scene, data, inventory) {
       basic.add('ball', col, x - w * 0.32, h * 0.64, z - w * 0.17, w * 0.65, h * 0.5, w * 0.66)
     }
     ground.add('disc', 0x284432, x + 0.5, 0.18, z, w * 1.14, 1, w * 0.88, 0, shade)
-    if (random() < 0.62) far.add('pine', col, x, h * 0.5, z, w, h, w)
+    random()
+    far.add('pine', col, x, h * 0.5, z, w, h, w)
   }
   for (const tile of tiles.values()) {
+    gardenBirds(tile)
     finishGardens(tile)
     tile.basic.finish(tile.group)
     gardens(tile, tile.simple, true)
     tile.simple.finish(tile.medium)
     tile.group.add(tile.medium)
     tile.far.finish(tile.low, false)
+    tile.trees = tile.low.children.filter((o) => o.userData.kind === 'pine')
     scene.add(tile.group, tile.low)
   }
-  return (x, z, dist, uploadRadius = Infinity) => {
+  return (x, z, dist, uploadRadius = Infinity, treeFraction = 0.62) => {
     sites.update(x, z, dist)
+    const now = performance.now(),
+      deadline = now + 4
+    let built = false
     for (const tile of tiles.values()) {
       const r = Math.hypot(x - tile.x, z - tile.z)
-      const near = r < uploadRadius && r < Math.max(930, Math.min(2150, dist * 1.19)) && dist < 4200
+      const near =
+        r < uploadRadius &&
+        r < Math.max(930, Math.min(2150, dist * 1.19)) &&
+        dist < 4400 - r * 0.27 + (tile.group.visible ? 120 : 0)
       tile.group.visible = near
+      updateBirds(tile, now / 1000, near && r < 650 && dist < 1200)
       tile.low.visible = !near && r < Math.max(1600, dist * 1.5)
-      const close =
-        near && r < (tile.detail?.visible ? 456 : 425) && dist < (tile.detail?.visible ? 1090 : 1010)
-      tile.medium.visible = !close
-      if (close && !tile.detail) detail(tile)
-      if (tile.detail) tile.detail.visible = close
+      let close = near && streetDetail(r, dist, tile.detail?.visible)
+      if (close && !tile.detail) {
+        if (built && performance.now() >= deadline) close = false
+        else {
+          detail(tile)
+          built = true
+        }
+      }
+      if (tile.low.visible)
+        for (const trees of tile.trees) trees.count = Math.ceil(trees.instanceMatrix.count * treeFraction)
+      switchDetail(tile, close, now)
     }
   }
 }

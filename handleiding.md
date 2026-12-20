@@ -63,7 +63,7 @@ Met **Cartoon** linksonder kies je 1× tot 4×. De kaart onthoudt de instelling.
 
 ## Extensie en databronnen
 
-1. Open in Chrome `chrome://extensions` of in Edge `edge://extensions`. Zet de ontwikkelaarsmodus aan en kies **Uitgepakte extensie laden**. Selecteer de map `browser-extensie`. Bij een bestaande installatie uit dezelfde map volstaat **Opnieuw laden** bij Nederland3D. Controleer extensieversie 1.6.1. Vernieuw daarna de geopende kaart met **Ctrl+R**. Bij volgende updates kun je hiervoor ook **Kaart vernieuwen** kiezen op de kaart. Laat de extensie geïnstalleerd om je lokale instellingen en Garmin-cache te behouden.
+1. Open in Chrome `chrome://extensions` of in Edge `edge://extensions`. Zet de ontwikkelaarsmodus aan en kies **Uitgepakte extensie laden**. Selecteer de map `browser-extensie`. Bij een bestaande installatie uit dezelfde map volstaat **Opnieuw laden** bij Nederland3D. Controleer extensieversie 1.6.2. Vernieuw daarna de geopende kaart met **Ctrl+R**. Bij volgende updates kun je hiervoor ook **Kaart vernieuwen** kiezen op de kaart. Laat de extensie geïnstalleerd om je lokale instellingen en Garmin-cache te behouden.
 2. Sta bij de details toegang tot bestands-URL’s toe. Open de lokale HTML opnieuw. De bestandsnaam moet beginnen met `Nederland3D` en eindigen op `.html`.
 3. Open de schuifregelaars rechtsboven. Vink de gewenste bronnen aan. De knop **Volg aangevinkte bronnen** start de verbinding. Tijdens het volgen heet de knop **Simuleer alles**. De browser onthoudt deze voorkeur per bestand waar lokale opslag beschikbaar is. Bij de eerste start met extensie zijn OVapi, NDW, Open Waters en NS geselecteerd.
 4. Voor NS heb je een eigen sleutel uit het [NS API-portaal](https://apiportal.ns.nl/) nodig met toegang tot voertuigposities en Reisinformatie (ritten en stationsborden). Open **Instellingen → Garmin en NS** en scroll naar **Treinen**. Vul de sleutel in of kies een lokaal tekstbestand met `NS_API_KEY=...`. De extensie controleert de waarde en bewaart alleen de NS-sleutel in `chrome.storage.local`, afgeschermd voor contentscripts, zonder extra versleuteling. Gebruik een vertrouwd profiel. Verwijder de sleutel met **Sleutel wissen**. Bewaar sleutelbestanden buiten de repository. De kaart ontvangt geen sleutel.
@@ -280,3 +280,45 @@ npm run build
 [atelier.py](models/atelier.py) genereert de oorspronkelijke modellen vanuit Blender Python. Het uitvoeren daarvan **overschrijft** het bewerkte Blender-bestand en de geëxporteerde geometrie. Bewaar eigen wijzigingen eerst apart.
 
 Ontwikkelen kan met Node.js 22 of nieuwer. Voer `npm ci` uit en daarna `npm run build` om de vier HTML-bestanden en de mappen `live-kaart` en `sim-kaart` te maken. Voer vervolgens `npm test` uit om de koppeling met de kaart, de geometrie, gebundelde data en verkeersverwerking te controleren. De bundel bevat de licenties van Three.js, fflate en Nunito. Wijzigingen in de extensie vereisen opnieuw laden via het extensiemenu.
+
+### Gebouwen en natuurgebieden
+
+De kaart gebruikt beschikbare hoogtes en bouwlagen van OpenStreetMap. Voor grote panden zonder deze gegevens schat de kaart de hoogte op basis van het gebouwtype. Het aantal rijen ramen blijft dan een benadering. De landelijke monumentenindex koppelt punten uit het Rijksmonumentenregister aan gebouwen in de buurt. Een complex kan uit meerdere gebouwen bestaan. De gemeentehuizen omvatten ook historische raadhuizen.
+
+De modellen van het stadhuis en het Sint Pieters en Bloklands Gasthuis in Amersfoort en van Fort Pampus gebruiken dakvlakken uit [3DBAG](https://3dbag.nl/) van TU Delft en 3DGI. De geveldetails zijn gestileerd. De index gebruikt gegevens van de [Rijksdienst voor het Cultureel Erfgoed](https://monumentenregister.cultureelerfgoed.nl/). Het stadhuis heeft een BAG-contour via het Kadaster en PDOK. De aanvullende ligging en kenmerken van forten, windmolens en gebouwen komen uit OpenStreetMap. Ontbrekende turbineafmetingen worden geschat.
+
+De aanvullende gegevens worden lokaal voorbereid. Gebruik voor alle bewerkingen dezelfde kaartuitsnede en dezelfde volgorde van gebouwen. De gewone HTML-build gebruikt de voorbereide bestanden uit `data` zonder deze downloads.
+
+- Laat `tools/erfgoedbron.py` het Nederlandse osm.pbf-bestand omzetten naar `heritage.jsonl` in een werkmap buiten Git. Voer `tools/monumentbron.py`, `tools/monumenten.py` en `tools/kazematten.py` achtereenvolgens uit met die werkmap als argument.
+- Geef `tools/bouwlagenindex.py` de map met `houses.ndjson` en `blocks.bin` van de kaartproductie.
+- Geef `tools/wetland.py` de map met `gebieden.jsonl`. De dieren zijn simulaties op geschikte plekken binnen de kaart. De aantallen geven geen tellingen weer.
+
+
+## Zoomen en beeldkwaliteit
+
+Wijs met de muis een plek aan en scroll. Bij het volgen van een rit blijft de camera de rit volgen. Boven de horizon zoom je rond het midden van het beeld. Met **Instellingen → Beeldkwaliteit** kies je Zuinig, Standaard of Hoog. De keuze blijft in deze browser bewaard. Zuinig verlaagt de schermresolutie op schermen met een hoge pixeldichtheid en gebruikt lichtere schaduwen en minder verre bomen.
+
+## Een rondvlucht maken
+
+1. Open **Verkennen → Rondvlucht**. Kies het huidige uitzicht of een eerder opgeslagen favoriet en klik op **Toevoegen**.
+2. Sluit Verkennen, verplaats de kaart en voeg een volgend uitzicht toe. Gebruik de pijlen om de volgorde te veranderen. Je kunt 2 tot 16 uitzichten combineren.
+3. Kies 2 tot 90 seconden per traject. Klik op **Start vlucht**. Onderweg kun je de vlucht onderbreken, hervatten of stoppen. Zelf slepen of zoomen stopt de vlucht.
+4. Met **Kopieer vluchtlink** deel je de camerastanden, de lichtstanden en de duur. De ontvanger ziet dus de gekozen locaties. Favorietnamen, Garmin-tracks en sleutels blijven buiten de link. De link opent de simulatie op GitHub Pages. Lokaal kun je het gedeelte vanaf het hekje achter de URL van je eigen kaart plakken.
+
+## Een kaartfout vastleggen
+
+Kies **Instellingen → Kopieer foutlocatie** en plak de tekst bij een melding. Je krijgt een link naar het uitzicht met daarnaast de kaartversie, het detailniveau en de weergave-instellingen. De knop verstuurt zelf niets.
+
+Bij `npm run build` schrijft de landelijke controle `kaartcontrole.md` in de hoofdmap. De controle vergelijkt steekproeven op woningcontouren met brugdekken, zoekt tegenover elkaar liggende losse fietspadeinden op 2 tot 9 meter en toetst drie punten per tunnel aan de verkeersweergave. Een signaal is een aanleiding om de locatie te bekijken. De links verwijzen naar de gepubliceerde simulatie.
+
+Voor nieuwe referentiebeelden kun je in een omgeving met Python, Playwright en Chrome `python tools/kaartbeelden.py` draaien. Geef eventueel een andere uitvoermap als argument om de bestaande beelden te bewaren. De controle opent lokaal de simulatie zonder internet met vast daglicht en een stilgezette simulatieklok.
+
+## Binnensteden, buitengebied en kust
+
+In **Verkennen** vind je onder meer Muurhuizen, Assen, het AFAS Theater, Antilopen, Batavia Stad, de Pier, De Slufter en het Aquaduct Veluwemeer. Zoom in voor de gevels, kaskappen, gewasrijen en dieren.
+
+- De aanvullende panden en dakvlakken in de onderzochte stadscentra zijn afgeleid van [3DBAG](https://3dbag.nl/) van TU Delft en 3DGI ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). De [koepel in Leusden](https://www.nationalestaalprijs.nl/project/afas-dome) en [SkyView op de Pier](https://www.dutchwheels.com/en/portfolio/skyview-de-pier-scheveningen) hebben eigen, gestileerde modellen.
+- De gewasgroepen komen uit [RVO BRP Gewaspercelen 2025 via PDOK](https://www.pdok.nl/-/brp-gewaspercelen-2025-definitief). De kaart vereenvoudigt percelen groter dan 1.200 m². Grasland is lichtgroen, mais donkergroen, graan goudgeel, aardappelen olijfgroen, bieten groen en uien grijsgroen. De kleuren tonen het geregistreerde gebruik in 2025. De plaatsing van vee, kippen en uitlopen is een simulatie.
+- Winkels, tankstations, sportvoorzieningen, kassen, rustpunten, bezoekerscentra, havens en vogelkijkplekken volgen de beschikbare gegevens van [OpenStreetMap](https://www.openstreetmap.org/copyright). De koppeling aan gevels en de inrichting van terreinen zijn benaderingen. Vogelsoorten zijn gebiedsgebonden waar informatie beschikbaar is, bijvoorbeeld bij [De Slufter](https://www.npduinenvantexel.nl/4983/zien/de-slufter). Aantallen, vliegroutes, vissersboten en zeehonden zijn gesimuleerd.
+
+Voor het bijwerken van de regionale kaartlaag gebruiken de scripts in `tools` dezelfde werkmap als argument. `centrumbron.py` en `centrumaanvulling.py` koppelen de gebouwmetingen aan de pandindex. `voorzieningenbron.py` en `voorzieningenindex.py` verwerken de Nederlandse OSM-uitvoer. `gewas.py` leest het BRP-bestand. `regiokaart.py` combineert de drie resultaten per vierkante kilometer in `kaart/regio.js`. De gewone build gebruikt dit voorbereide bestand en heeft geen verbinding met de brondiensten nodig.
