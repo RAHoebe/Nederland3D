@@ -32,6 +32,37 @@ export function transportModels() {
     glass = 0x1d526c,
     red = 0xe34430
   geometries.band = new T.TorusGeometry(0.35, 0.052, 6, 14)
+  for (const nets of [false, true])
+    model(nets ? 'kotterNet' : 'kotter', (f) => {
+      f(0x134564, 0, 0.92, 0, 23, 2.1, 6.6, 0, 0, 'ball')
+      f(0x9a6e46, 0, 1.56, 0, 19, 0.4, 5.7)
+      f(white, -4, 2.84, 0, 6, 2.38, 4.7)
+      f(glass, -4, 4.51, 0, 5.82, 1.1, 4.53)
+      f(white, -4, 5.19, 0, 6.32, 0.27, 4.95)
+      for (const s of [-1, 1]) {
+        f(0xe9a332, 3, 5, s * 2.35, 0.2, 6.78, 0.2)
+        if (!nets) continue
+        for (let i = 0; i <= 17; i++) {
+          const x = -1.2 + i * 0.49,
+            h = 2.2 + 1.9 * Math.sin((i * Math.PI) / 17)
+          f(0x306657, x, 6.6 - h / 2, s * 2.48, 0.085, h, 0.085)
+          for (let j = 0; j <= 6; j++)
+            f(
+              0x498773,
+              x,
+              6.6 - (j * h) / 6,
+              s * 2.48,
+              0.55,
+              0.064,
+              0.06,
+              0,
+              (-0.31 * Math.cos((i * Math.PI) / 17) * j) / 6,
+            )
+          if (i % 3 === 0) f(0xff7822, x, 6.66, s * 2.48, 0.34, 0.34, 0.34, 0, 0, 'ball')
+        }
+      }
+      f(0xe9a332, 3, 8.35, 0, 0.21, 0.23, 5)
+    })
   model('fietsMTB', (f) => {
     for (const s of [-1, 1]) {
       f(rubber, 0.63 * s, 0.395, 0, 1, 1, 1, 0, 0, 'band')

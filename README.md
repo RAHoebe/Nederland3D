@@ -6,6 +6,12 @@ De demo laadt kaartdetails per gebied en simuleert het verkeer. Gebruik een desk
 
 [![Naarden-Vesting met de stervormige wallen en dubbele vestinggracht](naarden-vesting.jpg)](https://rahoebe.github.io/Nederland3D/#view=52.2966493,5.1632829,2615.02,-11.459,65.89,3,42&light=day)
 
+## Nieuw in [1.10.0](https://github.com/RAHoebe/Nederland3D/releases/tag/v1.10.0)
+
+Wissel naast de dag- en nachtknop van seizoen. Volg een trein over de [Utrechtse spoorbruggen](https://rahoebe.github.io/Nederland3D/#view=52.1106348,5.0782782,565.634,-13.751,28.877,3,42&light=day), bekijk de [woonboten aan de Vecht](https://rahoebe.github.io/Nederland3D/#view=52.11787,5.0918,89,-40,32,3,42&light=day) of vlieg langs de [twee Tacitusbruggen](https://rahoebe.github.io/Nederland3D/#view=51.8850941,5.7388175,261.896,-25.669,12.834,3,42&light=day). De kaart bevat ook meer details op sportvelden, in attractieparken en op het water.
+
+[19 locaties met uitleg en brongegevens](kaartlocaties.md) · [Controle van wegen en rijstroken](wegcontrole.md) · [Wat er verder is veranderd](release-notes.md#1100)
+
 ## Spring naar een uitzicht
 
 [Naarden-Vesting](https://rahoebe.github.io/Nederland3D/#view=52.2966493,5.1632829,2615.02,-11.459,65.89,3,42&light=day) · [Giraffen in DierenPark Amersfoort](https://rahoebe.github.io/Nederland3D/#view=52.1494345,5.3435541,47,-98.549,21.772,3,43) · [Koppelpoort in de schemering](https://rahoebe.github.io/Nederland3D/#view=52.1589699,5.3852318,86,-132.926,15.47&light=twilight) · [Giethoorn](https://rahoebe.github.io/Nederland3D/#view=52.7229045,6.0900542,186,62.452,28.075,4) · [Schiphol](https://rahoebe.github.io/Nederland3D/#view=52.3137016,4.7615433,930,20.054,42.399) · [Circuit Zandvoort](https://rahoebe.github.io/Nederland3D/#view=52.3881512,4.5425312,1515,5.73,60.161) · [Vesting Bourtange](https://rahoebe.github.io/Nederland3D/#view=53.0067096,7.1920855,820,7.448,67.609) · [Fort bij Nigtevecht](https://rahoebe.github.io/Nederland3D/#view=52.2753804,5.0171476,239,-144.958,40.68,3,43) · [Rijnbrug bij Rhenen](https://rahoebe.github.io/Nederland3D/#view=51.9524093,5.5763029,343,75.057,13.751,10)

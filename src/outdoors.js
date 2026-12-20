@@ -1,3 +1,4 @@
+import { quietCoast, nearEntrance } from './coast.js'
 import { swingSet } from './rides.js'
 import { fit } from './cartoon.js'
 import * as T from 'three'
@@ -123,31 +124,59 @@ function swimmer(x, z, a, phase) {
     550,
   )
 }
-export function shoreLife(segments, features, tx, tz, wildlife) {
+export function shoreLife(segments, features, tx, tz, wildlife, part, blocks = []) {
   if (!segments?.length) return
   const sand = features.filter(([k, , , c]) => k === 15 || c === 0xf1dca6 || c === 0xf5dfaa)
   const beach = (x, z) => sand.some(([, p, h]) => inside(x, z, p) && !h?.some((r) => inside(x, z, r)))
-  if (!sand.length) return
+  const islands = tz < -105 && tx > -41 && tx < 70
+  if (!sand.length && !islands) return
   const rand = generator(34725 + tx * 38 + tz)
   let n = 0
+  const blankets = []
   for (const [[x, z], [u, v]] of segments) {
     const l = Math.hypot(u - x, v - z),
       a = Math.atan2(v - z, u - x),
       c = Math.cos(a),
       s = Math.sin(a)
-    for (let d = rand() * 22; d < l && n < 56; d += 18 + rand() * 19) {
+    for (let d = rand() * 6; d < l && n < 230; d += 4 + rand() * 6) {
       const X = x + d * c,
         Z = z + d * s
       if (Math.floor(X / 1000) !== tx || Math.floor(Z / 1000) !== tz) continue
       const side = onShore(X - 6 * s, Z + 6 * c) ? -1 : 1
       if (onShore(X - side * 8 * s, Z + side * 8 * c)) continue
-      if (![5, 15, 32, 55].some((r) => beach(X + side * r * s, Z - side * r * c))) continue
-      const kind = n++ % 4
+      // The Wadden dunes contain isolated patches tagged beach. Follow the
+      // seaward shoreline instead, keeping the inland dune crossings clear.
+      const north = islands && side * c < -0.5
+      if (!north && ![5, 15, 32, 55].some((r) => beach(X + side * r * s, Z - side * r * c))) continue
+      if (quietCoast(X, Z, true)) continue
+      const busy = nearEntrance(X, Z)
+      if (!busy && rand() > 0.07) continue
+      if (part)
+        for (let j = 0; j < (busy ? 4 : 1); j++) {
+          const depth = 7 + rand() * 36,
+            along = (rand() - 0.5) * 8
+          const u = X + side * depth * s + c * along,
+            v = Z - side * depth * c + s * along
+          if (
+            !onShore(u, v) ||
+            (!north && !beach(u, v)) ||
+            quietCoast(u, v, true) ||
+            (busy && !nearEntrance(u, v)) ||
+            blocks.some(([a, b, w, h]) => Math.hypot(u - a, v - b) < Math.hypot(w, h) / 2 + 2)
+          )
+            continue
+          if (blankets.some(([a, b]) => (u - a) ** 2 + (v - b) ** 2 < 12)) continue
+          blankets.push([u, v])
+          towel(part, u, v, rand, n + j)
+        }
+      const kind = (n++ + Math.floor(rand() * 4)) % 4
       const offset = side * (kind === 0 ? 1.8 : kind === 1 ? -6 - rand() * 19 : 5 + rand() * 12)
       const px = X - s * offset,
         pz = Z + c * offset
+      if (quietCoast(px, pz, true)) continue
       if (kind > 1 && onShore(px, pz)) continue
-      if (kind === 1 && !beach(px, pz)) continue
+      if (busy && !nearEntrance(px, pz)) continue
+      if (kind === 1 && (!onShore(px, pz) || (!north && !beach(px, pz)))) continue
       const actor =
         kind > 1
           ? swimmer(px, pz, a, n)
@@ -156,7 +185,7 @@ export function shoreLife(segments, features, tx, tz, wildlife) {
               pz,
               (root) => {
                 const batch = new Batch()
-                person(batch, 0, 0, 0, n, 0, false, 1, false, true)
+                person(batch, 0, 0, 0, Math.abs(Math.round(px + pz)), 0, false, 1, false, true)
                 batch.finish(root, false)
                 const legs = [-1, 1].map((side) => {
                   const leg = new T.Group(),
@@ -202,6 +231,7 @@ function beach(part, r, holes, water, rand, wildlife, clear) {
     const x = x0 + w * rand(),
       z = z0 + d * rand()
     if (
+      quietCoast(x, z, true) ||
       !inside(x, z, r) ||
       holes.some((p) => inside(x, z, p)) ||
       !clear(x, z) ||
@@ -210,34 +240,7 @@ function beach(part, r, holes, water, rand, wildlife, clear) {
     )
       continue
     chosen.push([x, z])
-    const b = part(x, z).basic,
-      a = rand() * 6.28,
-      skin = [0xda986d, 0xb67048, 0xf2bd8c][i % 3]
-    const f = (col, u, y, v, l, h, d, type = 'box') =>
-      b.add(
-        type,
-        col,
-        x + u * Math.cos(a) - v * Math.sin(a),
-        y,
-        z + u * Math.sin(a) + v * Math.cos(a),
-        l,
-        h,
-        d,
-        a,
-      )
-    f(beachColors[i % 5], 0, 0.123, 0, 2.13, 0.038, 1.08)
-    f(skin, 0.693, 0.28, 0, 0.329, 0.32, 0.316, 'ball')
-    f(skin, 0.157, 0.23, 0, 0.763, 0.196, 0.386, 'ball')
-    f(0x384867, -0.267, 0.236, 0, 0.372, 0.191, 0.431)
-    for (const s of [-1, 1]) {
-      f(skin, -0.62, 0.21, 0.122 * s, 0.612, 0.127, 0.144)
-      f(skin, 0.183, 0.212, 0.261 * s, 0.632, 0.149, 0.124)
-    }
-    if (i % 4 === 0) {
-      f(0xf7eed4, 0, 1.13, -1.23, 0.066, 2.1, 0.066, 'pillar')
-      f(beachColors[(i + 2) % 5], 0, 2.23, -1.23, 2.59, 0.88, 2.59, 'pine')
-      f(0xfff9e9, 0, 2.36, -1.23, 1.95, 0.704, 1.95, 'pine')
-    }
+    towel(part, x, z, rand, i)
     if (bathers >= 3 || i % 7 !== 0) continue
     for (let j = 0; j < 12; j++) {
       const u = x + Math.sin(j * 2.4) * (4 + j * 0.72),
@@ -318,7 +321,7 @@ export function outdoors(
     for (const row of local.s) if (row[6]) wildlife.push(match(row))
   }
   for (const [name, r, ...holes] of local.g || []) {
-    if (name === 'beach') beach(part, r, holes, water, rand, wildlife, clear)
+    if (name === 'beach' && !local.seaside) beach(part, r, holes, water, rand, wildlife, clear)
     if (name === 'wood' || name === 'scrub') {
       const X = r.map((p) => p[0]),
         Z = r.map((p) => p[1]),
@@ -499,5 +502,36 @@ function schammer(part, rings, rand, water, fields) {
     const b = part(x, z).basic
     if (rand() < 0.17) green(b, x, z, rand, rand() < 0.19)
     else b.add('ball', rand() > 0.5 ? 0x9dae49 : 0x84a042, x, 0.246, z, 1.8 + rand(), 0.63, 2.1)
+  }
+}
+
+function towel(part, x, z, rand, i) {
+  const b = part(x, z).basic,
+    a = rand() * 6.28,
+    skin = [0xda986d, 0xb67048, 0xf2bd8c][i % 3]
+  const f = (col, u, y, v, l, h, d, type = 'box') =>
+    b.add(
+      type,
+      col,
+      x + u * Math.cos(a) - v * Math.sin(a),
+      y,
+      z + u * Math.sin(a) + v * Math.cos(a),
+      l,
+      h,
+      d,
+      a,
+    )
+  f(beachColors[i % 5], 0, 0.123, 0, 2.13, 0.038, 1.08)
+  f(skin, 0.693, 0.28, 0, 0.329, 0.32, 0.316, 'ball')
+  f(skin, 0.157, 0.23, 0, 0.763, 0.196, 0.386, 'ball')
+  f(0x384867, -0.267, 0.236, 0, 0.372, 0.191, 0.431)
+  for (const s of [-1, 1]) {
+    f(skin, -0.62, 0.21, 0.122 * s, 0.612, 0.127, 0.144)
+    f(skin, 0.183, 0.212, 0.261 * s, 0.632, 0.149, 0.124)
+  }
+  if (i % 4 === 0) {
+    f(0xf7eed4, 0, 1.13, -1.23, 0.066, 2.1, 0.066, 'pillar')
+    f(beachColors[(i + 2) % 5], 0, 2.23, -1.23, 2.59, 0.88, 2.59, 'pine')
+    f(0xfff9e9, 0, 2.36, -1.23, 1.95, 0.704, 1.95, 'pine')
   }
 }

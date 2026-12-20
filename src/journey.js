@@ -1,16 +1,11 @@
 import { loadAsset } from './lazy.js'
-import { fadeRoute } from './routeFade.js'
-import { reliefScale } from './relief.js'
-import { bridgeLevel } from './bridges.js'
-import { Line2 } from 'three/addons/lines/Line2.js'
-import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
-import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import * as T from 'three'
 import { Batch, Path } from './geometry.js'
 import { departures, serviceDays, position, hhmm } from './services.js'
 import { elevationAt, lift } from './relief.js'
 const el = (id) => document.getElementById(id)
-function vessel() {
+import { carFerry, deck } from './leisureSites.js'
+function vessel(cars) {
   const g = new T.Group(),
     b = new Batch()
   for (let i = 0; i < 6; i++) {
@@ -34,6 +29,8 @@ function vessel() {
     b.box(0xfcf1df, 0, 4.87, s * 3.83, 20, 0.1, 0.1)
     for (let i = -9; i < 10; i += 2) b.box(0xfaf3dd, i, 4.56, s * 3.83, 0.07, 0.63, 0.08)
   }
+  deck(b, cars, 4.56, 1.22)
+  g.userData.cars = cars
   b.finish(g, false)
   return g
 }
@@ -55,7 +52,6 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
     trips = new Map(),
     panel = el('journey')
   let schedule,
-    route,
     active = [],
     nextRefresh = 0
   function makeTrip(pattern, ferry) {
@@ -91,6 +87,7 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
     const trip = {
       mode,
       ferry,
+      cars: ferry && (['TESO', 'WPD', 'DOEKSEN'].includes(id[1]) ? !/snel|-S$/i.test(id[2]) : carFerry(path)),
       path,
       calls,
       title,
@@ -216,7 +213,6 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
     ])
   }
   function preview(trip, entry, back) {
-    route = trip
     overview(trip.path)
     header(trip.title, 'Lijnroute · ' + trip.calls.length + ' haltes')
     const start = entry.i / 3
@@ -266,74 +262,6 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
     board(...hit)
     return true
   }
-  // These lines participate in the scene depth test, including all instanced
-  // vehicles. Keep a fixed screen width while zooming.
-  const strokes = [
-    [0xfffaf0, 7],
-    [0x008783, 4],
-  ].map(([color, linewidth]) => {
-    const mesh = new Line2(
-      new LineGeometry(),
-      new LineMaterial({ color, linewidth, transparent: true, opacity: 0.85, depthWrite: false }),
-    )
-    return mesh
-  })
-  const markers = new T.Points(
-    new T.BufferGeometry(),
-    new T.PointsMaterial({
-      color: 0xffdd66,
-      size: 6,
-      sizeAttenuation: false,
-      transparent: true,
-      depthWrite: false,
-    }),
-  )
-  const overlay = [...strokes, markers]
-  overlay.forEach((m, i) => {
-    fadeRoute(m.material)
-    m.visible = false
-    m.renderOrder = 10 + i
-    scene.add(m)
-  })
-  let previousPath, previousCalls, lastHeight
-  function outline(selected) {
-    const t = moving.targets.get(selected)
-    const rail = t?.kind === 'train' && state.railInfo?.route
-    const path = rail?.path || t?.path || route?.path
-    const show = path?.points?.length > 1 && !(t?.ferry && selected === 'ride')
-    for (const m of overlay) m.visible = !!show
-    if (!show) return
-    const stops = route?.calls || data.calls[t?.index]
-    if (path === previousPath && stops === previousCalls && lastHeight === reliefScale) return
-    lastHeight = reliefScale
-    previousPath = path
-    previousCalls = stops
-    const coords = []
-    for (let i = 0; i < path.points.length; i++) {
-      const [x, z] = path.points[i],
-        [u, v] = path.points[Math.max(0, i - 1)]
-      const n = Math.max(1, Math.ceil(Math.hypot(u - x, v - z) / 24))
-      for (let j = 1; j <= n; j++) {
-        const a = u + ((x - u) * j) / n,
-          b = v + ((z - v) * j) / n
-        coords.push(
-          a,
-          (bridgeLevel(a, b, Math.atan2(z - v, x - u), t?.kind === 'train')?.height ?? elevationAt(a, b)) +
-            0.34,
-          b,
-        )
-      }
-    }
-    for (const line of strokes) {
-      line.geometry.dispose()
-      line.geometry = new LineGeometry().setPositions(coords)
-    }
-    const calls = rail?.calls || route?.calls || stops?.map(([d]) => path.at(d)) || []
-    markers.geometry.dispose()
-    markers.geometry = new T.BufferGeometry().setFromPoints(
-      calls.map(({ x, z }) => new T.Vector3(x, elevationAt(x, z) + 0.39, z)),
-    )
-  }
   function step(view, dt) {
     group.visible = state.ferries && view.d < 6500
     let used = 0
@@ -380,8 +308,14 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
           return
       }
       if (view.d < 6500) {
-        if (!ships[used]) {
-          ships[used] = vessel()
+        if (ships[used]?.userData.cars !== trip.cars) {
+          if (ships[used]) {
+            ships[used].removeFromParent()
+            ships[used].traverse((o) => {
+              if (o.isInstancedMesh) o.dispose()
+            })
+          }
+          ships[used] = vessel(trip.cars)
           scene.add(ships[used])
         }
         const m = ships[used++]
@@ -396,7 +330,7 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
         d,
         kind: 'boat',
         ferry: true,
-        title: trip.title,
+        title: trip.title + (trip.cars ? ' · Auto- en fietsveer' : ' · Fiets- en voetveer'),
         source: id === 'ride' ? 'Vaarsimulatie' : 'Geschat volgens dienstregeling',
       })
     }
@@ -407,10 +341,18 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
   return {
     terminals,
     updateStops,
-    inspect({ name, label, x, z, description }) {
+    inspect({ name, label, x, z, description, source }) {
       focus(null)
       header(name, name === label ? 'Op de kaart · OpenStreetMap' : label + ' · OpenStreetMap')
       if (description) row(description)
+      if (source) {
+        const link = document.createElement('a')
+        link.href = source
+        link.textContent = 'Bron op OpenStreetMap'
+        link.target = '_blank'
+        link.rel = 'noopener noreferrer'
+        panel.append(link)
+      }
       row((52.154 - z / 111270).toFixed(5) + '° N   ' + (5.387 + x / 68430).toFixed(5) + '° O')
       row(
         'Van dichtbij bekijken',
@@ -427,7 +369,6 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
       )
     },
     pick,
-    outline,
     step,
     open(name, [x, z]) {
       const ferry = name.startsWith('Veer · ')
@@ -439,9 +380,7 @@ export function journeys(scene, camera, state, data, moving, read, focus, setVie
       stopList.hidden = true
       shownStops = null
       state.ride = null
-      route = null
       panel.hidden = true
-      for (const mesh of overlay) mesh.visible = false
     },
   }
 }

@@ -130,7 +130,16 @@ if (document.querySelector('meta[name="application-name"][content="Nederland3D"]
     if (Date.now() - last[feed] < 1000) return
     last[feed] = Date.now()
     const result = await send({ feed })
-    window.postMessage({ type: 'nederland3d-data', feed, result }, '*')
+    window.postMessage(
+      {
+        type: 'nederland3d-data',
+        feed,
+        result: result?.error ? null : result,
+        error: result?.error,
+        until: result?.until,
+      },
+      '*',
+    )
   })
   const api = runtime()
   const optionsUrl = api?.getURL('ns.html')

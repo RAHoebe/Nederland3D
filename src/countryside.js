@@ -1,3 +1,4 @@
+import { reviewedEnd } from './wegcorrectie.js'
 import { gunzipSync, strFromU8 } from 'fflate'
 import { inside } from './grounds.js'
 import { generator, Path } from './geometry.js'
@@ -50,7 +51,13 @@ export function joinWays(features, extra, banks = []) {
       const [x, z] = p[i],
         [u, v] = p[i ? i - 1 : 1],
         len = Math.hypot(x - u, z - v)
-      if (!len || x % 1000 === 0 || z % 1000 === 0) continue
+      if (
+        !len ||
+        x % 1000 === 0 ||
+        z % 1000 === 0 ||
+        (k >= 20 && k <= 38 && k !== 35 && k !== 36 && k !== 37 && reviewedEnd(k, x, z))
+      )
+        continue
       let best = k === 36 || k === 37 ? 5.4 : 3.2,
         point
       for (let a = -1; a <= 1; a++)

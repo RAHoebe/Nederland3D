@@ -280,6 +280,8 @@ export function buildingObjects(
         continue
       }
       if (name === 'Fort Vechten' && !t.outworks?.includes(row)) vechten(part)
+      // Large enclosed garrisons contain ordinary buildings as well as bunkers.
+      if (L > 500) continue
       if (L > 130) {
         // Keep the actual moat clear. Fit earth-covered barracks to mapped footprints.
         let count = [...barracks.keys()].filter((i) => inside(blocks[i][0], blocks[i][1], r)).length
@@ -311,6 +313,13 @@ export function buildingObjects(
               shell.add('pillar', 0x6a764f, u, 2.53, v, 4.7, 0.18, 4.7)
             } else casemate(local(part(u, v).basic, u, 0, v, b), l, w)
             continue
+          }
+          if (l * w >= 16 && l * w < 125 && !skip.has(i)) {
+            skip.add(i)
+            const f = local(part(u, v).basic, u, 0, v, b)
+            f(0x838579, 0, 1.05, 0, l, 2.1, w)
+            f(0x779050, 0, 2.29, 0, l + 0.56, 0.43, w + 0.56)
+            f(0x39413b, 0, 1.22, w / 2, Math.min(l * 0.7, 2.5), 0.44, 0.14)
           }
           if (l * w < 125 || l * w > 14500 || skip.has(i)) continue
           skip.add(i)

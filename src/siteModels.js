@@ -467,9 +467,45 @@ export function groundsDetail(tile, blocks, features, part, skip, seed, key, rin
           continue
         const b = part(X, Z).basic
         const tint = [0x797875, 0xe3d6c6, 0xab9e8d, 0x444344][Math.floor(seed() * 4)]
-        b.box(tint, X, 0.17, Z, 1.1, 0.21, 2.08, a)
-        b.box(tint, X + 0.8 * s, 0.59, Z - 0.8 * c, 0.86, 0.75 + seed() * 0.5, 0.33, a)
-        if (seed() < 0.3) b.add('ball', seed() < 0.51 ? 0xc85645 : 0x66923c, X, 0.37, Z, 0.55, 0.31, 0.52)
+        const f = local(b, X, 0.115, Z, a)
+        if (seed() < 0.13) {
+          const h = 3.3 + seed() * 5.6
+          f(0x73583f, 0, h * 0.25, 0, 0.29, h * 0.52, 0.29)
+          f(
+            seed() < 0.5 ? 0x487541 : 0x769a4e,
+            0,
+            h * 0.69,
+            0,
+            h * 0.48,
+            h * 0.78,
+            h * 0.5,
+            0,
+            0,
+            seed() < 0.42 ? 'pine' : 'ball',
+          )
+          continue
+        }
+        const w = 0.76 + seed() * 0.87,
+          d = 1.18 + seed() * 1.04,
+          h = 0.55 + seed() * 0.74
+        const style = Math.floor(seed() * 5)
+        f(tint, 0, 0.09, 0, w, 0.17, d)
+        if (style !== 0) {
+          f(style === 1 ? 0x598147 : 0xd9d5bd, 0, 0.18, 0, w * 0.8, 0.06, d * 0.72)
+          f(tint, 0, h / 2 + 0.11, -d * 0.4, w * 0.78, h, 0.24)
+          if (style === 2) f(tint, 0, h + 0.08, -d * 0.4, w * 0.78, 0.52, 0.25, 0, 0, 'ball')
+          if (style === 3) f(tint, 0, h + 0.1, -d * 0.4, w * 0.84, 0.32, 0.27, 0, 0, 'roof')
+          if (style === 4) {
+            f(0xece7df, 0, h + 0.14, -d * 0.4, 0.13, 0.69, 0.14)
+            f(0xece7df, 0, h + 0.24, -d * 0.4, 0.46, 0.12, 0.14)
+          }
+          f(0xceb997, 0, h * 0.68, -d * 0.4 + 0.13, w * 0.42, 0.09, 0.024)
+        }
+        if (seed() < 0.44) {
+          f(0x538747, 0, 0.27, 0.12, w * 0.61, 0.32, 0.55, 0, 0, 'ball')
+          f(seed() < 0.5 ? 0xf98187 : 0xffdd8a, 0.08, 0.42, 0.13, 0.32, 0.19, 0.3, 0, 0, 'ball')
+        }
+        if (j % 7 === 2 && gap < 5) f(0x48773a, 0, 0.35, gap * 0.46, gap * 0.94, 0.58, 0.29)
       }
     }
   }

@@ -131,7 +131,7 @@ export function trailTraffic(extra, features, moving, wildlife) {
       path,
       seed: random(),
       rural: mtb || kind === 'country' || env.rural(path),
-      density: mtb ? 625 : 260,
+      density: mtb ? 625 / 4 : 260,
       mtb,
       route,
       shared: kind === 'mtbShared',

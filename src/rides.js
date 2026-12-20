@@ -1,3 +1,4 @@
+import { coaster as buildCoaster, coasterHeight, coasterSpec, inversions } from './coasters.js'
 import * as T from 'three'
 import { Path, Batch, TAU, clamp } from './geometry.js'
 import { elevationAt } from './relief.js'
@@ -50,6 +51,29 @@ function rod(b, col, p, q, w, h = w) {
 const steel = 0x344354,
   ivory = 0xffecd4,
   red = 0xc8392b
+// Two lifts: keep the mapped layer 1 crossover above the return channel,
+// with the high drop (layer 2) crossing both on the way back to the station.
+export function crazyHeight(f) {
+  const levels = [
+    [0, 0.63],
+    [0.255, 0.63],
+    [0.327, 6.6],
+    [0.397, 6.6],
+    [0.458, 0.63],
+    [0.727, 0.63],
+    [0.85, 13.2],
+    [0.888, 13.2],
+    [0.95, 11.8],
+    [0.999, 0.63],
+    [1, 0.63],
+  ]
+  for (let i = 1; i < levels.length; i++) {
+    const [x, y] = levels[i - 1],
+      [u, v] = levels[i]
+    if (f <= u) return y + ((v - y) * (f - x)) / (u - x)
+  }
+  return 0.63
+}
 // Use the original horizontal track. Heights between stations are stylised.
 export function rideCurve([kind, x, z, name, r, points]) {
   const track = kind === 'roller_coaster',
@@ -64,16 +88,28 @@ export function rideCurve([kind, x, z, name, r, points]) {
       })
   if (nodes.length > 2 && Math.hypot(nodes[0][0] - nodes.at(-1)[0], nodes[0][1] - nodes.at(-1)[1]) < 0.5)
     nodes.pop()
+  // Choose a straight loading run close to the mapped start, so that
+  // adjacent platform sections meet instead of following a tight bend.
+  if (track && nodes.length > 5) {
+    const horizontal = new Path([...nodes, nodes[0]])
+    const span = Math.min(horizontal.length * 0.14, 25)
+    let best = -Infinity,
+      first = 0
+    for (let i = 0; i < nodes.length; i++) {
+      const d = horizontal.distances[i]
+      const a = horizontal.at(d),
+        q = horizontal.at((d + span) % horizontal.length)
+      const score = Math.hypot(a.x - q.x, a.z - q.z) / span - 0.0006 * Math.min(d, horizontal.length - d)
+      if (score > best) {
+        best = score
+        first = i
+      }
+    }
+    nodes.push(...nodes.splice(0, first))
+  }
   const length = new Path(nodes).length,
-    peak = track
-      ? name === 'Goliath'
-        ? 46.8
-        : Math.min(32, Math.max(7, length * 0.043))
-      : splash
-        ? Math.min(10, length * 0.069)
-        : slide
-          ? 7
-          : 0
+    style = track ? coasterSpec([kind, x, z, name], length) : null,
+    peak = track ? style.peak : splash ? Math.min(10, length * 0.069) : slide ? 7 : 0
   const open =
     slide && points.length > 1 && Math.hypot(nodes[0][0] - nodes.at(-1)[0], nodes[0][1] - nodes.at(-1)[1]) > 5
   const loop = new T.CatmullRomCurve3(
@@ -88,16 +124,11 @@ export function rideCurve([kind, x, z, name, r, points]) {
       p = loop.getPointAt(f)
     const hill = (a, b) => Math.max(0, 1 - Math.abs((f - a) / b)) ** 1.25
     const y = track
-      ? 2.45 +
-        (peak - 2.45) *
-          Math.max(
-            hill(0.198, 0.148),
-            0.64 * hill(0.435, 0.098),
-            0.48 * hill(0.625, 0.101),
-            0.27 * hill(0.83, 0.115),
-          )
+      ? coasterHeight(style, f)
       : splash
-        ? 0.65 + peak * hill(0.58, 0.14)
+        ? name === 'Crazy River'
+          ? crazyHeight(f)
+          : 0.65 + peak * hill(0.58, 0.14)
         : slide
           ? 0.53 + peak * (1 - f)
           : kind === 'river_rafting'
@@ -109,16 +140,33 @@ export function rideCurve([kind, x, z, name, r, points]) {
   // Smooth crests and ease into the chain lift.
   for (let j = 0; j < 4; j++)
     for (let i = 1; i < ps.length - 1; i++) ps[i].y = (ps[i - 1].y + ps[i].y * 2 + ps[i + 1].y) / 4
+  if (track) {
+    const end = Math.min(Math.floor(n * 0.16), Math.ceil((25 * n) / length))
+    if (end >= 3) {
+      const p = ps[0],
+        q = ps[end]
+      q.y = p.y
+      for (let i = 1; i < end; i++) ps[i].copy(p).lerp(q, i / end)
+    }
+  }
+  const loops = track ? inversions(ps, name) : []
   const curve = new T.CatmullRomCurve3(ps, !open)
-  curve.arcLengthDivisions = n * 4
+  curve.arcLengthDivisions = ps.length * 8
   const len = curve.getLength()
   const at = (d) => curve.getPointAt(open ? clamp(d / len, 0, 1) : (((d / len) % 1) + 1) % 1)
+  if (loops.length) {
+    const distances = curve.getLengths(ps.length * 8)
+    for (const entry of loops) {
+      entry.start = distances[entry.i * 8]
+      entry.end = distances[(entry.i + 40) * 8]
+    }
+  }
   const times = [0]
   for (let j = 1; j <= n; j++) {
-    const p = ps[j - 1],
-      q = ps[j % ps.length]
+    const p = track ? at(((j - 1) * len) / n) : ps[j - 1],
+      q = track ? at((j * len) / n) : ps[j % ps.length]
     const speed = track
-      ? j / n < 0.21 && q.y > p.y
+      ? !style.launch && j / n < 0.21 && q.y > p.y
         ? 4.7
         : Math.min(26, Math.sqrt(Math.max(28, 16 * (peak - p.y))))
       : slide
@@ -142,7 +190,7 @@ export function rideCurve([kind, x, z, name, r, points]) {
     }
     return ((a + (time - times[a]) / (times[b] - times[a])) * len) / n
   }
-  return { at, travel, len, duration, ground, open }
+  return { at, travel, len, duration, ground, open, style, loops }
 }
 // Low round loading platform and rock banks inside the bend, west of the lake.
 function rapidsStation(b, at, len) {
@@ -175,11 +223,14 @@ function course(root, row) {
     flume = waterTypes.includes(kind),
     slide = kind === 'water_slide',
     rail = coaster || kind === 'train' || kind === 'mini_train'
-  const { at, len, travel, duration, ground, open } = curves.get(row) || rideCurve(row)
+  const route = curves.get(row) || rideCurve(row)
+  if (coaster) return buildCoaster(root, row, route)
+  const { at, len, travel, duration, ground, open } = route
   const b = new Batch(),
     n = Math.ceil(len / (coaster ? 1.66 : 1.55)),
     tint = name === 'Goliath' ? 0x71bc45 : coaster ? 0xd33c22 : flume ? 0x30b9cd : 0xa09279
   const span = coaster ? 0.68 : rail ? 0.56 : slide ? 0.64 : kind === 'river_rafting' ? 2.31 : 1.54
+  const stations = flume ? Array.from({ length: n }, (_, i) => at((len * i) / n)) : []
   for (let j = 0; j < n; j++) {
     const p = at((len * j) / n),
       q = at((len * (j + 1)) / n),
@@ -203,7 +254,11 @@ function course(root, row) {
       }
       if (rail) b.box(tint, p.x, p.y + 0.023, p.z, 0.22, 0.21, span * 2 + 0.16, ang)
     }
-    if (j % 5 === 0 && p.y > 0.8) {
+    if (
+      j % 5 === 0 &&
+      p.y > 0.8 &&
+      !stations.some((s) => s.y < p.y - 2 && Math.hypot(s.x - p.x, s.z - p.z) < span + 2.9)
+    ) {
       const foot = elevationAt(x + p.x, z + p.z) - ground,
         h = p.y - foot
       if (h > 0.2) {
@@ -245,6 +300,12 @@ function course(root, row) {
       if (slide) {
         b.add('pillar', 0xffd24b, 0, 0.35, 0, 1.06, 0.24, 1.05)
         person(b, -0.12, 0.46, 0, i, 0, true, 0.66)
+        return
+      }
+      if (kind === 'log_flume') {
+        b.box(0x77452d, 0, 0.32, 0, 4.27, 0.46, 1.25)
+        for (const side of [-1, 1]) b.box(0xab6431, 0, 0.63, side * 0.62, 4.35, 0.61, 0.16)
+        for (let j = 0; j < 4; j++) person(b, 1.42 - j * 0.94, 0.58, 0, i + j, 0, true, 0.83)
         return
       }
       if (kind === 'river_rafting') {

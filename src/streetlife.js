@@ -1,3 +1,6 @@
+import { crowd as bustle } from './stadsleven.js'
+import { bridgeLevel } from './bridges.js'
+import { stopsAtBridge } from './waterwerken.js'
 import { survey } from './amenities.js'
 import { excludeSingletrack, cycleDensity, cycleOffset, outdoors } from './trails.js'
 import { cargo, sky } from './freight.js'
@@ -114,7 +117,9 @@ export function streetLife(data, state, draw, camera, targets, local) {
         busPositions.push(t)
     const cells = new Map()
     const own = (x, z) => Math.floor(x / 9) * 65536 + Math.floor(z / 9)
+    const { shoppers } = bustle(state)
     for (const item of people) {
+      if (item.type === 'winkel' && Math.abs(item.seed % 1000) / 1000 > shoppers) continue
       const car = item.type === 'auto',
         cycle = item.type === 'fiets'
       if (car ? !state.car : !state.people || view.d > 2200) continue
@@ -177,6 +182,11 @@ export function streetLife(data, state, draw, camera, targets, local) {
         q.r = Math.min(radius, car ? 1 : cycle ? 0.35 : 0.26)
         q.scale ??= strolling && item.speed < 1.135 ? 0.71 : 1
         return draw.place(item.model, q, q.angle, phase, item) !== false
+      }
+      if (item.last && stopsAtBridge(bridgeLevel(p.x, p.z, p.angle), clock, car ? 3.6 : 1.5)) {
+        place(item.last, 0)
+        item.wait = 0
+        continue
       }
       let moved = allowed && place(p, paused ? 0 : item.phase)
       if (!moved && allowed && !car && !paused) {
@@ -299,7 +309,19 @@ export function streetLife(data, state, draw, camera, targets, local) {
           occupied.push(p)
         }
       }
-      draw.place(row.air ? row.model || 'vliegtuig' : p.shipLength > 10 ? 'schip' : 'sloep0', p, p.angle)
+      draw.place(
+        row.air
+          ? row.model || 'vliegtuig'
+          : row.fishing
+            ? row.nets
+              ? 'kotterNet'
+              : 'kotter'
+            : p.shipLength > 10
+              ? 'schip'
+              : 'sloep0',
+        p,
+        p.angle,
+      )
       targets.set(row.id, {
         ...p,
         kind: row.air ? 'flight' : 'boat',

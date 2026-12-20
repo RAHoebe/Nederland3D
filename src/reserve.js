@@ -1,6 +1,6 @@
 // One last good, parsed snapshot per public feed. No raw requests, keys or settings.
 // A browser can disallow IndexedDB for file:// documents. Memory still works then.
-export const maxAge = { trains: 120000, ov: 120000, ndw: 360000, flights: 65000, boats: 900000 }
+export const maxAge = { trains: 120000, ov: 210000, ndw: 360000, flights: 65000, boats: 900000 }
 let database
 async function storage(feed, value) {
   try {

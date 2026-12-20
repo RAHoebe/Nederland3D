@@ -6,7 +6,7 @@ import { animals, flock, wetlandBirds } from './nature.js'
 import { sign } from './destinations.js'
 import { onShore } from './relief.js'
 
-const palette = [0x92be58, 0x699443, 0xe6bf66, 0x829542, 0x699a55, 0xadac6d, 0xc88072, 0xb49664]
+const palette = [0x92be58, 0x699443, 0xe6bf66, 0x829542, 0x699a55, 0xadac6d, 0x52874a, 0xb49664]
 export function cropColors() {
   return palette.slice()
 }
@@ -56,6 +56,7 @@ export function strips(rings, step, emit) {
 }
 export function crops(extra, features, distant) {
   extra.fields = []
+  extra.bulbs = []
   for (const [k, x, z, ...coords] of extra.plot || []) {
     const rings = coords.map((r) => {
       const p = []
@@ -68,10 +69,18 @@ export function crops(extra, features, distant) {
     extra.fields.push([k, r, x, z, holes])
     if (!k || distant) continue
     const shade = [0, 0x5c843a, 0xd5a958, 0x718639, 0x5f8744, 0x959957, 0xe29d6f, 0xbfa379][k]
-    strips(rings, 7, (u, v, l, w, a) => {
+    const colors = [0xe33346, 0xffc930, 0xf680ae, 0x9966c3, 0xfff6d5, 0xff7733]
+    const rng = generator(Math.imul(x, 73856093) ^ Math.imul(z, 19349663))
+    const primary = Math.floor(rng() * colors.length)
+    const split = rng() < 0.7 ? Infinity : 6 + Math.floor(rng() * 28)
+    const second = (primary + 1 + Math.floor(rng() * (colors.length - 1))) % colors.length
+    strips(rings, k === 6 ? 3.2 : 7, (u, v, l, w, a, i) => {
       if (l < 6) return
       const c = Math.cos(a),
         s = Math.sin(a)
+      const width = w * (k === 6 ? 0.41 : 0.085)
+      const color = k === 6 ? colors[i < split ? primary : second] : shade
+      if (k === 6 && !distant) extra.bulbs.push({ u, v, l, width, a, color, rings })
       const quad = [
         [-1, -1],
         [1, -1],
@@ -79,10 +88,10 @@ export function crops(extra, features, distant) {
         [-1, 1],
         [-1, -1],
       ].map(([i, j]) => [
-        u + i * c * (l * 0.5 - 1) - j * s * w * 0.085,
-        v + i * s * (l * 0.5 - 1) + j * c * w * 0.085,
+        u + i * c * (l * 0.5 - 1) - j * s * width,
+        v + i * s * (l * 0.5 - 1) + j * c * width,
       ])
-      features.push([18, quad, [], shade, 8.26])
+      features.push([18, quad, [], color, 8.26])
     })
   }
 }
@@ -229,6 +238,28 @@ function cutter(b, x, z, a, i) {
   f(0x233d48, -3, 3.85, 0, 4.3, 0.96, 3.49)
   f(0xf5f2d8, -3, 4.45, 0, 4.68, 0.22, 3.93)
   f(0xebaf47, 3, 5.95, 0, 0.27, 9, 0.27)
+  if ((Math.abs(Math.round(x + z)) + i) % 3 === 0) {
+    f(0x98633e, 5, 4.52, 0, 0.14, 5.7, 0.14)
+    f(0xf2bc59, 3, 7.3, 0, 4.6, 0.15, 0.15)
+    for (let n = 0; n <= 12; n++) {
+      const u = 1 + n / 3,
+        sag = Math.sin((Math.PI * n) / 12)
+      f(0x28695c, u, 5.93 - sag * 0.66, 0, 0.053, 2.7 + sag * 1.32, 0.06)
+      for (let m = 0; m < 8; m++)
+        f(
+          0x377968,
+          u,
+          7.28 - (m * (2.7 + sag * 1.32)) / 8,
+          0,
+          0.38,
+          0.046,
+          0.048,
+          0,
+          (-0.8 * Math.cos((Math.PI * n) / 12) * m) / 8,
+        )
+      if (n % 3 === 0) f(0xff891c, u, 7.25, 0, 0.29, 0.26, 0.26, 0, 0, 'ball')
+    }
+  }
   f(0x242b30, -5, 4.2, -1, 0.49, 2.9, 0.52)
   for (const side of [-1, 1]) {
     f(0xfff6df, 0, 1.2, side * 2.39, 13, 0.25, 0.12)

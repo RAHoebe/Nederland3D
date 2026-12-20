@@ -1,3 +1,4 @@
+import { carFerry, deck } from './leisureSites.js'
 import * as T from 'three'
 import { Batch, Path, generator, geometries, clamp } from './geometry.js'
 import { local, person } from './figures.js'
@@ -297,7 +298,7 @@ export function shuttles(data, models) {
         b.box(0xf7f1e0, 0, 1.61, -1.37, 3.91, 1.5, 2)
         b.box(0x264f5e, 0, 2.94, -1.37, 3.74, 1.28, 1.94)
         b.box(0xf2bc38, 0, 3.62, -1.37, 4.23, 0.31, 2.43)
-        for (let i = 0; i < 5; i++) person(b, i * 1.82 - 4, 1, 1.33 - 0.56 * (i % 2), i, i * 1.9)
+        deck(b, carFerry(path), 1)
         b.finish(root, false)
         root.scale.setScalar(size)
         return (t) => {

@@ -34,6 +34,19 @@ const lanes = routes.map(([name, wide, points], id) => {
 export function cargo(view, t, local, draw, targets, occupied) {
   if (view.d >= 2800 || !local?.berth) return
   const range = Math.max(850, view.d * 2.2)
+  // This pass runs only without AIS. Keep the Urk cutters against the
+  // surveyed quay, with a net on a subset of the boats.
+  if (Math.hypot(view.x - 14374, view.z + 56321) < range) {
+    for (const [i, x] of [14342, 14374, 14406].entries()) {
+      const boat = { x, z: -56321 - (i - 1) * 1.5, angle: 3.094, speed: 0 }
+      const pos = local.berth(boat, boat, 22, 6)
+      if (!pos) continue
+      const p = { ...pos, shipLength: 22, shipBeam: 6, y: 0.12 }
+      draw.place(i === 1 ? 'kotterNet' : 'kotter', p, p.angle)
+      occupied.push(p)
+      targets.set('kotter-' + i, { ...p, kind: 'boat', title: 'Visserskotter · Urk', source: 'Simulatie' })
+    }
+  }
   for (const lane of lanes) {
     const { path, name, wide, ships, x0, x1, z0, z1 } = lane
     if (view.x < x0 - range || view.x > x1 + range || view.z < z0 - range || view.z > z1 + range) continue

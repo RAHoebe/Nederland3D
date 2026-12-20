@@ -6,7 +6,7 @@ const tunnels = [
   [-472.6, -506.2, 0.683, 5.25, 44, 105, true], // De Nieuwe Poort, open middenbak
 
   [-338, -393, 0.687, 15, 28, 69], // Stadsring
-  [476, -1465, 0.519, 12.4, 26, 84], // Ringweg-Koppel
+  [476, -1465, 0.519, 14.4, 26, 84], // Ringweg-Koppel
   [1645, -2785, Math.PI / 2, 12, 19, 83], // Rondweg-Oost
   [2294, -3412, 0.79, 13, 14, 65], // Hanzeboulevard
 ].map(([x, z, a, w, roof, len, ring]) => ({ x, z, a, w, roof, len, ring, c: Math.cos(a), s: Math.sin(a) }))
@@ -141,6 +141,41 @@ export function portals(scene, roads = []) {
       }
     }
     deckStreets(t, roads, b, concrete)
+    // Keep the lane divider on the surveyed carriageway at both ends,
+    // including the part where the two directions curve apart.
+    const approach = roads
+      .filter(([w, p]) => w >= 8 && w <= 9 && p.some(([x, z]) => Math.hypot(x - t.x, z - t.z) < 160))
+      .map(([w, p]) => new Path(p))
+    const offset = (d, side) => {
+      const x = t.x + t.c * d,
+        z = t.z + t.s * d
+      let nearest = Infinity,
+        best = side * (t.x === 476 ? 5 : t.w * 0.49)
+      for (const path of approach) {
+        const { distance, error } = path.project(x + best * -t.s, z + best * t.c)
+        const p = path.at(distance)
+        const v = (p.z - z) * t.c - (p.x - x) * t.s
+        if (error < nearest && error < 5 && v * side > 1 && Math.abs(Math.cos(p.angle - t.a)) > 0.88) {
+          nearest = error
+          best = clamp(Math.abs(v), 3.7, t.w - 3.3) * side
+        }
+      }
+      return best
+    }
+    if (!t.ring)
+      for (const path of approach)
+        for (let d = 0; d < path.length; d += 2) {
+          const q = path.at(d + 1),
+            run = Math.abs((q.x - t.x) * t.c + (q.z - t.z) * t.s)
+          if (
+            run < t.len ||
+            run > t.len + 58 ||
+            Math.abs((q.z - t.z) * t.c - (q.x - t.x) * t.s) > t.w + 4 ||
+            Math.abs(Math.cos(q.angle - t.a)) < 0.88
+          )
+            continue
+          if (Math.floor(run) % 6 < 2) b.box(0xf8f2d8, q.x, 0.181, q.z, 2, 0.021, 0.16, q.angle, concrete)
+        }
     for (let d = -t.len; d < t.len; d++) {
       const lo = depth(d, t),
         hi = depth(d + 1, t),
@@ -158,7 +193,7 @@ export function portals(scene, roads = []) {
           concrete,
           Math.atan(hi - lo),
         )
-      slab(0x535f68, 0.075, 0, 0.15, t.w * 2 + 0.08)
+      slab(0x6a7280, 0.075, 0, 0.15, t.w * 2 + 0.08)
       slab(0xdacdb4, 0.2, 0, 0.105, t.ring ? 0.32 : 1.28)
       if (t.x === -338) {
         slab(0xb5634b, 0.17, -12.1, 0.035, 3.8)
@@ -172,7 +207,11 @@ export function portals(scene, roads = []) {
         const run = Math.abs(d + 0.5)
         if (run >= t.roof || (t.ring && run < 22)) box(0xebe0c9, d + 0.5, 0.39, t.w * side, 1.015, 0.24, 0.63)
         slab(0xfaf3d9, 0.165, (t.w - 0.58) * side, 0.02, 0.13)
-        if (!t.ring && Math.abs(d) % 6 < 2) slab(0xf8f2d8, 0.165, t.w * 0.49 * side, 0.02, 0.16)
+        if (t.x === 476) {
+          slab(0xbb664d, 0.174, side * 12.02, 0.04, 3.35)
+          slab(0xdacdb4, 0.24, side * 10.08, 0.19, 0.52)
+        }
+        if (!t.ring && Math.abs(d) % 6 < 2) slab(0xf8f2d8, 0.165, offset(d + 0.5, side), 0.02, 0.16)
       }
     }
   }

@@ -129,7 +129,7 @@ export const hof = [
   [141, -249],
   [140, -310],
 ]
-export function plazas(key, t, layout, features, part, moving, blocked, allow) {
+export function plazas(key, t, layout, features, part, moving, blocked, allow, guests = []) {
   const rings = [...(t.squares || []), ...(layout.plein || []).map((r) => r[1])]
   if (key === '0,-1') rings.unshift(hof)
   const roads = features.filter(([k]) => k >= 20 && k <= 35 && k !== 33).map(([k, p]) => [k, new Path(p)])
@@ -164,15 +164,12 @@ export function plazas(key, t, layout, features, part, moving, blocked, allow) {
         f(0xffedce, 0.34 * s, 0.9, 0, 0.27, 0.03, 0.27, 0, 0, 'disc')
         f(0xe4aa37, s * 0.22, 0.98, 0.25, 0.115, 0.22, 0.115, 0, 0, 'pillar')
         if (s === 1 || j % 3)
-          person(
-            b,
+          guests.push([
             u + s * 0.87 * Math.cos(a),
-            0.73,
             v + s * 0.87 * Math.sin(a),
             j + 2 + s,
             a + (s === 1 ? Math.PI : 0),
-            true,
-          )
+          ])
       }
       if (j % 3 !== 2) {
         f(0x655441, 0, 1.35, 0, 0.066, 2.7, 0.066)
@@ -202,8 +199,7 @@ export function plazas(key, t, layout, features, part, moving, blocked, allow) {
       const p = [x + rand() * l, z + rand() * w]
       if (!valid(p)) continue
       const b = part(...p).basic
-      if (count % 3 === 0) person(b, p[0], 0.21, p[1], i, rand() * 6.28)
-      else {
+      {
         const q = [x + rand() * l, z + rand() * w]
         if (!valid(q) || Math.hypot(p[0] - q[0], p[1] - q[1]) < 7) continue
         if (![0.2, 0.4, 0.6, 0.8].every((h) => valid([p[0] + h * (q[0] - p[0]), p[1] + h * (q[1] - p[1])])))

@@ -1,3 +1,4 @@
+import { excursions, boardInfo } from './ontdekken.js'
 import { objectsAt } from './objectData.js'
 import { Path } from './geometry.js'
 import { local } from './figures.js'
@@ -182,6 +183,16 @@ export function identify(x, y, camera, view) {
   for (let i = Math.floor((px - 125) / 1000); i <= Math.floor((px + 125) / 1000); i++)
     for (let j = Math.floor((pz - 125) / 1000); j <= Math.floor((pz + 125) / 1000); j++) {
       const key = i + ',' + j
+      for (const row of excursions(key)) {
+        if (row[0] !== 'bord') continue
+        const info = boardInfo(row)
+        const before = hit
+        test(info.label, info.name, info.x, info.z, 1, 2.2, null, info.description)
+        if (before !== hit) {
+          hit = info
+          best *= 0.18
+        }
+      }
       const map = objectsAt(key)
       for (const [n, u, v, ring] of map.medical || []) test('Ziekenhuis', n, u, v, 12, 14, ring)
       for (const [n, pin, ring] of map.gardens || []) {

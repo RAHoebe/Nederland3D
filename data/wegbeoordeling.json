@@ -1,0 +1,1167 @@
+[
+  {
+    "points": [
+      -18324,
+      -18725,
+      -18322,
+      -18727,
+      38
+    ],
+    "ways": [
+      1235646182,
+      1235646183
+    ],
+    "barrier": [
+      "way",
+      1150216109,
+      "wall"
+    ],
+    "reason": "Muur",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -15070,
+      -12766,
+      -15069,
+      -12764,
+      30
+    ],
+    "ways": [
+      346639637,
+      7035760
+    ],
+    "link": 346639637,
+    "reason": "Voetpad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -13588,
+      -60051,
+      -13586,
+      -60052,
+      30
+    ],
+    "ways": [
+      599384685,
+      599384678
+    ],
+    "link": 599384685,
+    "reason": "Pad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -18888,
+      10163,
+      -18888,
+      10165,
+      38
+    ],
+    "ways": [
+      1230008604,
+      1230008608
+    ],
+    "reason": "Verschillende niveaus, geen gedeelde knoop",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -6135,
+      86944,
+      -6135,
+      86947,
+      38
+    ],
+    "ways": [
+      1457014900,
+      1457014901
+    ],
+    "link": 1457014900,
+    "reason": "Voetpad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -29889,
+      -15978,
+      -29888,
+      -15976,
+      38
+    ],
+    "ways": [
+      1193096814,
+      1193096815
+    ],
+    "link": 1193096814,
+    "reason": "Voetpad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -35415,
+      -27268,
+      -35415,
+      -27265,
+      38
+    ],
+    "ways": [
+      1134067764,
+      848931757
+    ],
+    "barrier": [
+      "way",
+      848931785,
+      "fence"
+    ],
+    "reason": "Hekwerk",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -38097,
+      -55500,
+      -38095,
+      -55502,
+      30
+    ],
+    "ways": [
+      941605477,
+      941605476
+    ],
+    "link": 941605477,
+    "reason": "Voetgangersgebied",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -34877,
+      49878,
+      -34875,
+      49876,
+      38
+    ],
+    "ways": [
+      132636583,
+      132636580
+    ],
+    "barrier": [
+      "node",
+      1458903068,
+      "bollard"
+    ],
+    "link": 132636583,
+    "reason": "Pad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -31258,
+      58117,
+      -31256,
+      58118,
+      38
+    ],
+    "ways": [
+      1316954133,
+      1316954135
+    ],
+    "barrier": [
+      "way",
+      1316954136,
+      "fence"
+    ],
+    "reason": "Hekwerk",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -20211,
+      51647,
+      -20209,
+      51647,
+      38
+    ],
+    "ways": [
+      1415023326,
+      1415023327
+    ],
+    "barrier": [
+      "node",
+      13002961515,
+      "bollard"
+    ],
+    "link": 1415023326,
+    "reason": "Voetpad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -29149,
+      72948,
+      -29147,
+      72946,
+      32
+    ],
+    "ways": [
+      24466036,
+      7216360
+    ],
+    "link": 24466036,
+    "reason": "Fietspad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -41328,
+      -13850,
+      -41326,
+      -13848,
+      38
+    ],
+    "ways": [
+      1074865887,
+      1074865895
+    ],
+    "barrier": [
+      "node",
+      9858570181,
+      "gate"
+    ],
+    "link": 1074865887,
+    "reason": "Hek bij een brug op een landweg",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -51927,
+      -21415,
+      -51926,
+      -21416,
+      38
+    ],
+    "ways": [
+      7409249,
+      436775165
+    ],
+    "reason": "Particuliere toegang zonder gedeelde knoop",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -41836,
+      -27357,
+      -41835,
+      -27357,
+      38
+    ],
+    "ways": [
+      1343730532,
+      1343730535
+    ],
+    "reason": "Particuliere brug op ander niveau",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -43240,
+      -87020,
+      -43238,
+      -87020,
+      38
+    ],
+    "ways": [
+      1570154081,
+      863158415
+    ],
+    "reason": "Twee expliciete doodlopende einden",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -56956,
+      9966,
+      -56956,
+      9969,
+      38
+    ],
+    "ways": [
+      78511739,
+      872383467
+    ],
+    "link": 78511739,
+    "reason": "Doorlopende parkeerweg",
+    "action": "link"
+  },
+  {
+    "points": [
+      -48514,
+      8794,
+      -48514,
+      8797,
+      30
+    ],
+    "ways": [
+      344353006,
+      429130867
+    ],
+    "barrier": [
+      "way",
+      429130862,
+      "hedge"
+    ],
+    "reason": "Haag",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -46818,
+      16540,
+      -46817,
+      16538,
+      38
+    ],
+    "ways": [
+      1474144970,
+      1474144973
+    ],
+    "link": 1474144970,
+    "reason": "Privésteeg, motorvoertuigen verboden",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -51863,
+      39758,
+      -51862,
+      39758,
+      38
+    ],
+    "ways": [
+      1587484647,
+      1587484646
+    ],
+    "barrier": [
+      "way",
+      1587484650,
+      "retaining_wall"
+    ],
+    "reason": "Keermuur",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -50241,
+      34330,
+      -50239,
+      34332,
+      30
+    ],
+    "ways": [
+      1361753500,
+      1361754282
+    ],
+    "barrier": [
+      "way",
+      1361754281,
+      "fence"
+    ],
+    "reason": "Hekwerk",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -52891,
+      41765,
+      -52889,
+      41763,
+      38
+    ],
+    "ways": [
+      1338952314,
+      7343806
+    ],
+    "barrier": [
+      "node",
+      12385338816,
+      "bollard"
+    ],
+    "link": 1338952314,
+    "reason": "Pad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -51189,
+      41220,
+      -51186,
+      41220,
+      38
+    ],
+    "ways": [
+      1594330923,
+      1594330916
+    ],
+    "barrier": [
+      "way",
+      1594330926,
+      "fence"
+    ],
+    "reason": "Hekwerk",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -45785,
+      62056,
+      -45783,
+      62056,
+      30
+    ],
+    "ways": [
+      444240344,
+      7229844
+    ],
+    "link": 444240344,
+    "reason": "Pad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -74479,
+      8846,
+      -74478,
+      8847,
+      38
+    ],
+    "ways": [
+      138479299,
+      138479298
+    ],
+    "link": 138479299,
+    "reason": "Privéterrein tussen twee noodtoegangen",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -87662,
+      79887,
+      -87659,
+      79887,
+      30
+    ],
+    "ways": [
+      199517165,
+      1267496365
+    ],
+    "link": 199517165,
+    "reason": "Pad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      -103539,
+      71112,
+      -103536,
+      71112,
+      30
+    ],
+    "ways": [
+      492842304,
+      492842303
+    ],
+    "barrier": [
+      "node",
+      4848120051,
+      "cycle_barrier"
+    ],
+    "link": 492842304,
+    "reason": "Pad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      16680,
+      -16989,
+      16682,
+      -16990,
+      30
+    ],
+    "ways": [
+      494490335,
+      6969582
+    ],
+    "barrier": [
+      "node",
+      4862484837,
+      "bollard"
+    ],
+    "link": 494490335,
+    "reason": "Fietspad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      408,
+      -353.2,
+      408.5,
+      -353.4,
+      -5
+    ],
+    "ways": [
+      6980956,
+      489627803
+    ],
+    "link": 6980956,
+    "reason": "Kamperbinnenpoort, passage voor vergunninghouders",
+    "action": "passage"
+  },
+  {
+    "points": [
+      12468,
+      12974,
+      12468,
+      12976,
+      38
+    ],
+    "ways": [
+      264645563,
+      1537506072
+    ],
+    "barrier": [
+      "way",
+      1537506071,
+      "fence"
+    ],
+    "reason": "Hekwerk",
+    "action": "separate"
+  },
+  {
+    "points": [
+      5492,
+      74947,
+      5492,
+      74950,
+      30
+    ],
+    "ways": [
+      1054629204,
+      7162212
+    ],
+    "link": 1054629204,
+    "reason": "Voetpad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      5558,
+      75011,
+      5558,
+      75014,
+      30
+    ],
+    "ways": [
+      179278351,
+      7162259
+    ],
+    "link": 179278351,
+    "reason": "Voetpad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      778,
+      91114,
+      780,
+      91116,
+      30
+    ],
+    "ways": [
+      1148772680,
+      1148772679
+    ],
+    "link": 1148772680,
+    "reason": "Pad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      35735,
+      -27055,
+      35737,
+      -27053,
+      38
+    ],
+    "ways": [
+      1054511384,
+      1371173117
+    ],
+    "link": 1054511384,
+    "reason": "Afgesloten terrein, toegang verboden",
+    "action": "separate"
+  },
+  {
+    "points": [
+      25163,
+      -61929,
+      25164,
+      -61929,
+      38
+    ],
+    "ways": [
+      276779970,
+      183602893
+    ],
+    "link": 276779970,
+    "reason": "Doorlopende parkeerweg",
+    "action": "link"
+  },
+  {
+    "points": [
+      32515,
+      -61614,
+      32515,
+      -61613,
+      38
+    ],
+    "ways": [
+      1487835229,
+      1487835228
+    ],
+    "barrier": [
+      "node",
+      13124109672,
+      "kerb"
+    ],
+    "link": 1487835229,
+    "reason": "Oprit met verlaagde stoeprand op nulhoogte",
+    "action": "link"
+  },
+  {
+    "points": [
+      39966,
+      -74202,
+      39967,
+      -74203,
+      38
+    ],
+    "ways": [
+      307135151,
+      777280845
+    ],
+    "reason": "Afzonderlijke eindpunten bij een pad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      27754,
+      -114388,
+      27756,
+      -114388,
+      32
+    ],
+    "ways": [
+      1079206103,
+      6487137
+    ],
+    "barrier": [
+      "way",
+      1079206104,
+      "fence"
+    ],
+    "link": 1079206103,
+    "reason": "Pad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      29285,
+      -116544,
+      29285,
+      -116541,
+      31
+    ],
+    "ways": [
+      6488137,
+      816936590
+    ],
+    "barrier": [
+      "node",
+      6426877321,
+      "bollard"
+    ],
+    "link": 6488137,
+    "reason": "Fietspad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      30853,
+      -104576,
+      30854,
+      -104577,
+      30
+    ],
+    "ways": [
+      306558240,
+      306557911
+    ],
+    "link": 306558240,
+    "reason": "Fietspad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      24566,
+      39972,
+      24568,
+      39970,
+      30
+    ],
+    "ways": [
+      1387085188,
+      1387085189
+    ],
+    "link": 1387085188,
+    "reason": "Pad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      24510,
+      39604,
+      24512,
+      39602,
+      30
+    ],
+    "ways": [
+      1387085199,
+      1387085200
+    ],
+    "link": 1387085199,
+    "reason": "Pad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      32263,
+      25919,
+      32263,
+      25922,
+      30
+    ],
+    "ways": [
+      40707842,
+      1276443099
+    ],
+    "barrier": [
+      "node",
+      305774632,
+      "bollard"
+    ],
+    "link": 40707842,
+    "reason": "Fietspad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      20491,
+      65839,
+      20491,
+      65841,
+      38
+    ],
+    "ways": [
+      549923989,
+      549923987
+    ],
+    "link": 549923989,
+    "reason": "Voetpad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      21924,
+      75517,
+      21924,
+      75519,
+      30
+    ],
+    "ways": [
+      100655549,
+      100655545
+    ],
+    "link": 100655549,
+    "reason": "Fietspad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      33648,
+      115323,
+      33649,
+      115321,
+      38
+    ],
+    "ways": [
+      475407626,
+      1391543514
+    ],
+    "barrier": [
+      "way",
+      1391543515,
+      "fence"
+    ],
+    "reason": "Hekwerk",
+    "action": "separate"
+  },
+  {
+    "points": [
+      39450,
+      138573,
+      39452,
+      138575,
+      38
+    ],
+    "ways": [
+      1304226755,
+      1304226756
+    ],
+    "reason": "Twee expliciete doodlopende einden",
+    "action": "separate"
+  },
+  {
+    "points": [
+      45525,
+      -35666,
+      45528,
+      -35666,
+      30
+    ],
+    "ways": [
+      1204083955,
+      1204083954
+    ],
+    "barrier": [
+      "node",
+      11160195668,
+      "cycle_barrier"
+    ],
+    "link": 1204083955,
+    "reason": "Fietspad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      57117,
+      -59802,
+      57118,
+      -59800,
+      30
+    ],
+    "ways": [
+      1056157394,
+      6441847
+    ],
+    "barrier": [
+      "node",
+      9704697070,
+      "bollard"
+    ],
+    "link": 1056157394,
+    "reason": "Fietspad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      41562,
+      -130388,
+      41562,
+      -130387,
+      30
+    ],
+    "ways": [
+      1042695683,
+      1042695684
+    ],
+    "barrier": [
+      "node",
+      9597871414,
+      "bollard"
+    ],
+    "link": 1042695683,
+    "reason": "Fietspad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      43589,
+      3995,
+      43592,
+      3995,
+      30
+    ],
+    "ways": [
+      440490293,
+      440490292
+    ],
+    "barrier": [
+      "node",
+      4382294393,
+      "cycle_barrier"
+    ],
+    "link": 440490293,
+    "reason": "Trap",
+    "action": "steps"
+  },
+  {
+    "points": [
+      51551,
+      24009,
+      51554,
+      24009,
+      30
+    ],
+    "ways": [
+      182559763,
+      6856656
+    ],
+    "barrier": [
+      "node",
+      1929159416,
+      "cycle_barrier"
+    ],
+    "link": 182559763,
+    "reason": "Pad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      41954,
+      62366,
+      41954,
+      62367,
+      30
+    ],
+    "ways": [
+      6720289,
+      34749315
+    ],
+    "barrier": [
+      "node",
+      2889334644,
+      "bollard"
+    ],
+    "link": 6720289,
+    "reason": "Fietspad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      48493,
+      84083,
+      48494,
+      84082,
+      38
+    ],
+    "ways": [
+      1312262830,
+      1312262831
+    ],
+    "barrier": [
+      "way",
+      1312262832,
+      "fence"
+    ],
+    "reason": "Hekwerk",
+    "action": "separate"
+  },
+  {
+    "points": [
+      41946,
+      141586,
+      41947,
+      141587,
+      32
+    ],
+    "ways": [
+      785943237,
+      785943236
+    ],
+    "barrier": [
+      "node",
+      7347071828,
+      "cycle_barrier"
+    ],
+    "link": 785943237,
+    "reason": "Fietspad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      78853,
+      -16523,
+      78855,
+      -16522,
+      30
+    ],
+    "ways": [
+      912810761,
+      912810762
+    ],
+    "barrier": [
+      "node",
+      5660161030,
+      "stile"
+    ],
+    "link": 912810761,
+    "reason": "Voetpad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      63226,
+      -74429,
+      63228,
+      -74427,
+      38
+    ],
+    "ways": [
+      1546134465,
+      1546134466
+    ],
+    "link": 1546134465,
+    "reason": "Doorlopende oprit",
+    "action": "link"
+  },
+  {
+    "points": [
+      77867,
+      -131280,
+      77868,
+      -131278,
+      30
+    ],
+    "ways": [
+      126954305,
+      126954303
+    ],
+    "barrier": [
+      "node",
+      48400368,
+      "bollard"
+    ],
+    "link": 126954305,
+    "reason": "Fietspad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      68495,
+      27539,
+      68497,
+      27537,
+      30
+    ],
+    "ways": [
+      757260638,
+      6784946
+    ],
+    "link": 757260638,
+    "reason": "Fietspad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      85580,
+      -28079,
+      85580,
+      -28078,
+      38
+    ],
+    "ways": [
+      745993853,
+      999269489
+    ],
+    "reason": "Twee particuliere toegangen zonder gedeelde knoop",
+    "action": "separate"
+  },
+  {
+    "points": [
+      84152,
+      -119913,
+      84152,
+      -119911,
+      30
+    ],
+    "ways": [
+      675632843,
+      101104404
+    ],
+    "barrier": [
+      "node",
+      1167217041,
+      "bollard"
+    ],
+    "link": 675632843,
+    "reason": "Pad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      84689,
+      -117206,
+      84690,
+      -117207,
+      38
+    ],
+    "ways": [
+      1422720368,
+      1295831276
+    ],
+    "reason": "Egersundweg, twee expliciete doodlopende einden",
+    "action": "separate"
+  },
+  {
+    "points": [
+      102545,
+      -6713,
+      102547,
+      -6714,
+      38
+    ],
+    "ways": [
+      1119678706,
+      493789396
+    ],
+    "barrier": [
+      "way",
+      1119678707,
+      "bollard"
+    ],
+    "link": 1119678706,
+    "reason": "Pad",
+    "action": "separate"
+  },
+  {
+    "points": [
+      6181,
+      80000,
+      6181,
+      80002,
+      38
+    ],
+    "ways": [
+      1126204596,
+      1271739631
+    ],
+    "barrier": [
+      "way",
+      1126204598,
+      "fence"
+    ],
+    "reason": "Hekwerk",
+    "action": "separate"
+  }
+]

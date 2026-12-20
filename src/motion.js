@@ -3,6 +3,7 @@ import { position } from './services.js'
 import { stopSigns } from './busSigns.js'
 import { roadLanes, onRoad, timetable, busQueue } from './busLane.js'
 import { OVERVIEW_DISTANCE } from './mapScale.js'
+import { highwayBus } from './highways.js'
 import { motorways } from './motorways.js'
 import { streetLevel } from './crossings.js'
 import { trainPositions, advanceTrain, stationDistance, valleyRoute, lineFor } from './rail.js'
@@ -36,6 +37,9 @@ export function motion(scene, data, state, cameraState, local, atlas) {
   const busPose = (id, path, d, sign, p) => {
     const view = cameraState()
     if (view.d >= 3800 || Math.hypot(view.x - p.x, view.z - p.z) > 2180) return p
+    const axis = along(path, d, 0, 3.8, sign)
+    const highway = highwayBus(axis)
+    if (highway) return highway
     const road = onRoad(path, d, sign, lookup)
     if (!road) {
       const last = lastLane.get(id)
@@ -305,7 +309,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
         if (cameraState().d < OVERVIEW_DISTANCE) {
           if (mode === 'bus') {
             p = busPose(id, b.path, b.draw, b.sign, p)
-            if (!p) return
+            if (!p || (p.onMotorway && b.missingSince != null && clock - b.missingSince > 8)) return
           } else
             for (let j = 0; j < (mode === 'metro' ? 3 : 2); j++) {
               const coach = along(b.path, b.draw - j * 16 * b.sign, 0, 3.8, b.sign)
@@ -351,7 +355,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       if (dt > 0) wallTime = Date.now()
       for (const [id, last] of lastLane) if (clock - last.time >= 5) lastLane.delete(id)
       targets.clear()
-      draw.begin()
+      draw.begin(clock)
       state.activity?.step(dt, draw)
       if (state.train) trains(dt)
       if (state.ride) {

@@ -1,3 +1,8 @@
+import { movable, drawOpening } from './waterwerken.js'
+import urban from '../data/singelbruggen.json' with { type: 'json' }
+import { inside } from './grounds.js'
+import railRamps from '../data/spoordijken.json' with { type: 'json' }
+import { riverFrame } from './rivierbruggen.js'
 import { drawHighways } from './highways.js'
 import { terrain } from './terrain.js'
 import { gunzipSync, strFromU8 } from 'fflate'
@@ -21,7 +26,19 @@ import { matchingRoad, lanesAt, pavementWidth, laneWidth, dividers } from './lan
 const widths = [
   12.2, 6.6, 10.3, 6.6, 9.25, 6.6, 9, 6.2, 7.75, 5.8, 6.7, 5.2, 6.6, 6.5, 6.55, 3.2, 2.4, 2.17, 4.84, 0, 4.38,
 ]
+export function urbanDecks(key) {
+  return key === '-18,6' || key === '-18,7'
+    ? Object.values(urban).filter(([, p]) => cell(...p[0]) === key)
+    : []
+}
 export function profile([k, p, name, up, down]) {
+  const ramps = k === 40 && railRamps[p[0].join(',')]
+  if (ramps) {
+    const [, left, right] = ramps
+    up = new Path([...left, p[0]]).length
+    down = new Path([p.at(-1), ...right]).length
+    p = [...left, ...p, ...right]
+  }
   const path = new Path(p),
     n = path.length,
     rhine = name === 'Rijnbrug',
@@ -34,8 +51,11 @@ export function profile([k, p, name, up, down]) {
   if (up != null) {
     const ring = !up && !down
     const span = n - up - down
-    const rise =
-      ring || name === 'oprit'
+    const rise = ramps
+      ? ramps[0] === 555577668
+        ? 7.2
+        : 8.6
+      : ring || name === 'oprit'
         ? 5.7
         : Math.min(span > 120 ? 8 : 5.8, Math.max(1.7, Math.min(up || n * 0.32, down || n * 0.32) * 0.062))
     const smooth = (f) => f * f * (3 - 2 * f)
@@ -43,6 +63,7 @@ export function profile([k, p, name, up, down]) {
       start +
       ((end - start) * d) / n +
       rise *
+        (ramps?.[0] === 555577668 ? clamp((n - d - 130) / 160, 0, 1) : 1) *
         (ring
           ? 1
           : smooth(
@@ -63,6 +84,7 @@ export function profile([k, p, name, up, down]) {
       name,
       up,
       down,
+      railway: ramps?.[0],
       owner: cellPoint(path.at(up + span / 2)),
     }
   }
@@ -78,7 +100,11 @@ export function profile([k, p, name, up, down]) {
         : Math.min(foot ? 2.45 : 10.3, n * (foot ? 0.108 : 0.063))
   const run = Math.min(n * 0.48, rhine ? 171 : Math.max(3, rise * (foot ? 5.4 : 11)))
   const height = (d) => {
-    if (k === 40) return (start + end) / 2
+    if (k === 40) {
+      if (n < 150) return (start + end) / 2
+      const t = clamp(Math.min(d, n - d) / Math.min(n * 0.38, 200), 0, 1)
+      return start + ((end - start) * d) / n + Math.min(7, n * 0.014) * t * t * (3 - 2 * t)
+    }
     const f = clamp(Math.min(d, n - d) / run, 0, 1)
     return start + ((end - start) * d) / n + rise * (f * (2 - f))
   }
@@ -93,19 +119,40 @@ function spans(key) {
   if (row.scale !== reliefScale || row.major !== major) {
     row.major = major
     row.scale = reliefScale
-    const remaining = (row.brug || []).filter(
-      ([k, p]) =>
-        !major?.some(
-          ([t, , , , , a, b]) =>
-            t === k && a[0] === p[0][0] && a[1] === p[0][1] && b[0] === p.at(-1)[0] && b[1] === p.at(-1)[1],
-        ),
-    )
+    const slabs = urbanDecks(key)
+    const remaining = (row.brug || [])
+      .filter(([, p]) => {
+        if (!slabs.length) return true
+        const path = new Path(p),
+          q = path.at(path.length / 2)
+        return !slabs.some(
+          ([, ring]) => inside(q.x, q.z, ring) || new Path(ring).project(q.x, q.z).error < 0.35,
+        )
+      })
+      .filter(
+        ([k, p]) =>
+          !major?.some(
+            ([t, , , , , a, b]) =>
+              t === k && a[0] === p[0][0] && a[1] === p[0][1] && b[0] === p.at(-1)[0] && b[1] === p.at(-1)[1],
+          ),
+      )
+    const extra = []
+    if (key === '-22,5') {
+      for (const row of districtData('-22,4').brug || [])
+        if (
+          row[0] === 40 &&
+          railRamps[row[1][0].join(',')] &&
+          !remaining.some((r) => r[0] === 40 && r[1][0].join(',') === row[1][0].join(','))
+        )
+          extra.push(row)
+    }
     row.spans = remaining
-      .concat(major || [])
+      .concat(major || [], extra)
       .map(profile)
       .filter((b) => b.n > 1)
     row.bins = new Map()
     for (const b of row.spans) {
+      b.opening = movable(b)
       for (let i = 0; i < Math.ceil(b.n / 24); i++) {
         const p = b.path.at(i * 24 + 12)
         for (let u = Math.floor((p.x - 24) / 60); u <= Math.floor((p.x + 24) / 60); u++)
@@ -160,13 +207,48 @@ export function underDeck(x, z, u, v, rail = false) {
   const margin = at.span.foot ? 1.18 : Math.min(3.2, at.span.width * 0.46)
   return at.span.path.project(x, z).error <= margin && at.span.path.project(u, v).error <= margin
 }
-export function drawBridges(key, group, distant = false) {
+export function drawBridges(key, group, distant = false, models) {
   drawHighways(key, group, distant)
   const batch = new Batch()
-  for (const { n, path, k, foot, width: w, height, rhine, kwekersweg, owner, up, down } of spans(key).spans) {
+  riverFrame(key, batch, spans(key).spans)
+  for (const span of spans(key).spans) {
+    const { n, path, k, foot, width: w, height, rhine, kwekersweg, owner, up, down } = span
+    const opening = models && !distant && span.opening
     if (owner !== key || (distant && n < 28)) continue
     const motor = k === 20 || k === 21 ? matchingRoad(path, k) : null
     if (motor) continue
+    if (span.railway && span.railway !== 555577668) {
+      const side = [493664898, 493664933].includes(span.railway) ? -1 : 1
+      const west = path.points[0][0] < -21200
+      const length = n - up - down,
+        edge = side * 2.35
+      const point = (t) => path.at(up + length * t, edge)
+      const h = (t) => height(up + length * t) + 0.18 + (west ? 26 : 31) * 4 * t * (1 - t)
+      for (let i = 0; i < 42; i++) {
+        const t = i / 42,
+          r = (i + 1) / 42,
+          p = point(t),
+          q = point(r),
+          dy = h(r) - h(t),
+          l = Math.hypot(q.x - p.x, q.z - p.z)
+        batch.box(
+          west ? 0x576a75 : 0xe6e2cf,
+          (p.x + q.x) / 2,
+          (h(t) + h(r)) / 2,
+          (p.z + q.z) / 2,
+          Math.hypot(l, dy) + 0.12,
+          1.58,
+          1.13,
+          p.angle,
+          undefined,
+          Math.atan2(dy, l),
+        )
+        if (i % 2 === 1) {
+          const y = height(up + length * t)
+          batch.box(0x697984, p.x, (y + h(t)) / 2, p.z, 0.18, h(t) - y, 0.18, p.angle)
+        }
+      }
+    }
 
     const wood = foot && !kwekersweg && n < 45,
       rail = k === 40
@@ -175,9 +257,16 @@ export function drawBridges(key, group, distant = false) {
     const paint = wood ? 0xa57a4c : k === 35 ? 0xb9684c : rail ? 0x847971 : 0x626e76
     const beam = wood ? 0x603f2a : rhine ? 0x3f6478 : 0x687d82
     const railing = wood ? 0xf2e5c4 : rhine ? 0xc0dfdd : 0xb9c6bc
-    for (let i = 0; i < steps; i++) {
-      const a = (i * n) / steps,
-        b = ((i + 1) * n) / steps
+    const slices = Array.from({ length: steps + 1 }, (_, i) => (i * n) / steps)
+    if (opening) {
+      drawOpening(span, models)
+      slices.push(opening.from, opening.to)
+      slices.sort((a, b) => a - b)
+    }
+    for (let i = 1; i < slices.length; i++) {
+      const a = slices[i - 1],
+        b = slices[i]
+      if (b - a < 0.0001 || (opening && a >= opening.from && b <= opening.to)) continue
       function strip(col, h, width, offset = 0, y = 0) {
         const p = path.at(a, offset),
           q = path.at(b, offset)
@@ -212,6 +301,12 @@ export function drawBridges(key, group, distant = false) {
             if (a % 12 < 4) strip(0xffefcd, 0.027, 0.16, d, 0.014)
           }
       } else if (!foot && !rail && k < 31) strip(0xffefcd, 0.027, 0.117, 0, 0.014)
+      if (rail && !distant) {
+        for (let d = Math.ceil(a / 0.93) * 0.93; d < b; d += 0.93) {
+          const p = path.at(d)
+          batch.box(0x5e493e, p.x, height(d) + 0.192, p.z, 0.25, 0.07, 2.77, p.angle)
+        }
+      }
       if (wood && !distant) {
         const p = path.at(a)
         batch.box(0x825c3b, p.x, height(a) + 0.158, p.z, 0.05, 0.024, w, p.angle)
@@ -256,6 +351,8 @@ export function drawBridges(key, group, distant = false) {
           (_, i) => (i + 1) / Math.ceil(n / (wood ? 9 : foot ? 17 : rail ? 35 : 53)),
         )
     for (const f of piers) {
+      if (span.railway && span.railway !== 555577668) continue
+      if (opening && n * f > opening.from - 1 && n * f < opening.to + 1) continue
       if (up != null && (n * f < up + 6 || n * f > n - down - 6 || n - up - down < 49)) continue
       const d = n * f,
         p = path.at(d),

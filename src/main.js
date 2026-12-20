@@ -1,3 +1,7 @@
+import { excursionDirectory } from './ontdekken.js'
+import { iceScene, iceViews } from './ijs.js'
+import { bridgeViews } from './rivierbruggen.js'
+import { leisureDirectory } from './leisureSites.js'
 import { tourControls, readTour } from './tour.js'
 import { loadAsset } from './lazy.js'
 import { readView, shareView } from './viewLink.js'
@@ -48,6 +52,12 @@ const icons = {
   city: 'M2 20H22M4 20V9L8 5L12 9V20M12 20V4H20V20M8 13V14M16 8V9M16 13V14',
   road: 'M7 3L3 21M17 3L21 21M12 4V7M12 11V14M12 18V21',
   map: 'M3 6L9 3L15 6L21 3V18L15 21L9 18L3 21ZM9 3V18M15 6V21',
+  spring:
+    'M12 12C-1 6 13-4 12 9C19-3 27 11 15 11C28 17 14 26 13 14C8 27 -3 14 10 12M12 14V22M12 20Q16 16 19 18Q16 22 12 20',
+  summer: 'M5 19C1 7 11 3 21 3C21 15 15 23 5 19ZM3 22L17 7M10 15L10 9M12 13H18',
+  autumn: 'M12 22V15M12 19L4 18L6 15L2 10L8 11L7 5L10 7L12 2L15 7L18 5L16 11L22 10L18 15L20 18L12 19',
+  winter:
+    'M12 2V22M4 7L20 17M4 17L20 7M9 4L12 7L15 4M9 20L12 17L15 20M4 11L8 10L7 6M17 18L16 14L20 13M4 13L8 14L7 18M17 6L16 10L20 11',
   sun: 'M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5',
   twilight: 'M2 17H22 M5 21H19 M6 17A6 6 0 0 1 18 17 M12 2V6 M3 7L6 10 M21 7L18 10',
   moon: 'M20 15A9 9 0 0 1 9 3A9 9 0 1 0 20 15Z',
@@ -105,6 +115,8 @@ let view = cameraState(startCamera),
   selected = null
 const state = {
   season: 'summer',
+  light: 'day',
+  moment: '6',
   wind: true,
   waves: true,
   ferries: true,
@@ -231,6 +243,7 @@ function chooseLocation(name, cam) {
   activeView = 'city'
   resetArea()
   goal = cameraState(cam)
+  state.iceHistory = name.startsWith('Flevonice · historische')
   if (innerWidth < 680 && goal.d < 6000 && goal.tilt >= 0) goal.d *= 1.34
   el('locate').querySelector('span').textContent = name
   el('photo').title = 'Ander standpunt'
@@ -238,6 +251,7 @@ function chooseLocation(name, cam) {
   for (const button of el('views').children) button.setAttribute('aria-pressed', 'false')
 }
 function jump(id, index = 0) {
+  state.iceHistory = false
   el('locate').querySelector('span').textContent = 'Verkennen'
   activeView = id
   detailIndex = index
@@ -286,9 +300,19 @@ function placePicker() {
     ['Autosloperij Kooy', [-5221, 8542, 134, -0.5, 0.84, 3]],
     ['BCA Barneveld', [12534, -1343, 295, -0.38, 0.9, 4]],
     ['Koopman Car Terminal', [-39512, -28090, 542, -0.33, 1.08, 4]],
+    ...bridgeViews(),
+    ...iceViews(),
+    ['Onze Lieve Vrouwetoren · Amersfoort', [15, -131, 190, -0.4, 0.19, 53]],
+    ['OLV-toren · lantaarn en kroon', [15, -131, 59, 0.36, 0.19, 73]],
+    ['Amersfoort Centraal · Stationsplein', [-885, 98, 115, 0.27, 0.25, 9]],
+    ['Piet Mondriaanplein · Amersfoort', [-888, -44, 131, 3.08, 0.32, 9]],
+    ['Stoutenburgerpad · Klompenpad', [3214, -665, 90, -0.35, 0.61, 2]],
+    ['Informatiebord · Barneveldse Beek', [4651.7, -118.5, 23, 0, 0.35, 1.5]],
+    ['Zeilschool De Randmeren', [16904, -25630, 201, -0.38, 0.65, 2]],
     ['Rijnbrug Rhenen', [12954, 22431, 343, 1.31, 0.24, 10]],
     ['Longquan Tempel Utrecht', [-20162, 4790, 91, -0.33, 0.6]],
     ['Nijkerkernauw en De Eemhof', [3870, -11820, 3140, 0.06, 1.12]],
+    ['Strandopgang · Buren op Ameland', [27108, -145445, 204, -1.7, 0.79, 3]],
     ['Strand van Ameland', [24775, -145330, 970, 0.47, 0.65]],
     ['Rugby Bokkeduinen', [-2701, -512, 177, 0.29, 0.88]],
     ['Atletiek Altis Amersfoort', [-535, -2382, 218, -0.26, 0.98]],
@@ -357,6 +381,12 @@ function placePicker() {
     ['Poldersloten bij Nijkerk', [7439, -11527, 452, -0.44, 0.81, 4]],
     ['Wildraster Veluwezoom', [42196, 14508, 65, -0.42, 0.65, 2]],
     ['Attractiepark Efteling', [-23166, 56064, 815, -0.46, 0.86, 20]],
+    ['Skatepark Leusden', [1875, 2586, 46, 0.55, 0.72, 1]],
+    ['Achtbaan Python · instappen', [-22850, 56412, 39, -1.08, 0.24, 4]],
+    ['Baron 1898 · duikachtbaan', [-23010, 56272, 217, -0.41, 0.63, 14]],
+    ['Joris en de Draak · houten banen', [-22946, 56442, 235, -0.61, 0.62, 14]],
+    ['Troy · houten achtbaan', [40764, 84306, 274, -0.46, 0.63, 15]],
+    ['Fēnix · vleugelachtbaan', [40890, 83926, 197, -0.46, 0.63, 15]],
     ['Achtbaan Python', [-22830, 56411, 142, -0.4, 0.74, 12]],
     ['Wildwaterbaan', [-23125, 56403, 126, -0.67, 0.85, 6]],
     ['Schommelschip', [-22835, 56215, 37, -0.34, 0.57, 9]],
@@ -364,6 +394,9 @@ function placePicker() {
     ['Walibi Holland', [25918, -31904, 700, -0.3, 1, 16]],
     ['Achtbaan Goliath', [25603, -31653, 310, -0.55, 0.76, 15]],
     ['Zeilen op het IJsselmeer', [-3691, -64655, 74, -0.64, 0.47, 3]],
+    ['Kanoverhuur · Amsterdamse Bos', [-38296, -18488, 94, -0.66, 0.81, 3]],
+    ['Waterfietsen · Westerhoven', [2492, 92026, 102, -0.64, 0.71, 2]],
+    ['Waterski · Cablepark', [-55466, 19422, 395, 0, 0.81, 3]],
     ['Kano in de Biesbosch', [-39750, 44114, 72, -0.34, 0.62, 3]],
     ['Hooglanders Veluwezoom', [42337, 13792, 70, -0.5, 0.61, 2]],
     ['Koeien bij Leusden', [4540, 3958, 56, -0.3, 0.57, 2]],
@@ -371,6 +404,29 @@ function placePicker() {
     ['Vissen bij Leusden', [3290, 2992, 36, -0.46, 0.55, 2]],
     ['Honkbal in Leusden', [1645, 3241, 145, 0.14, 1.02, 3]],
     ['Veldhandbal', [665, -1620, 62, 0.51, 0.88, 2]],
+    ['Rijstroken · A1 van 1 naar 2', [-11107, -9594, 128, -0.76, 1.14, 1]],
+    ['Rijstroken · A28 van 2 naar 1', [111, 2393, 152, 0.23, 1.14, 1]],
+    ['Rijstroken · A1 van 2 naar 3', [-8355, -7803, 152, 0.05, 1.14, 1]],
+    ['Rijstroken · A27 van 3 naar 2', [-5082, -24138, 191, -0.95, 1.14, 1]],
+    ['Schutsluis · Laaksluis Vathorst', [2588, -5628, 55, -0.71, 0.69, 1]],
+    ['Schutsluis · Eemnessersluis', [-5759, -10451, 86, -0.18, 0.68, 2]],
+    ['Beweegbare brug · Kwekersweg', [-558, -897, 94, -0.46, 0.65, 2]],
+    ['Beweegbare brug · Magere Brug', [-33163, -23320, 104, -0.46, 0.65, 2]],
+    ['Markt · Hof Amersfoort', [183, -268, 120, -0.32, 0.82, 2]],
+    ['Winkelstraat · Langestraat Amersfoort', [92, -188, 147, 0.46, 0.74, 2]],
+    ['Containeroverslag · Utrecht', [-21521, 4952, 210, 0.39, 0.65, 12]],
+    ['Containerkranen · Maasvlakte', [-90562, 22712, 355, -0.4, 0.48, 18]],
+    ['Brandweer · Leusden', [2918, 2804, 113, -0.37, 0.68, 2]],
+    ['Politie · Leusden', [2891, 2903, 116, -0.42, 0.74, 2]],
+    ['Ambulance · Amersfoort West', [-2471, -1922, 246, -0.42, 0.71, 2]],
+    ['Hulpdiensten · Leusden', [2905, 2864, 590, -0.37, 0.86, 3]],
+    ['Stuw Asschat · Valleikanaal', [4156, 1965, 70, -0.47, 0.72, 2]],
+    ['Huis Stoutenburg', [4352, 152, 102, -0.37, 0.47, 8]],
+    ['Jeu de boules · De Hakhorst', [4174, 1836, 63, -0.43, 0.88, 2]],
+    ['Keukenhof · bloementuin', [-57485, -13054, 330, -0.43, 0.85, 3]],
+    ['Bloemencorso · Bollenstreek', [-57973, -13057, 165, -0.47, 0.72, 3]],
+    ['Bollenvelden · Abbenes', [-54424, -9553, 117, -0.47, 0.64, 3]],
+    ['Kunstskibaan · Wolfskamer', [-10275, -17117, 113, -0.66, 0.61, 4]],
     ['Jeu de boules', [2660, 2410, 25, -0.45, 0.62, 1]],
     ['Rugbyveld', [-14523, 7297, 165, -0.47, 0.84, 2]],
     ['Hofjes Stadsring', [84, 91, 157, -0.61, 0.87, 3]],
@@ -626,6 +682,7 @@ function placePicker() {
     const location = settlementAt(catalogNL, x, z)
     el('favorites').hidden = !!term
     if (!indexed && term.length >= 2) {
+      for (const row of [...leisureDirectory(), ...excursionDirectory()]) index.push([normal(row[0]), row])
       directory(index, normal)
       indexed = true
     }
@@ -709,6 +766,7 @@ function placePicker() {
   el('exitPlaces').onclick = () => dialog.close()
 }
 function lighting(mode) {
+  state.light = mode
   const twilight = mode === 'twilight'
   night = mode === 'night'
   el('lightMode').value = mode
@@ -764,7 +822,24 @@ function controls(local) {
   el('day').onclick = () =>
     lighting({ day: 'twilight', twilight: 'night', night: 'day' }[el('lightMode').value])
   el('lightMode').onchange = (e) => lighting(e.target.value)
-  el('season').onchange = (e) => (state.season = e.target.value)
+  el('moment').onchange = (e) => (state.moment = e.target.value)
+  const selector = el('season'),
+    seasonButton = el('seasonButton')
+  selector.onchange = () => {
+    const changed = state.season !== selector.value
+    state.season = selector.value
+    if (changed) local.refresh()
+    icon(seasonButton, state.season)
+    const next = selector.options[(selector.selectedIndex + 1) % selector.options.length]
+    seasonButton.title =
+      selector.selectedOptions[0].textContent + ' · wissel naar ' + next.textContent.toLowerCase()
+    seasonButton.setAttribute('aria-label', seasonButton.title)
+  }
+  seasonButton.onclick = () => {
+    selector.selectedIndex = (selector.selectedIndex + 1) % selector.options.length
+    selector.onchange()
+  }
+  selector.onchange()
   for (const name of ['wind', 'waves', 'ferries', 'people', 'launches', 'water', 'air'])
     el(name).onchange = (e) => (state[name] = e.target.checked)
   for (const button of el('layers').children)
@@ -997,6 +1072,7 @@ function start() {
       points[0] = [-134.51, 54.64]
       points[1] = [-55.01, 124.88]
     }
+  data.busWays = busWays
   data.roads.push(...busWays)
   data.lines = JSON.parse(
     strFromU8(gunzipSync(Uint8Array.from(atob(el('busData').textContent), (c) => c.charCodeAt(0)))),
@@ -1061,9 +1137,10 @@ function start() {
     home = new T.Group()
   scene.add(regionScene, home)
   townData(readPacked('historie'), buildings, regionScene)
-  const local = localMap(regionScene, el('cells').textContent, woods, data)
+  const local = localMap(regionScene, el('cells').textContent, woods, data, state)
   el('cells').remove()
   const tiles = buildWorld(home, data, inventory)
+  const ice = iceScene(scene)
   // Decode the national packs and build static geometry before opening a GPU context.
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.shadowMap.enabled = true
@@ -1380,7 +1457,7 @@ function start() {
       lastShadow = { time: now, x, z, d, terrainHeight }
     }
     sun.castShadow = !far && d < 2400
-    state.journeys.outline(selected)
+    ice(view, now / 1000, state.iceHistory, state.people)
     renderer.render(scene, camera)
     labels(moving.targets, camera, selected)
     el('loading').hidden = true

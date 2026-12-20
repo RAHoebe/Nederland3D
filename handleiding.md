@@ -8,9 +8,33 @@ De twee bestanden met `-offline.html` bevatten alle kaartgegevens. Alleen de ver
 
 ## Wegwijs
 
-Klik op een bus, tram of metro om de volgende haltes te zien. Klik op een halte voor de geplande vertrektijden. Het informatiepaneel staat rechts onder **Verkennen** en toont ook treinen, veren en aangeklikte kaartobjecten. Met de pijl klap je de informatie dicht terwijl je blijft meereizen. Met het kruis sluit je de selectie. Bij een kort gemist bericht houdt de kaart een bus tot 75 seconden vast. De vermelding **Laatste positie** geeft dat aan. De gekleurde OV- en Garmin-lijnen vervagen in de verte.
+Klik op een bus, tram of metro om de volgende haltes te zien. Klik op een halte voor de geplande vertrektijden. Het informatiepaneel staat rechts onder **Verkennen** en toont ook treinen, veren en aangeklikte kaartobjecten. Met de pijl klap je de informatie dicht terwijl je blijft meereizen. Met het kruis sluit je de selectie. Bij een kort gemist bericht houdt de kaart een bus tot 75 seconden vast. De vermelding **Laatste positie** geeft dat aan. Selecteren en volgen laat de kaart vrij van extra OV-lijnen en haltepunten. De lijnen van je eigen Garmin-activiteiten blijven beschikbaar.
+
+### Seizoenen, verkeer en dagelijks leven
+
+Met de knop naast dag/nacht wissel je tussen zomer, herfst, winter en lente. Bij **Instellingen → Licht en landschap** kun je ook het seizoen rechtstreeks kiezen. De lente toont bloesem, de herfst warme bladkleuren en de winter besneeuwde daken en sneeuwvlokken dichtbij de camera.
+
+**Drukte en weekmarkt** staat standaard op zaterdag. Dag, schemering en nacht gebruiken 12, 19 en 23 uur. Kies **Lokale tijd** om de computerklok te volgen. Markten volgen eenvoudige openingsuren uit OpenStreetMap. Waar tijden ontbreken, is zaterdag overdag een simulatie. De aantallen bezoekers op terrassen en in winkelstraten zijn geschat.
+
+Probeer in **Verkennen** de volgende voorbeelden.
+
+- **Markt · Hof Amersfoort** en **Winkelstraat · Langestraat Amersfoort**. Vergelijk overdag met de avond.
+- **Beweegbare brug · Kwekersweg** en **Magere Brug**. De slagbomen, het brugdek en het passerende schip volgen een cyclus. **Schutsluis · Laaksluis Vathorst** en **Eemnessersluis** tonen deuren, peilverandering en een boot die met het water meebeweegt.
+- **Containerkranen · Maasvlakte** en **Containeroverslag · Utrecht**. De kraan pakt containers op en laadt ze op een vrachtwagen.
+- **Brandweer · Leusden**, **Politie · Leusden** en **Ambulance · Amersfoort West**. De ritten en incidenten zijn fictief. De voertuigen volgen verbonden straten binnen de lokale kaartcel. Klik op een voertuig om het te volgen.
+- **Rijstroken** geeft vier voorbeelden van verbredingen en versmallingen op de A1, A27 en A28.
+
+De ligging volgt de [Nederlandse OpenStreetMap-gegevens via Geofabrik](https://download.geofabrik.de/europe/netherlands.html). Constructies, bewegingen en bedieningstijden zijn gestileerd. De kaart is geen bron voor vaartijden, echte incidenten of navigatie.
 
 ### Nieuwe plekken om te bekijken
+
+- Zoek naar **Onze Lieve Vrouwetoren**, **OLV-toren**, **Stationsplein** of **Piet Mondriaanplein**. De [toren](https://www.onzelievevrouwetoren.nl/de-toren) heeft een open lantaarn, vier uurwerken en een kroon. Het stationsgebied is een gestileerde uitwerking met beide entrees, traverse en het plein. Zie ook de [plannen voor het stationsgebied](https://www.amersfoort.nl/stationsgebied-amersfoort-centraal).
+- Zoek **Erasmusbrug**, **Willemsbrug**, **Van Brienenoordbrug**, **De Oversteek**, **Waalbrug**, **John Frostbrug**, **Martinus Nijhoffbrug**, **Merwedebrug**, **Oude IJsselbrug**, **Prins Willem-Alexanderbrug** of **Tacitusbrug**. De bovenbouw volgt de richting van de oversteek. Pylonen, bogen, tuien en hoogtes zijn benaderingen op het bestaande wegdek.
+- Probeer **Golfclub Hoogland**, **Zeilschool De Randmeren**, **Stoutenburgerpad** of **Informatiebord · Barneveldse Beek**. Klik een bord aan voor de vastgelegde beschrijving, beheerder en bron. Vaak is alleen een naam of een korte samenvatting bekend. De wandelaars volgen bestaande routegeometrie, ook over boerenland. Controleer de [actuele routes](https://klompenpaden.nl/) voor vertrek.
+- Bij **Jaap Eden IJsbaan** zie je schaatsers op de openluchtkunstijsbaan. Zoek **Flevonice · historische ijsbaan** voor de vroegere baan en lange ronde op het huidige terrein. Kies **Flevo Nice · huidig terrein** om die laag te verlaten. Volgens [Flevo Nice](https://flevonice.nl/historie/) is het schaatsbedrijf in 2020 gestopt. De historische reconstructie gebruikt de [oude baancontour](https://www.openstreetmap.org/relation/1976845/history) en toont geen actuele openstelling. Natuurijsbanen krijgen geen schaatsers.
+- Bekijk **Achtbaan Python · instappen**, **Baron 1898**, **Joris en de Draak**, **Goliath**, **Troy**, **Fēnix** en **Skatepark Leusden**. Het baanprofiel en de stations zijn gesimuleerd. De treinen remmen af, de beugels openen en de passagiers wisselen.
+- [OpenStreetMap-bijdragers](https://www.openstreetmap.org/copyright) leverden via [Geofabrik](https://download.geofabrik.de/europe/netherlands.html) de geografische basis. Bij kleine bijgebouwen gaat de geregistreerde functie voor. Bij ontbrekende gegevens worden de ligging in een park en de verhouding tot andere panden op hetzelfde perceel gebruikt.
+
 
 - **Expeditie-rivier** in DierenPark Amersfoort, de bootsafari in de Beekse Bergen en de safari in Emmen hebben gesimuleerde ritten. De kaart combineert bestaande hekken en muren uit de [BGT van PDOK](https://api.pdok.nl/lv/bgt/ogc/v1/collections/scheiding_lijn) met OpenStreetMap. Er zijn ook speelplekken ingetekend. Ontbrekende grenzen blijven open. De plaats van de dieren en de uitvoering van de speeltoestellen zijn benaderingen.
 - **De Hoge Veluwe · heide** heeft een rustig kleurverloop en verspreid struikgewas. In **Pinetum Birkhoven**, **Pinetum de Dennenhorst** en andere bomentuinen variëren de boomvormen. De kaart bevat 44 gekarteerde tuinvlakken of geschatte gebieden. De soorten en de locatie per boom zijn een illustratie.
@@ -61,16 +85,34 @@ Met **Cartoon** linksonder kies je 1× tot 4×. De kaart onthoudt de instelling.
 - Bezoek **Attractiepark Efteling**, **Paleis Symbolica**, **Fata Morgana** en **Walibi Holland**. De gebouwen combineren plaatselijke gegevens met gestileerde gevels, kappen, torens en koepels. Voor een aantal Eftelinggebouwen zijn aparte keuzes gemaakt, zoals voor [Symbolica](https://www.efteling.com/nl/park/attracties/symbolica). Groepjes bezoekers lopen, pauzeren of zitten op een bankje. Ook buiten de parken verschijnen af en toe gezinnen.
 - **Giethoorn met bootjes**, **Bovenwijde Giethoorn**, **Zeilen op de Loosdrechtse Plassen**, **Randmeren**, **Zeilboten IJsselmeer** en **Vecht bij Breukelen** tonen de pleziervaart. Op brede wateren zijn 42.975 lokale vaarrondjes ingepast, waarvan 32.535 voor zeilboten. Op smallere wateren volgen sloepen ingetekende vaarwegen. De kaart tekent alleen de nabije boten en verbergt ze vanaf 2.800 meter camera-afstand. Met **Pleziervaart** schakel je deze simulatie uit. De bestaande AIS-laag werkt onafhankelijk.
 
+### Wegen controleren
+
+Draai `node tools/wegcontrole.mjs --verify --report` vanuit de hoofdmap om de actuele weergave te controleren en [het verslag](wegcontrole.md) met locaties te vernieuwen. De controle gebruikt de posities uit dezelfde functies als het verkeer en het wegdek. Bij een gewone versmalling verdwijnt doorgaans links een strook. Een aparte invoeg- of uitvoegstrook krijgt rechts blokmarkering. Zie het [CROW-kader voor een links afvallende strook](https://kennisbank.crow.nl/public/WOBU/Kader_verkeersborden_autosnelwegen/Afvallende_rijstrook%2C_links/116150) en de [CROW-richtlijn voor invoegstroken](https://kennisbank.crow.nl/public/WOBI/Richtlijnen_voor_de_bebakening_en_markering_van_wegen_2024/6.2.2_Invoegstrook_autosnelwegen/11122). De exacte lengte en kant van een overgang zijn in de kaart een benadering.
+
+Zonder `--verify` onderzoekt het script de bronlijnen. Gebruik `--write` om de lokale correctietabel opnieuw te maken. Het programma verbindt alleen ondubbelzinnige, tegenover elkaar gelegen wegeinden van hetzelfde type op een tegelgrens en aansluitingen die in `data/doorlopendewegen.json` met een doorlopende bronweg zijn bevestigd. Bij nieuwe brondata kan `tools/wegbron.py` de signalen uit `node tools/wegcontrole.mjs --report` opnieuw met OpenStreetMap vergelijken. Geef als argument een bestaande cachemap buiten Git mee. Bouw daarna de kaart opnieuw.
+
+In [de beoordeling van 64 korte onderbrekingen](data/wegbeoordeling.json) staat per locatie welke bronwegen en eventuele barrières de beslissing onderbouwen. De kaart laat de wegeinden op hun eigen plaats en voegt alleen de bevestigde, ontbrekende verbindingen toe. Een voetgangersverbinding of afgesloten doorgang wordt zo geen doorgaande autoroute.
+
+Met `node tools/wegcontrole.mjs --lanes` controleer je alleen het rijstrooknetwerk. De volledige controle met `--verify --report` neemt ook de overige wegen mee. Bij splitsingen en samenvoegingen test het programma alle tien keuzevarianten per inkomende rijstrook, de bereikbaarheid van de takken en de aansluiting van het wegdek. Bij meerdere inkomende én uitgaande takken volgt het bovendien de rijlijn door de bocht. Deze tests meten de continuïteit van de simulatie. Ze toetsen de bewegwijzering en wegmarkering ter plaatse niet.
+
+### Bruggen, gebouwen en terrein
+
+[De 19 voorbeeldlocaties](kaartlocaties.md) tonen de verbeteringen in versie 1.10.0. Voer `node tools/terreintoets.mjs` uit om de dwarsprofielen van de grote bruggen en het risico van de vroegere hoogteselectie te controleren. Het aantal risicovakken betreft de oude methode bij 1,5× reliëf. `node tools/kaartcontrole.mjs` controleert ook mogelijke overlappingen bij bruggen en korte onderbrekingen van fietspaden. Een signaal vraagt om beoordeling en betekent niet automatisch dat de verbinding ontbreekt.
+
+De extra gegevens staan onder `data/`. De build heeft geen gegevensdownload nodig. Voor een nieuwe extractie gebruik je `python tools/detailbron.py nederland.osm.pbf CACHEMAP` met een bestaande werkmap buiten Git en daarna `python tools/kaartdetails.py CACHEMAP`. Hiervoor zijn Python, osmium, Shapely 2 en requests nodig. De tweede stap leest de BAG voor de drie onderzochte terreinen via PDOK en bewaart de antwoorden in de werkmap. De handmatig gecontroleerde spooraansluitingen en drie singelbruggen staan apart in `data/spoordijken.json` en `data/singelbruggen.json` met OpenStreetMap-wegnummer.
+
 ## Extensie en databronnen
 
-1. Open in Chrome `chrome://extensions` of in Edge `edge://extensions`. Zet de ontwikkelaarsmodus aan en kies **Uitgepakte extensie laden**. Selecteer de map `browser-extensie`. Bij een bestaande installatie uit dezelfde map volstaat **Opnieuw laden** bij Nederland3D. Controleer extensieversie 1.6.2. Vernieuw daarna de geopende kaart met **Ctrl+R**. Bij volgende updates kun je hiervoor ook **Kaart vernieuwen** kiezen op de kaart. Laat de extensie geïnstalleerd om je lokale instellingen en Garmin-cache te behouden.
+1. Open in Chrome `chrome://extensions` of in Edge `edge://extensions`. Zet de ontwikkelaarsmodus aan en kies **Uitgepakte extensie laden**. Selecteer de map `browser-extensie`. Bij een bestaande installatie uit dezelfde map volstaat **Opnieuw laden** bij Nederland3D. Controleer extensieversie 1.6.3. Vernieuw daarna de geopende kaart met **Ctrl+R**. Bij volgende updates kun je hiervoor ook **Kaart vernieuwen** kiezen op de kaart. Laat de extensie geïnstalleerd om je lokale instellingen en Garmin-cache te behouden.
 2. Sta bij de details toegang tot bestands-URL’s toe. Open de lokale HTML opnieuw. De bestandsnaam moet beginnen met `Nederland3D` en eindigen op `.html`.
 3. Open de schuifregelaars rechtsboven. Vink de gewenste bronnen aan. De knop **Volg aangevinkte bronnen** start de verbinding. Tijdens het volgen heet de knop **Simuleer alles**. De browser onthoudt deze voorkeur per bestand waar lokale opslag beschikbaar is. Bij de eerste start met extensie zijn OVapi, NDW, Open Waters en NS geselecteerd.
 4. Voor NS heb je een eigen sleutel uit het [NS API-portaal](https://apiportal.ns.nl/) nodig met toegang tot voertuigposities en Reisinformatie (ritten en stationsborden). Open **Instellingen → Garmin en NS** en scroll naar **Treinen**. Vul de sleutel in of kies een lokaal tekstbestand met `NS_API_KEY=...`. De extensie controleert de waarde en bewaart alleen de NS-sleutel in `chrome.storage.local`, afgeschermd voor contentscripts, zonder extra versleuteling. Gebruik een vertrouwd profiel. Verwijder de sleutel met **Sleutel wissen**. Bewaar sleutelbestanden buiten de repository. De kaart ontvangt geen sleutel.
 
 De andere verbindingen gebruiken openbare gegevens. De kaart toont per bron de status, het aantal meldingen en waar mogelijk de meettijd. Aantallen zijn totalen uit de bron. Alleen bruikbare posities binnen het zicht worden getekend.
 
-Bij een storing blijft de laatste bruikbare meting kort beschikbaar, gemarkeerd als **verouderd**. De kaart bewaart per bron één verwerkte meting in het geheugen en, waar toegestaan, in de lokale browseropslag (IndexedDB). De grenzen zijn 2 minuten voor NS en OVapi, 6 minuten voor NDW, 65 seconden voor OpenSky en 15 minuten voor Open Waters. Daarna schakelt de laag waar mogelijk over op simulatie. Zolang NS met een sleutel actief is, wacht de kaart bij uitval op nieuwe posities. Andere bronnen kunnen blijven werken. De kaart probeert het automatisch opnieuw en wacht bij herhaalde storingen van OVapi geleidelijk langer. **Simuleer alles** stopt de liveverbindingen.
+Bij een storing blijft de laatste bruikbare meting kort beschikbaar, gemarkeerd als **verouderd**. De kaart bewaart per bron één verwerkte meting in het geheugen en, waar toegestaan, in de lokale browseropslag (IndexedDB). De grenzen zijn 2 minuten voor NS, 3½ minuut voor OVapi, 6 minuten voor NDW, 65 seconden voor OpenSky en 15 minuten voor Open Waters. Daarna schakelt de laag waar mogelijk over op simulatie. Zolang NS met een sleutel actief is, wacht de kaart bij uitval op nieuwe posities. Andere bronnen kunnen blijven werken. De kaart probeert het automatisch opnieuw en wacht bij herhaalde storingen van OVapi geleidelijk langer. **Simuleer alles** stopt de liveverbindingen.
+
+De extensie deelt recente OVapi-metingen tussen tabbladen tijdens een browsersessie. De kaart wacht minstens 68 seconden tussen normale aanvragen en houdt rekening met de door de server gevraagde wachttijd bij een aanvraaglimiet. Een fout van de externe bron kan nog steeds een tijdelijke onderbreking veroorzaken.
 
 ### Garmin Connect
 
@@ -97,7 +139,7 @@ De extensie haalt elke 20 seconden landelijke treinposities op en vraagt bij inz
 
 Van de 1.230 aan kaartsporen gekoppelde stopplaatsen hebben 237 ook een overeenkomend spoornummer in OpenStreetMap. Voor de overige gebruikt de kaart de ligging van de halte ten opzichte van de sporen. Zonder passende koppeling gebruikt zij de oorspronkelijke halte of een schatting. De borden kunnen onvolledig zijn. Materieel, stopplaats en wisselkeuze blijven benaderingen. Amersfoort Centraal heeft een eigen spoorindeling. Voor de **RS34 richting Ede-Wageningen via Barneveld** berekent de kaart het traject Amersfoort–Hoevelaken uit aankomst- en vertrektijden in beide richtingen. Dit is geen GPS-meting.
 
-[OVapi voertuigposities](https://gtfs.ovapi.nl/nl/vehiclePositions.pb) worden per minuut vernieuwd. De kaart gebruikt de GTFS-ritcode of een lijnvariant met passende richting en ligging. Ontbrekende vormgegevens, omleidingen en de tijd tussen twee metingen kunnen afwijkingen veroorzaken. Tram en metro gebruiken eigen routes en vereenvoudigde modellen op basis van het treinmaterieel.
+[OVapi voertuigposities](https://gtfs.ovapi.nl/nl/vehiclePositions.pb) worden normaal iedere 68 seconden opgevraagd. De kaart gebruikt de GTFS-ritcode of een lijnvariant met passende richting en ligging. Ontbrekende vormgegevens, omleidingen en de tijd tussen twee metingen kunnen afwijkingen veroorzaken. Tram en metro gebruiken eigen routes en vereenvoudigde modellen op basis van het treinmaterieel.
 
 Op straatniveau volgen bussen de rijbaan in de passende richting. Bij te grote twijfel over de aansluiting verdwijnt een bus tijdelijk. Op grotere afstand gebruikt de kaart de lijnvorm. Blauw-gele halteborden verschijnen bij inzoomen als de buslaag aanstaat. Een gemelde stilstand wordt waar mogelijk aan de halte van de rit gekoppeld. In simulatie volgen bussen geselecteerde lijnvarianten en staan ze per halte acht seconden stil. Het tempo en aantal ritten zijn illustratief.
 
@@ -129,7 +171,7 @@ De laag `omgeving.gz` bevat onder meer beschermde gebieden, campings, metrolijne
 
 Zoek in **Verkennen** op **Vogels Oostvaardersplassen**, **Edelherten**, **Wolf De Hoge Veluwe**, **Wild zwijn**, **Vos De Hoge Veluwe**, **Reeën**, **Koeienweide**, **Schapenweide** of **Paardenweide**. Voor Amsterdam zijn er onder meer **Damrak Amsterdam**, **IJ Amsterdam Centraal** en **Amsterdam UMC**. De Bijenkorf en de vleugels van het AMC gebruiken lokale afmetingen uit OpenStreetMap. Gevels, het dak en de entree zijn interpretaties in miniatuurstijl. De locatie en de omgeving zijn vergeleken met de luchtfoto van PDOK.
 
-De route en de haltepunten worden in de 3D-scène vlak boven de weg getekend. Metro's worden alleen getoond bij een overeenkomst met een bovengronds spoor. Bij ontbrekende kaartgegevens of bij een tunnelmond kan het voertuig daardoor even uit beeld blijven.
+De volgende haltes staan in het informatiepaneel. Metro's worden alleen getoond bij een overeenkomst met een bovengronds spoor. Bij ontbrekende kaartgegevens of bij een tunnelmond kan het voertuig daardoor even uit beeld blijven.
 
 ## Op straat, op het water en in de lucht
 

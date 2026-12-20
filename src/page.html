@@ -41,6 +41,7 @@
 <div class="float" id="actions">
   <button id="locate" data-icon="pin" title="Zoek plaats of gebouw" aria-label="Zoek plaats of gebouw"><span>Verkennen</span></button>
   <button id="day" data-icon="sun" aria-label="Schemering" title="Schemering"></button>
+  <button id="seasonButton" aria-label="Seizoen kiezen" title="Seizoen kiezen"></button>
   <button id="settings" data-icon="sliders" title="Databronnen en instellingen" aria-label="Databronnen en instellingen"></button>
   <button id="full" data-icon="full" aria-label="Volledig scherm" title="Volledig scherm"></button>
 </div>
@@ -136,6 +137,8 @@
       <h3>Licht en landschap</h3>
       <div class="moods"><select id="lightMode" aria-label="Licht"><option value="day">Dag</option><option value="twilight">Schemering</option><option value="night">Nacht</option></select>
       <select id="season" aria-label="Seizoen"><option value="spring">Lente</option><option value="summer" selected>Zomer</option><option value="autumn">Herfst</option><option value="winter">Winter met sneeuw</option></select></div>
+      <label class="remember">Drukte en weekmarkt <select id="moment" aria-label="Drukte en weekmarkt"><option value="6">Zaterdag</option><option value="0">Zondag</option><option value="1">Maandag</option><option value="2">Dinsdag</option><option value="3">Woensdag</option><option value="4">Donderdag</option><option value="5">Vrijdag</option><option value="now">Lokale tijd</option></select></label>
+      <p>Dag, schemering en nacht simuleren 12, 19 en 23 uur. Lokale tijd volgt de computerklok.</p>
       <label class="remember"><input type="checkbox" checked id="wind">Windturbines</label>
 <label id="windPanel"><span id="windStatus">Wind uit 225° · simulatie</span><select id="windAngle" aria-label="Gesimuleerde wind uit richting"><option value="0.0">N · 0.0°</option><option value="22.5">NNO · 22.5°</option><option value="45.0">NO · 45.0°</option><option value="67.5">ONO · 67.5°</option><option value="90.0">O · 90.0°</option><option value="112.5">OZO · 112.5°</option><option value="135.0">ZO · 135.0°</option><option value="157.5">ZZO · 157.5°</option><option value="180.0">Z · 180.0°</option><option value="202.5">ZZW · 202.5°</option><option value="225.0" selected>ZW · 225.0°</option><option value="247.5">WZW · 247.5°</option><option value="270.0">W · 270.0°</option><option value="292.5">WNW · 292.5°</option><option value="315.0">NW · 315.0°</option><option value="337.5">NNW · 337.5°</option></select></label>
       <label class="remember"><input type="checkbox" checked id="waves">Bewegend water</label>

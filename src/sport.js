@@ -1,3 +1,4 @@
+import { skatePark } from './skate.js'
 import * as T from 'three'
 import { Batch, TAU } from './geometry.js'
 import { elevationAt } from './relief.js'
@@ -115,9 +116,7 @@ export function specialField(field, part, wildlife) {
       )
   } else if (k === 'skateboard') {
     base(0xb7bdbe)
-    for (const h of [-1, 1]) f(0x536576, h * L * 0.33, 0.644, 0, 4.23, 0.26, W * 0.49, 0, h * 0.31)
-    f(0x4e5658, 0, 0.57, W * 0.36, L * 0.45, 0.09, 0.08)
-    for (const h of [-1, 1]) f(0x4e5658, L * 0.208 * h, 0.27, W * 0.36, 0.08, 0.54, 0.08)
+    skatePark(f, L, W)
   } else {
     const hand = k === 'handball'
     base(hand ? 0x418fa2 : 0x589853)
@@ -140,7 +139,34 @@ export function rugbyGoal(f, h, l, w, american = false) {
   for (const m of american ? Array.from({ length: 10 }, (_, i) => (i + 1) * 0.087) : [0.18, 0.49, 0.87])
     f(0xfffaf3, h * l * m, 0.024, 0, 0.2, 0.03, w * 2)
 }
+export function goalNet(f, sign, l, half, height, depth, hockey = false) {
+  const count = Math.ceil((half * 2) / 0.245),
+    steps = Math.ceil(height / 0.22),
+    threads = Math.ceil(depth / 0.22)
+  const col = hockey ? 0x344c50 : 0xf0f6ee
+  const mesh = (u, y, v, w, h, d) => f(col, sign * (l + u), y, v, w, h, d)
+  for (let i = 0; i <= count; i++) {
+    const v = half * ((2 * i) / count - 1)
+    mesh(depth, height / 2, v, 0.024, height, 0.024)
+    mesh(depth / 2, height, v, depth, 0.024, 0.024)
+  }
+  for (let i = 0; i <= steps; i++) {
+    const y = (height * i) / steps
+    mesh(depth, y, 0, 0.024, 0.024, half * 2)
+    for (const s of [-1, 1]) mesh(depth / 2, y, s * half, depth, 0.024, 0.024)
+  }
+  for (let i = 1; i <= threads; i++) {
+    const u = (depth * i) / threads
+    mesh(u, height, 0, 0.024, 0.024, half * 2)
+    for (const s of [-1, 1]) mesh(u, height / 2, s * half, 0.024, height, 0.024)
+  }
+  if (hockey) {
+    mesh(depth, 0.23, 0, 0.095, 0.46, half * 2)
+    for (const s of [-1, 1]) mesh(depth / 2, 0.23, s * half, depth, 0.46, 0.095)
+  }
+}
 export function handGoal(f, h, l, w) {
+  goalNet(f, h, l, 1.5, 2, 1.04)
   const scale = Math.min(1, l / 18, w / 9)
   const paint = (i) => (i % 2 ? 0xe43721 : 0xfffbee)
   for (let i = 0; i < 15; i++) f(paint(i), h * l, 2, (i - 7) * 0.2, 0.12, 0.12, 0.202)

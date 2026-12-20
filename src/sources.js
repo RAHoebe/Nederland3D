@@ -252,12 +252,22 @@ export function sources(state, view) {
 
   const serial = { ov: 0, ndw: 0 },
     missed = { ov: 0, ndw: 0 }
-  function fail(feed) {
-    saved[feed].fail()
+  function fail(feed, reason, until) {
+    pendingFeeds.delete(feed)
+    const fallback = saved[feed].fail()
+    if (feed === 'ov' && !fallback && reason) status(feed, reason + ' · simulatie')
     if (state.auto && check(feed)) {
       // Back off after a failed poll, including provider rate limiting.
       const delay = Math.min(5 * minute, minute * 2 ** Math.min(3, missed[feed]++))
-      schedule(feed, () => ask(feed), delay)
+      schedule(
+        feed,
+        () => ask(feed),
+        Math.max(
+          delay,
+          feed === 'ov' ? 68000 : 0,
+          Number.isFinite(until) ? Math.min(2147483647, until - Date.now() + 1000) : 0,
+        ),
+      )
     }
   }
   function receive({ data: { request, feed, result, error } }) {
@@ -269,9 +279,10 @@ export function sources(state, view) {
     const time = feed === 'ov' ? result.time : Math.max(...result.map((r) => r.time))
     const rows = feed === 'ov' ? result.rows : result.filter((r) => r.time >= time - 4 * minute)
     if (!saved[feed].success(rows, time)) {
-      fail(feed)
+      fail(feed, rows.length ? 'verouderde meting' : 'geen posities')
       return
     }
+    if (feed === 'ov' && Date.now() - time >= 120000) saved.ov.fail()
     missed[feed] = 0
   }
   let initialized = false
@@ -296,7 +307,7 @@ export function sources(state, view) {
       window.postMessage({ type: 'nederland3d-request', feed }, '*')
       schedule(feed + 'Timeout', () => fail(feed), 26000)
     }
-    schedule(feed, () => ask(feed), minute)
+    schedule(feed, () => ask(feed), feed === 'ov' ? 68000 : minute)
   }
   window.addEventListener('message', (e) => {
     if (e.source !== window) return
@@ -318,7 +329,7 @@ export function sources(state, view) {
     const { feed, result } = data
     clearTimeout(timers[feed + 'Timeout'])
     if (!result) {
-      fail(feed)
+      fail(feed, data.error === 'rate' ? 'aanvraaglimiet OVapi' : 'bron niet bereikbaar', data.until)
       return
     }
     let sites
@@ -381,6 +392,10 @@ export function sources(state, view) {
     window.postMessage({ type: 'nl3d-check-ns' }, '*')
     switchMode(choice?.on ?? true)
   }
+  document.addEventListener('visibilitychange', () => {
+    if (initialized && state.auto && !document.hidden && check('ov') && !pendingFeeds.has('ov') && !state.ov)
+      ask('ov')
+  })
   if (document.readyState === 'complete') initialize()
   else window.addEventListener('load', initialize, { once: true })
   let lastCode,

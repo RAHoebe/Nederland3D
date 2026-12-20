@@ -18,8 +18,9 @@ jobs:
           npm ci
           npm run build
           npm test
-          zip -q -r "Nederland3D-lokaal-$GITHUB_REF_NAME.zip" Nederland3D.html live-kaart browser-extensie README.md handleiding.md release-notes.md naarden-vesting.jpg
+          zip -q -r "Nederland3D-lokaal-$GITHUB_REF_NAME.zip" Nederland3D.html live-kaart browser-extensie README.md handleiding.md release-notes.md kaartlocaties.md wegcontrole.md naarden-vesting.jpg
           zip -q -r "Nederland3D-sim-$GITHUB_REF_NAME.zip" Nederland3D-sim.html sim-kaart
+          for archive in *.zip; do unzip -tq "$archive"; done
           sha256sum Nederland3D*.html *.zip
       - name: Plaats downloads bij de conceptrelease
         env:

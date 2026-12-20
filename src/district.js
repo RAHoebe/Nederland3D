@@ -1,6 +1,6 @@
 import { facadeLevels } from './facades.js'
 import { loadingBays } from './industry.js'
-import { finishPitch, handGoal, rugbyGoal } from './sport.js'
+import { finishPitch, handGoal, rugbyGoal, goalNet } from './sport.js'
 import { local } from './figures.js'
 import * as T from 'three'
 import { Batch, generator, painted, Path, windowGlass } from './geometry.js'
@@ -359,7 +359,7 @@ export function pitches(scene, data) {
       }
     }
     line(0, 0, stripe, w * 2)
-    if (!tennis && !hockey && !/rugby|handball/.test(sport)) circle(0, 0, Math.min(w * 0.28, 9.15))
+    if (!tennis && !hockey && !/rugby|handball|korfball/.test(sport)) circle(0, 0, Math.min(w * 0.28, 9.15))
     for (const sign of [-1, 1]) {
       line(sign * l, 0, stripe, w * 2)
       line(0, sign * w, 2 * l, stripe)
@@ -379,10 +379,13 @@ export function pitches(scene, data) {
         box(white, 0, 0, 0.063, 2 * w, 1.23, 0.077)
         for (let i = 1; i <= 5; i++) box(0x374b56, 0, 0, 0.043, 2 * w, 0.22 + i * 0.17, 0.046)
       } else if (sport === 'korfball') {
-        const u = sign * l * 0.67
-        box(0xe7e2d4, u, 0, 0.095, 0.095, 1.96, 3.55)
-        b.add('pillar', 0xffc900, x + c * u, 3.72, z + s * u, 0.54, 0.27, 0.54)
-        b.add('pillar', 0x60451d, x + c * u, 3.86, z + s * u, 0.41, 0.026, 0.41)
+        const u = (sign * l * 2) / 3
+        box(0xe7e2d4, u, 0, 0.095, 0.095, 1.83, 3.26)
+        for (let i = 0; i < 12; i++) {
+          const angle = (i * Math.PI) / 6
+          box(0xffc900, u + 0.22 * Math.cos(angle), 0.22 * Math.sin(angle), 0.042, 0.12, 3.585, 0.25, angle)
+        }
+        circle(u - sign * 2.5, 0, 2.5)
         line(u - sign * 2.5, 0, 0.14, 0.64)
       } else if (ball) {
         circle(sign * l * 0.74, 0, Math.min(w * 0.34, 1.96))
@@ -391,7 +394,16 @@ export function pitches(scene, data) {
         box(0xc14b2a, sign * (l - 0.34), 0, 0.72, 0.69, 3.15, 0.09)
       } else {
         const goal = Math.min(hockey ? 1.83 : 3.66, w * 0.145),
-          high = Math.min(2.44, goal * 0.89)
+          high = hockey ? 2.14 : Math.min(2.44, goal * 0.89)
+        goalNet(
+          local(b, x, 0.22, z, a),
+          sign,
+          l,
+          goal,
+          high,
+          hockey ? 1.22 : Math.min(2, goal * 0.61),
+          hockey,
+        )
         for (const side of [-1, 1]) box(white, sign * l, side * goal, 0.148, 0.149, 0.22 + high / 2, high)
         box(white, sign * l, 0, 0.155, goal * 2 + 0.15, high + 0.22, 0.15)
         if (hockey)

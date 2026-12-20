@@ -1,4 +1,5 @@
-import { centre, shift, lanePosition } from './lanes.js'
+import { planJunctions, selectTurn, roadPoint, turnArc, arcPoint } from './vertakkingen.js'
+import { centre, shift, lanePosition, throughLane } from './lanes.js'
 import { clamp, generator } from './geometry.js'
 import { motorHeight } from './highways.js'
 const bucket = (x, z) => Math.floor(x / 1000) * 1000 + Math.floor(z / 1000)
@@ -65,95 +66,59 @@ export function motorwayGraph(items) {
       to.parents.push(r)
     }
   }
-  // At parallel distributors the two one-way branches can both be
-  // motorway_link. Reserve lanes from left to right, including the loop.
-  function distribute(r, branches, incoming) {
-    if (branches.length < 2 || branches.reduce((n, t) => n + t.lanes, 0) !== r.lanes) return
-    const bearing = incoming ? r.start.angle : r.end.angle
-    const side = (t) =>
-      incoming
-        ? Math.sin(bearing - t.path.at(t.path.length - 18).angle)
-        : Math.sin(t.path.at(18).angle - bearing)
-    let lane = 0
-    for (const t of [...branches].sort((a, b) => side(a) - side(b))) {
-      if (t.kind === 21) {
-        if (incoming) t.joinLane = lane
-        else t.splitLane = lane
-      }
-      lane += t.lanes
-    }
-  }
-  for (const r of roads) {
-    distribute(r, r.next, false)
-    distribute(r, r.parents, true)
-  }
-  for (const r of roads) {
-    if (r.kind !== 21) continue
-    const from = r.parents.find((o) => o.kind === 20),
-      to = r.next.find((o) => o.kind === 20)
-    const gap = (o) =>
-      o ? Math.max(0, centre(o.lanes, o.lanes - 1) + shift(o) - centre(r.lanes, r.lanes - 1)) : 0
-    const align = (o, lane) => centre(o.lanes, lane) + shift(o) - centre(r.lanes, 0)
-    r.enterOffset =
-      r.splitLane != null && r.parents.length === 1 ? align(r.parents[0], r.splitLane) : gap(from)
-    r.leaveOffset = r.joinLane != null && r.next.length === 1 ? align(r.next[0], r.joinLane) : gap(to)
-  }
-  return { roads, index }
+  const junctions = planJunctions(roads)
+  return { roads, index, junctions }
 }
 export function proceed(car, meters) {
   car.d += meters
+  // Joining drivers first cross the seam on their assigned lane. Only
+  // then move left on the weaving section, clear of the next loop exit.
+  if (car.weaveTo != null && car.d >= 6) {
+    car.lane = car.weaveTo
+    car.weaveTo = null
+  }
   for (let hops = 0; car.d >= car.road.path.length && hops < 12; hops++) {
     const r = car.road
-    const right = car.lane === r.lanes - 1
-    const exit = r.next.find((v) => v.kind === 21)
-    const through = r.next.find((v) => v.kind === 20)
-    const split = r.kind === 20 && exit && through
-    const choice = (car.id * 61 + (r.seed || 0)) % 10
-    const branch = r.next.find(
-      (t) => t.splitLane != null && car.lane >= t.splitLane && car.lane < t.splitLane + t.lanes,
-    )
-    const next =
-      branch ||
-      (split
-        ? right && (r.aux === 'E' || (!r.aux && (car.id * 61 + r.seed) % 10 < 2))
-          ? exit
-          : through
-        : r.next[right && r.next.length > 1 && choice < 2 ? 1 : 0])
+    const turn = selectTurn(r, car.lane, car.id)
+    const next = turn?.road || r.next[0]
     if (!next) return false
     car.d -= r.path.length
     car.road = next
-    const selectExit = next.aux === 'E' && !r.aux && right && next.lanes > r.lanes && car.id % 5 === 0
-    const entering = r.next.length === 1 && r.joinLane != null
-    const leaving = next.parents.length === 1 && next.splitLane != null
-    const lane = entering
-      ? r.joinLane + car.lane
-      : leaving
-        ? car.lane - next.splitLane
-        : selectExit || (r.kind === 21 && next.kind === 20)
-          ? next.lanes - 1
-          : car.lane
-    car.lane = clamp(lane, 0, next.lanes - 1)
-    if (r.kind === 21 || next.kind === 21) car.offset = lanePosition(next, car.lane, car.d)
-    // A joining driver normally crosses the weaving section to continue.
-    // Keep the entry position and ease over before the next exit.
-    if (
-      entering &&
+    const selectExit =
+      next.aux === 'E' && !r.aux && car.lane === r.lanes - 1 && next.lanes > r.lanes && car.id % 5 === 0
+    const lane = turn?.lane ?? (selectExit ? next.lanes - 1 : throughLane(r, next, car.lane))
+    car.arc = turn?.cross
+      ? turnArc(r, lanePosition(r, car.lane, r.path.length), next, lanePosition(next, lane, 0))
+      : null
+    car.lane = lane
+    car.weaveTo =
       next.kind === 21 &&
-      car.lane === next.lanes - 1 &&
-      next.lanes > 1 &&
+      next.parents.length > 1 &&
+      !next.entrySeam?.cross &&
+      lane > 0 &&
+      lane === next.lanes - 1 &&
       next.path.length > 36
-    ) {
-      car.lane--
-    } else if (
-      !entering &&
-      next.kind === 21 &&
-      next.next.some((t) => t.splitLane === car.lane + 1) &&
-      choice < 3
-    ) {
-      car.lane++
-    }
+        ? lane - 1
+        : null
+    if (turn || r.kind === 21 || next.kind === 21) car.offset = lanePosition(next, lane, car.d)
   }
   return true
+}
+export function vehiclePoint(car) {
+  const { road: r, d, lane, offset, arc } = car
+  if (arc && d < arc.radius) return arcPoint(arc, d)
+  const left = r.path.length - d
+  if (r.exitSeam?.cross && left < r.exitSeam.cross.radius) {
+    const turn = selectTurn(r, lane, car.id)
+    const curve = turnArc(
+      r,
+      lanePosition(r, lane, r.path.length),
+      turn.road,
+      lanePosition(turn.road, turn.lane, 0),
+    )
+    if (left <= curve.radius) return arcPoint(curve, -left)
+  }
+  return roadPoint(r, d, offset)
 }
 export function observations(rows) {
   const grid = new Map()
@@ -212,7 +177,7 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
   }
   function fill(road) {
     const n = road.lanes
-    const reading = find(road.path.at(road.path.length * 0.5), road.number)
+    const reading = road.kind === 21 ? null : find(road.path.at(road.path.length * 0.5), road.number)
     const spacing = reading
       ? clamp((n * 1000 * Math.max(reading.speed, 5)) / Math.max(1, reading.flow), 11, 210)
       : road.kind === 21
@@ -258,7 +223,7 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
       if (!r.entry || elapsed < r.nextSpawn) continue
       const outside = Math.hypot(r.start.x - x, r.start.z - z) > 1850
       if (outside || !r.incoming) {
-        const reading = find(r.start, r.number)
+        const reading = r.kind === 21 ? null : find(r.start, r.number)
         const lanes = r.lanes
         for (let j = 0; j < lanes - (r.aux ? 1 : 0); j++) spawn(r, 0, j, reading)
         r.nextSpawn = elapsed + (reading ? clamp((lanes * 3600) / reading.flow, 1.3, 25) : r.interval)
@@ -270,6 +235,33 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
       const k = c.road.seed + ':' + c.lane
       if (!lanes.has(k)) lanes.set(k, [])
       lanes.get(k).push(c)
+    }
+    // Make space for a joining stream before the taper. Move a through
+    // vehicle left only when the adjacent lane has a safe gap in both
+    // directions. Reserve that gap immediately for the rest of the frame.
+    for (const r of active) {
+      if (r.aux !== 'M' || r.lanes < 3 || r.next.length !== 1 || r.next[0].lanes >= r.lanes) continue
+      const joining = lanes.get(r.seed + ':' + (r.lanes - 1))
+      const through = lanes.get(r.seed + ':' + (r.lanes - 2))
+      if (!joining?.length || !through?.length) continue
+      const key = r.seed + ':' + (r.lanes - 3)
+      const left = lanes.get(key) || []
+      for (let i = through.length - 1; i >= 0; i--) {
+        const c = through[i],
+          remaining = r.path.length - c.d
+        if (
+          remaining < 85 ||
+          remaining > 240 ||
+          c.color === 8 ||
+          !joining.some((q) => Math.abs(q.d - c.d) < 45) ||
+          left.some((q) => Math.abs(q.d - c.d) < Math.max(20, q.speed * 1.1))
+        )
+          continue
+        through.splice(i, 1)
+        c.lane--
+        left.push(c)
+        lanes.set(key, left)
+      }
     }
     for (const lane of lanes.values()) {
       lane.sort((a, b) => a.d - b.d)
@@ -287,8 +279,9 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
     const merges = new Map()
     for (const c of cars) {
       const left = c.road.path.length - c.d
-      if (left > 72 || !c.road.next.length) continue
-      const dest = { road: c.road, d: c.d, lane: c.lane, id: c.id }
+      const weave = c.road.aux === 'M' && c.road.next.length === 1 && c.road.next[0].lanes < c.road.lanes
+      if (left > (weave ? 200 : 72) || !c.road.next.length) continue
+      const dest = { road: c.road, d: c.d, lane: c.lane, id: c.id, weaveTo: c.weaveTo }
       if (!proceed(dest, left + 0.001)) continue
       const k = dest.road.seed + ':' + dest.lane
       if (!merges.has(k)) merges.set(k, [])
@@ -301,7 +294,11 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
       for (const { c, left } of queue) {
         if (ahead && ahead !== c) {
           const gap = 6.6 + (ahead.color === 8 ? 4.8 : 0) + (c.color === 8 ? 4.8 : 0)
-          c.clearance = Math.min(c.clearance, left - distance - gap)
+          // Cars on parallel lanes need not stop at the exact boundary of
+          // the look-ahead window. Build the zipper gap over the approach.
+          const parallel = c.road === ahead.road && c.lane !== ahead.lane && c.road.aux === 'M'
+          const margin = parallel ? clamp((left - 70) / 130, 0, 1) * 40 : 0
+          c.clearance = Math.min(c.clearance, left - distance - gap + margin)
         }
         ahead = c
         distance = left
@@ -312,15 +309,31 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
       const before = car.road,
         distance = car.d,
         lane = car.lane,
+        previousWeave = car.weaveTo,
+        previousArc = car.arc,
         lateral = car.offset
       if (!active.has(car.road) || !proceed(car, Math.max(0, Math.min(car.clearance, car.speed * dt)))) {
         cars[i] = cars.at(-1)
         cars.pop()
         continue
       }
+      // Measure actual progress, including successful redraws of the same
+      // pose. A stale collision reservation must not lock a whole loop.
+      if (car.road !== car.anchorRoad || car.d - car.anchorD >= 1) {
+        car.anchorRoad = car.road
+        car.anchorD = car.d
+        car.anchorTime = elapsed
+      } else if (
+        elapsed - car.anchorTime > 12 + (car.id % 7) &&
+        (!car.reading || car.reading.speed > 5 || car.road.kind === 21)
+      ) {
+        cars[i] = cars.at(-1)
+        cars.pop()
+        continue
+      }
       const r = car.road
-      if (!car.check || car.check < elapsed || changed) {
-        car.reading = find(r.path.at(car.d), r.number)
+      if (before.kind !== r.kind || !car.check || car.check < elapsed || changed) {
+        car.reading = r.kind === 21 ? null : find(r.path.at(car.d), r.number)
         car.check = elapsed + 2 + rng() * 2
       }
       const reading = car.reading
@@ -334,9 +347,13 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
         -4 * dt,
         2.1 * dt,
       )
+      // Follow the curvature of the lane itself without rate-limiting it
+      // as though it were a voluntary lane change.
+      if (before === r) car.offset += lanePosition(r, lane, car.d) - lanePosition(r, lane, distance)
       const offset = lanePosition(r, car.lane, car.d)
       car.offset += clamp(offset - car.offset, -dt * 2, dt * 2)
-      let p = r.path.at(car.d, car.offset)
+      car.offset = clamp(car.offset, lanePosition(r, 0, car.d), lanePosition(r, r.lanes - 1, car.d))
+      let p = vehiclePoint(car)
       if (Math.hypot(x - p.x, z - p.z) > Math.max(1450, Math.min(2300, d * 1.65))) {
         car.last = null
         continue
@@ -359,6 +376,8 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
         }
         car.road = before
         car.d = distance
+        car.weaveTo = previousWeave
+        car.arc = previousArc
         car.offset = lateral
         car.lane = lane
         car.speed = Math.max(0, car.speed - 5 * dt)

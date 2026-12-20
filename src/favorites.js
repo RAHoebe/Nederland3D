@@ -30,7 +30,8 @@ export function favorites(state, view, visit, lighting) {
     el('places').close()
     visit(r.name, r.cam)
     lighting(r.light)
-    el('season').value = state.season = r.season
+    el('season').value = r.season || 'summer'
+    el('season').onchange?.({ target: el('season') })
     for (const name of toggles) if (typeof r[name] === 'boolean') el(name).checked = state[name] = r[name]
     for (const b of el('layers').children) if (state[b.dataset.layer] !== r[b.dataset.layer]) b.click()
     if (r.relief != null) {

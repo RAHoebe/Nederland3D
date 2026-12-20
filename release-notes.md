@@ -2,6 +2,20 @@
 
 [Demo](https://rahoebe.github.io/Nederland3D/) · [Downloads](https://github.com/RAHoebe/Nederland3D/releases) · [Handleiding en bronnen](handleiding.md)
 
+## 1.10.0
+
+[Open de simulatie](https://rahoebe.github.io/Nederland3D/) · [Bekijk de 19 locaties](https://github.com/RAHoebe/Nederland3D/blob/v1.10.0/kaartlocaties.md) · [Handleiding](https://github.com/RAHoebe/Nederland3D/blob/v1.10.0/handleiding.md)
+
+- De seizoensknop staat naast dag en nacht. De kaart toont onder meer bloeiende bollenvelden, de Keukenhof, een bloemencorso en schaatsers op kunstijs.
+- Amersfoort en Hoevelaken sluiten aan op de landelijke kaart. De Onze Lieve Vrouwetoren, het station, de spoorfly-over en de omgeving van de Ringweg-Koppel zijn verfijnd.
+- Wegen en fietspaden volgen ook smalle dijken. De rijstrookcontrole omvat nu complexe splitsingen en samenvoegingen. De simulatie houdt bij het invoegen rekening met de beschikbare ruimte.
+- De grote rivierbruggen volgen de ligging van het wegdek. Bij Ewijk zijn de twee bruggen apart gemodelleerd. Utrecht heeft spoorbogen, woonboten en gecorrigeerde singelbruggen. Langs de A28 staat de Luifel van Zeist.
+- Forten hebben aarden wallen en kazematten. Ook binnenplaatsen, grote bedrijfshallen, schuren en opslagtanks zijn op meer plaatsen zichtbaar.
+- Extra details voor sportwedstrijden, skateparken, achtbanen, waterattracties, stranden, waterwerken, veerponten, wandelroutes en recreatie op het water.
+- De browserextensie 1.6.3 deelt OV-aanvragen tussen tabbladen en respecteert wachttijden van de bron. Herlaad na het bijwerken eerst de extensie en daarna de kaart.
+
+**Downloadkeuze** — Pak de lokale zip volledig uit voor de kaart met optionele livegegevens en Garmin. De simulatie-zip werkt zonder extensie. De twee offline HTML-bestanden bevatten elk de hele kaart. De kaart werkt ook rechtstreeks vanuit een clone.
+
 ## 1.9.0
 
 [Open de simulatie](https://rahoebe.github.io/Nederland3D/) · [Bekijk knooppunt Hoevelaken](https://rahoebe.github.io/Nederland3D/#view=52.1757041,5.4283123,704,35,62,3,42&light=day) · [Handleiding](https://github.com/RAHoebe/Nederland3D/blob/v1.9.0/handleiding.md)

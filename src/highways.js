@@ -1,6 +1,8 @@
+import { roadAngle, roadPoint } from './vertakkingen.js'
+import { local } from './figures.js'
 import * as T from 'three'
 import { Batch, clamp } from './geometry.js'
-import { lanePosition, centre, laneWidth, pavementWidth } from './lanes.js'
+import { closestMotorway, section, lanePosition, laneWidth, pavementWidth } from './lanes.js'
 import { belowSurface, cellKey } from './terrain.js'
 import { elevationAt } from './relief.js'
 
@@ -57,6 +59,24 @@ export function installHighways(roads) {
       pieces.get(k).push([r, a, b])
     }
 }
+// GTFS is a route centreline, not a lane. Project onto the same directed
+// network and deck used for the asphalt, excluding entry and exit lanes.
+export function highwayBus(p) {
+  const match = closestMotorway(p, 20)
+  if (!match) return
+  const { distance: d, error } = match.path.project(p.x, p.z)
+  const angle = match.path.at(d).angle
+  if (Math.cos(angle - p.angle) < 0.89 || error > Math.min(8, pavementWidth(match.lanes) / 2)) return
+  const lane = Math.max(0, match.lanes - 1 - (match.aux ? 1 : 0))
+  const pos = roadPoint(match, d, lanePosition(match, lane, d))
+  return {
+    ...pos,
+    express: true,
+    onMotorway: true,
+    y: 0.29 + motorHeight(match, d),
+    pitch: Math.atan2(motorHeight(match, d + 1) - motorHeight(match, d - 1), 2),
+  }
+}
 // Sample the same centreline and lane offsets as the simulation. Adjacent
 // cross sections share their tangent even when they belong to different tiles.
 export function drawHighways(key, group, distant) {
@@ -70,20 +90,52 @@ export function drawHighways(key, group, distant) {
   for (const [r, start, end] of sections) {
     const { path, lanes, aux } = r,
       w = pavementWidth(lanes) / 2
+    // Direction arrows on a terminating lane, upstream of the taper.
+    const dest = r.next[0]
+    if (!distant && !aux && r.next.length === 1 && dest.parents.length === 1 && lanes > dest.lanes) {
+      const taper = Math.min(r.kind === 21 ? 68 : 112, path.length / 2)
+      const dir = section(r, path.length).left ? 1 : -1
+      for (const gap of [8, 36, 70]) {
+        const d = path.length - taper - gap
+        if (d < start || d >= end || d < 5) continue
+        const p = roadPoint(r, d, lanePosition(r, dir === 1 ? 0 : lanes - 1, d))
+        const f = local(props, p.x, elevationAt(p.x, p.z) + motorHeight(r, d) + 0.29, p.z, p.angle)
+        f(0xfff8de, -1.2, 0, -dir * 0.26, 2.6, 0.035, 0.2)
+        f(0xfff8de, 0.79, 0, dir * 0.15, 1.81, 0.035, 0.2, dir * 0.48)
+        f(0xfff8de, 1.24, 0, dir * 0.55, 1.16, 0.035, 0.21)
+        f(0xfff8de, 1.48, 0, dir * 0.13, 1.22, 0.035, 0.21, dir * 1.04)
+      }
+    }
+    if (start === 0 && r.entrySeam?.cross?.outs[0] === r) {
+      const p = path.at(0),
+        diameter = 2.1 * r.entrySeam.cross.radius
+      props.add(
+        'disc',
+        0x606d79,
+        p.x,
+        elevationAt(p.x, p.z) + motorHeight(r, 0) + 0.225,
+        p.z,
+        diameter,
+        1,
+        diameter,
+      )
+    }
     const distances = [start, end]
     for (const d of path.distances) if (d > start && d < end) distances.push(d)
     const step = distant ? 18 : 12
     for (let d = Math.floor(start / step) * step; d < end; d += step) {
-      for (const offset of distant ? [0] : aux ? [0, 1.1, 3, 4.1, 6, 7.1, 9, 10.1] : [0, 3.3])
+      for (const offset of distant ? [0] : aux ? [0, 1, 3.3, 4, 5, 8, 9] : [0, 3.3])
         if (d + offset > start && d + offset < end) distances.push(d + offset)
+    }
+    if (r.next.length === 1 || r.parents.length === 1) {
+      for (let d = Math.ceil(start / 3) * 3; d < end; d += 3)
+        if (d > start && (d < 115 || path.length - d < 115)) distances.push(d)
     }
     distances.sort((a, b) => a - b)
     function cross(d) {
       const p = path.at(d),
-        a = path.at(d - 1.2),
-        b = path.at(d + 1.2)
-      const angle = Math.atan2(b.z - a.z, b.x - a.x)
-      const off = lanePosition(r, 0, d) - centre(lanes, 0)
+        angle = roadAngle(r, d)
+      const { off, cut, left } = section(r, d)
       const h = motorHeight(r, d)
       return {
         x: p.x,
@@ -91,6 +143,8 @@ export function drawHighways(key, group, distant) {
         y: elevationAt(p.x, p.z) + 0.23 + h,
         h,
         off,
+        cut,
+        left,
         s: Math.sin(angle),
         c: Math.cos(angle),
       }
@@ -108,15 +162,19 @@ export function drawHighways(key, group, distant) {
           color.setHex(paint)
           for (const q of [a, b])
             for (const side of [0, 1]) {
-              const t = q.off + (side ? right : left)
+              const boundary =
+                left === -w && right === w
+                  ? side === Number(!q.left)
+                  : ((left + right) / 2) * (q.left ? -1 : 1) >= w - 0.81
+              const t = q.off + (side ? right : left) + (boundary ? (q.left ? 1 : -1) * q.cut : 0)
               xyz.push(q.x - q.s * t, q.y + (side ? other : y), q.z + q.c * t)
               rgb.push(color.r, color.g, color.b)
             }
           indices.push(index, index + 1, index + 2, index + 2, index + 1, index + 3)
         }
         const merging =
-          (d < 50 && (r.parents.length > 1 || r.enterOffset)) ||
-          (path.length - d < 50 && (r.next.length > 1 || r.leaveOffset))
+          (d < 50 && (r.parents.length > 1 || r.entrySeam)) ||
+          (path.length - d < 50 && (r.next.length > 1 || r.exitSeam))
         strip(-w, w, r.kind === 20 ? 0x586673 : 0x606d79)
         for (const s of [-1, 1]) {
           const edge = (w - 0.8) * s
@@ -135,8 +193,9 @@ export function drawHighways(key, group, distant) {
           for (let j = 1; j < lanes; j++) {
             const t = (j - lanes / 2) * laneWidth,
               block = aux && j === lanes - 1
-            const half = block ? 0.24 : 0.09
-            if (block ? d % 3 < 1.1 : d % 12 < 3.3) strip(t - half, t + half, 0xfff6df, 0.04)
+            if ([a, b].some((q) => (q.left ? -t : t) >= w - 1.42 - q.cut)) continue
+            const half = block ? 0.225 : 0.09
+            if (block ? d % 4 < 1 : d % 12 < 3.3) strip(t - half, t + half, 0xfff6df, 0.04)
           }
           if (!merging && r.kind === 20 && lo % 48 === 0 && a.h > 0.5) {
             const x = a.x - a.s * (a.off - w),

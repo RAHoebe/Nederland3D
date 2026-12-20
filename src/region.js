@@ -1,3 +1,16 @@
+import fixes from '../data/wegcorrecties.json' with { type: 'json' }
+import { normalizeRoads, cleanLine, reviewedLinks } from './wegcorrectie.js'
+import { atCell, boulesCourts, stoutenburg } from './leisureSites.js'
+import { springGarden, corso, flowerBanks } from './bloemen.js'
+import { dispatch } from './hulpdiensten.js'
+import { terminal } from './overslag.js'
+import { streetscape, crowd } from './stadsleven.js'
+import { addLocks, locks, daily, stopsAtBridge } from './waterwerken.js'
+import { waterSports, addLaunchWater } from './waterSports.js'
+import { outbuildings, shed, blockUses } from './berging.js'
+import { excursions, excursions3D, golfSurfaces } from './ontdekken.js'
+import { rinkSurface, rinkSigns } from './ijs.js'
+import { quietCoast, beachHuts } from './coast.js'
 import { shoreLife } from './outdoors.js'
 import { woodenDecks, allotments } from './village.js'
 import { alignHomes } from './terraces.js'
@@ -6,6 +19,8 @@ import { surveyedSites } from './scenery.js'
 import { cycleDensity, cycleOffset, landMask, outdoors as trailZones, trailTraffic } from './trails.js'
 import { matchingRoad, paintLanes, pavementWidth } from './lanes.js'
 import { survey, surveyedRoofs, infill, facilities } from './amenities.js'
+import { flowerDisplay } from './flowers.js'
+import { surveyedDetails, noiseScreens, waterCourses } from './kaartdetails.js'
 import { landscapePass, wildPlaces, crops, farming } from './fields.js'
 import { switchDetail } from './detail.js'
 import { terrain as terrainData, belowSurface, planting, infrastructure, aqueductSurface } from './terrain.js'
@@ -30,7 +45,7 @@ import { landmarksForPark } from './parkBuildings.js'
 import { visitors } from './visitors.js'
 import { industry, workshops } from './industry.js'
 import { hasHighways } from './highways.js'
-import { districtData, underDeck, drawBridges, onBridge } from './bridges.js'
+import { urbanDecks, bridgeLevel, districtData, underDeck, drawBridges, onBridge } from './bridges.js'
 import { gardenPlans, finishGardens, available } from './plots.js'
 import { outsideData, localLines, joinWays, estates, grove, thicket, carStock } from './countryside.js'
 import { recreation, tractor } from './recreation.js'
@@ -52,7 +67,7 @@ import { OVERVIEW_DISTANCE, streetDetail } from './mapScale.js'
 import * as T from 'three'
 import { gunzipSync, strFromU8 } from 'fflate'
 import { Batch, Path, generator } from './geometry.js'
-import { town, detail } from './world.js'
+import { town, detail, cityRoads } from './world.js'
 import { inside, gardenSpace, parking } from './grounds.js'
 import { holidayPark, inPark, gardenCabin } from './locality.js'
 import { platforms } from './platforms.js'
@@ -130,7 +145,7 @@ const shades = [
 ]
 const roadWidths = [10.8, 5.5, 9, 5.5, 8, 5.5, 7.8, 5, 6.6, 4.7, 5.8, 4, 5.5, 6, 6, 2.4, 1.8, 1.6, 4.2]
 const inner = (v) => Uint8Array.from(atob(v), (c) => c.charCodeAt(0))
-export function unpackCell(encoded) {
+export function unpackCell(encoded, key) {
   const raw = gunzipSync(inner(encoded))
   const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength)
   const length = view.getUint32(0, true)
@@ -147,8 +162,25 @@ export function unpackCell(encoded) {
       height >> 7,
     ])
   }
-  const [features, outlines] = JSON.parse(strFromU8(raw.subarray(length + 4)))
-  return { blocks, features, outlines }
+  const [features, outlines, city] = JSON.parse(strFromU8(raw.subarray(length + 4)))
+  if (city) features.push(...city.streets)
+  if (key) {
+    normalizeRoads(key, features, fixes)
+    if (city) city.roads = city.roads.filter(([, p]) => cleanLine(p).length >= 2)
+    reviewedLinks(key, features, city?.roads)
+  }
+  return { blocks, features, outlines, city }
+}
+// A narrow embankment between the coarse samples can still have produced a
+// depth mesh. Drape the roads, cycleways and markings over that same relief.
+export function flatCell(tx, tz, relief, dyke) {
+  return (
+    !relief &&
+    !dyke &&
+    Array.from({ length: 9 }, (_, i) =>
+      elevationAt((tx + (i % 3) * 0.5) * 1000, (tz + Math.floor(i / 3) * 0.5) * 1000),
+    ).every((y) => y === 0)
+  )
 }
 function groundMesh(features, group, seed, trees, tx, tz, distant = false, lines = [], routes = []) {
   // Separate land from elevated roads. Draw the fills from broad land use to
@@ -370,7 +402,8 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false, lines
 
       if (!distant && k !== 34 && k !== 20 && k !== 21) {
         const path = new Path(pts)
-        if (path.length > 9 && k !== 38) moving.push({ path, kind: k, seed: seed() })
+        if (path.length > 9 && k !== 38)
+          moving.push({ path, kind: k, seed: seed(), supplement: pts.supplement })
         if (path.length > 22 && [30, 31, 32, 35, 36, 37, 38].includes(k)) {
           const p = path.at(path.length / 2)
           const local = inPark(p.x, p.z) ? 'camp' : localVisitors(env, p)
@@ -404,11 +437,7 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false, lines
         strip(pts, kind === 'mtb' ? 1.16 : 1.55, 0.159, kind === 'mtb' ? 0x484e52 : 0xc2a275)
     }
   const dyke = !!objectsAt(tx + ',' + tz).dyke
-  const flat =
-    !dyke &&
-    Array.from({ length: 9 }, (_, i) =>
-      elevationAt((tx + (i % 3) * 0.5) * 1000, (tz + Math.floor(i / 3) * 0.5) * 1000),
-    ).every((y) => y === 0)
+  const flat = flatCell(tx, tz, relief, dyke)
   const position = new T.Float32BufferAttribute(positions, 3),
     color = new T.Float32BufferAttribute(colors, 3)
   function layer(index, material, order) {
@@ -480,7 +509,7 @@ function release(tile) {
     }
   })
 }
-export function localMap(scene, encoded, woods = {}, core) {
+export function localMap(scene, encoded, woods = {}, core, settings = {}) {
   const updatePlatforms = platforms(scene)
   const cache = new Map()
   const docks = moorings(cache)
@@ -497,10 +526,12 @@ export function localMap(scene, encoded, woods = {}, core) {
   })
   const index = JSON.parse(encoded)
   const requested = new Set()
+  const failures = new Map()
   const loaded = new Map()
   // The download can be one self-contained HTML or the smaller loader with local 5 km packs.
   window.nlKaart = (name, pack) => {
     if (!Object.hasOwn(index, name)) return
+    failures.delete(name)
     loaded.set(name, pack)
     if (loaded.size > 48) {
       const oldest = loaded.keys().next().value
@@ -516,6 +547,10 @@ export function localMap(scene, encoded, woods = {}, core) {
     const zone = Math.floor(u / zoneSize) + '_' + Math.floor(v / zoneSize)
     if (!index[zone] || typeof index[zone] === 'object' || loaded.has(zone)) {
       if (
+        atCell(key).some(([k]) => k !== 'club') ||
+        excursions(key).length ||
+        locks(key).length ||
+        daily(key).length ||
         hasHighways(key) ||
         fauna[key] ||
         hasDetails(key) ||
@@ -543,11 +578,16 @@ export function localMap(scene, encoded, woods = {}, core) {
     if (requested.has(zone)) return
     requested.add(zone)
     const script = document.createElement('script')
-    script.src = (globalThis.nlAssetRoot || './kaart/') + zone + '.js'
+    const retry = failures.get(zone) || 0
+    script.src =
+      (globalThis.nlAssetRoot || './kaart/') + zone + '.js?v=city1' + (retry ? '&retry=' + retry : '')
     script.onload = () => script.remove()
     script.onerror = () => {
       script.remove()
-      document.getElementById('scale').textContent = 'Kaartdeel ontbreekt'
+      if (retry < 3) {
+        failures.set(zone, retry + 1)
+        setTimeout(() => requested.delete(zone), 500 * 2 ** retry)
+      } else document.getElementById('scale').textContent = 'Kaartdeel ontbreekt'
     }
     document.head.append(script)
   }
@@ -568,7 +608,7 @@ export function localMap(scene, encoded, woods = {}, core) {
         if (!trackTiles.has(key)) {
           const value = lookupPack(i, j, key)
           const ways = value
-            ? unpackCell(value)
+            ? unpackCell(value, key)
                 .features.filter(([k]) => k >= 24 && k <= 38)
                 .map(([k, p]) => [k, p])
             : []
@@ -643,10 +683,22 @@ export function localMap(scene, encoded, woods = {}, core) {
   const visible = []
   function load(tx, tz, key, distant = false) {
     const encoded = lookup(tx, tz, key)
-    const { blocks, features, outlines } =
-      encoded === true ? { blocks: [], features: [], outlines: [] } : unpackCell(encoded)
+    const { blocks, features, outlines, city } =
+      encoded === true ? { blocks: [], features: [], outlines: [] } : unpackCell(encoded, key)
+    const leisureRows = atCell(key)
+    addLaunchWater(leisureRows, features)
+    const nationalCount = blocks.length
+    if (city) {
+      for (const [x, z, ...shape] of city.extra) blocks.push([x - tx * 1000, z - tz * 1000, ...shape])
+    }
     if (woods[key]) features.push(...JSON.parse(strFromU8(gunzipSync(inner(woods[key])))))
     const extra = { ...survey(key) }
+    for (const [name, ring] of urbanDecks(key))
+      features.push([18, ring, [], name === 'Maliebrug' ? 0xb3a99a : 0x858681, 17])
+    if (key === '-13,6' || key === '-12,6')
+      for (const row of features) {
+        if (row[0] === 11 && row[1].some(([x, z]) => Math.hypot(x + 12077, z - 6691) < 205)) row[3] = 0x93b76a
+      }
     features.push(...coastalTerrain(key))
 
     const district = districtData(key),
@@ -676,6 +728,9 @@ export function localMap(scene, encoded, woods = {}, core) {
     for (const [p] of obj.linie || []) lines.push([4, p])
     for (const ring of outside.d || []) features.push([1, ring])
     if (local.g) features.push(...localSurfaces(local.g))
+    const trips = excursions(key)
+    golfSurfaces(trips, local, features)
+    rinkSurface(key, features)
     if (env.marsh) features.push(...env.marsh)
     if (!distant) {
       if (key === '80,-53') {
@@ -698,6 +753,7 @@ export function localMap(scene, encoded, woods = {}, core) {
         )
         wildlife.push(chairlift())
       }
+      outside.rides = waterCourses(key, outside.rides)
       parkPaths(outside.rides, features, key)
     }
     if (!distant)
@@ -707,13 +763,17 @@ export function localMap(scene, encoded, woods = {}, core) {
         localBanks(key).map((p) => p[0]),
       )
     landscapePass(features, lines, key, extra.surf)
+    if (city) for (const [, path] of city.streets) path.supplement = true
     const seed = generator(7531 + tx * 1777 + tz * 523)
     const group = new T.Group(),
       trees = []
     scene.add(group)
+    if (city) cityRoads(group, city.roads, core.land)
     docks.changed()
     const fills = features.slice()
     crops(extra, fills, distant)
+    springGarden(key, extra, fills, distant)
+    if (!distant) corso(key, wildlife)
     aqueductSurface(key, fills)
     const { mesh, moving, obstructs, rings, piers } = groundMesh(
       fills,
@@ -755,7 +815,28 @@ export function localMap(scene, encoded, woods = {}, core) {
       }
       return parts.get(key)
     }
-    shoreLife(extra.surf, features, tx, tz, wildlife)
+    if (city) {
+      const houses = city.houses.map((row) => row.slice(1))
+      const small = outbuildings(houses, [], undefined, community.park, blockUses(key, houses))
+      for (const [i, [id, ...block]] of city.houses.entries()) core.drawHouse(part, id, block, small.get(i))
+    }
+    if (key === '4,0') stoutenburg(part)
+    excursions3D(trips, part, wildlife, rings, local, extra.decks)
+    rinkSigns(key, part)
+    if (key === '-58,-13' || key === '-58,-14') flowerBanks(extra, part)
+    if (leisureRows.length) waterSports(leisureRows, part, rings, wildlife, extra.decks, features, lines)
+    if (leisureRows.length) boulesCourts(leisureRows, outside)
+    local.seaside = !!extra.surf?.length || (tz < -105 && !!coastalTerrain(key).length)
+    if (extra.surf?.length && settings.season !== 'winter')
+      shoreLife(
+        extra.surf,
+        features,
+        tx,
+        tz,
+        wildlife,
+        part,
+        blocks.map(([x, z, w, h]) => [x + tx * 1000, z + tz * 1000, w, h]),
+      )
     woodenDecks(extra.decks, part)
     const tracks = features.filter(([k]) => k === 40).map(([, p]) => new Path(p))
     const railFree = (x, z) => tracks.every((p) => p.project(x, z).error > 4)
@@ -842,11 +923,24 @@ export function localMap(scene, encoded, woods = {}, core) {
         type: type === 'castle' ? 'castle' : 'estate',
       })
     }
+    for (const [type, x, z, length, width, angle, name] of leisureRows) {
+      if (!['castle', 'estate'].includes(type) || places.some((p) => Math.hypot(x - p.x, z - p.z) < 35))
+        continue
+      places.push({
+        type,
+        x,
+        z,
+        length,
+        width,
+        angle,
+        name: name || (type === 'castle' ? 'Kasteel' : 'Landhuis'),
+      })
+    }
     const landmarks = buildPlaces(group, {
       extra,
       places: places.filter(
         (p) =>
-          !(p.type === 'gallery' && forts.some((row) => inside(p.x, p.z, row[7]))) &&
+          !(['gallery', 'barracks'].includes(p.type) && forts.some((row) => inside(p.x, p.z, row[7]))) &&
           !sights.occupied(p.x, p.z) &&
           !inCore(p.x, p.z) &&
           !obj.sites?.some(
@@ -889,6 +983,7 @@ export function localMap(scene, encoded, woods = {}, core) {
         Math.abs((x + 18970) * 0.5 + (z - 7188) * 0.866) < 215
       if (
         traits[id].hidden ||
+        (Math.hypot(x - 2587.5, z + 5632.5) < 2 && b[2] * b[3] < 100) ||
         onBridge(x, z, b[2], b[3]) ||
         (Math.hypot(x + 23110.5, z - 56399) < 5 && b[2] * b[3] > 3000) ||
         Math.hypot(x + 33754, z + 24348) < 11 ||
@@ -896,11 +991,22 @@ export function localMap(scene, encoded, woods = {}, core) {
         (platform && b[2] * b[3] < 375) ||
         sights.occupied(x, z) ||
         landmarks.occupied(x, z) ||
-        inCore(x, z) ||
+        (id < nationalCount && inCore(x, z)) ||
         (!surveyed.has(id) && obstructs(x, z, Math.min(b[2], b[3]) * 0.47))
       )
         skip.add(id)
     }
+    if (forts.length && extra.sights)
+      extra.sights = extra.sights.filter(
+        ([type, x, z]) => type !== 'barracks' || !forts.some((row) => inside(x, z, row[7])),
+      )
+    surveyedDetails(key, part, blocks, skip, local)
+    noiseScreens(key, part)
+    const cabins = beachHuts(part, blocks, features, extra.surf, skip)
+    if (cabins.length && extra.sights)
+      extra.sights = extra.sights.filter(
+        ([type, x, z]) => type !== 'hut' || !cabins.some(([u, v]) => Math.hypot(u - x, v - z) < 3),
+      )
     if (key === '80,-94') {
       const id = blocks.findIndex(([x, z]) => Math.hypot(x - 80126, z + 93535) < 4)
       const ring = outlines.find(([j]) => j === id)?.[1]
@@ -909,6 +1015,14 @@ export function localMap(scene, encoded, woods = {}, core) {
         roofs.push([id, x, z, 0, [[13, ring.flatMap(([u, v]) => [(u - x) * 4, (v - z) * 4])]]])
         traits[id].style = 'cinema'
       }
+    }
+    const uses = blockUses(key, blocks)
+    for (const [id, home] of outbuildings(blocks, traits, undefined, community.park, uses)) {
+      if (holiday && !uses[id]) continue
+      const block = blocks[id]
+      if (skip.has(id) || (!uses[id] && (surveyed.has(id) || inPark(block[0], block[1])))) continue
+      shed(part(...block).basic, block, home)
+      skip.add(id)
     }
     surveyedSites(extra, part, blocks, skip, false, rings)
     facilities(
@@ -1130,9 +1244,21 @@ export function localMap(scene, encoded, woods = {}, core) {
       (x, z, r) => tunnelZone(x, z, 2) || obstructs(x, z, r) || avoid(x, z, r) || onField(x, z),
       villages,
     )
-    plazas(key, obj, district, streets, part, moving, obstacles, (x, z) =>
-      ways.some(([p, w, k]) => k >= 33 && p.project(x, z).error < w + 2.6),
+    const tables = []
+    plazas(
+      key,
+      obj,
+      district,
+      streets,
+      part,
+      moving,
+      obstacles,
+      (x, z) => ways.some(([p, w, k]) => k >= 33 && p.project(x, z).error < w + 2.6),
+      tables,
     )
+    streetscape(key, wildlife, avoid, streets, moving, tables)
+    dispatch(daily(key), streets, city?.roads, wildlife)
+    terminal(key, daily(key), part, rings, wildlife, avoid)
     habitatDetails(key, extra, features, part, rings, noGrazing, avoid, wildlife)
     artworks(obj, part, avoid)
     habitats(obj, part, wildlife, avoid)
@@ -1351,10 +1477,12 @@ export function localMap(scene, encoded, woods = {}, core) {
       }
     }
     lift(group)
-    drawBridges(key, group)
+    drawBridges(key, group, false, wildlife)
+    addLocks(key, wildlife)
     for (const model of wildlife) group.add(model.group)
-    return { tx, tz, group, mesh, moving, rings, piers, parts, lane, wildlife }
+    return { tx, tz, group, mesh, moving, rings, piers, parts, lane, wildlife, bulbs: extra.bulbs }
   }
+  const flowers = flowerDisplay(scene)
   let frame = 0
   function update(x, z, d, travelling, ahead, treeFraction = 0.62) {
     frame++
@@ -1432,6 +1560,7 @@ export function localMap(scene, encoded, woods = {}, core) {
         s.group.visible = dist < radius + 170
       }
     }
+    flowers(x, z, d, visible, travelling || settings.season === 'winter' || settings.season === 'autumn')
     let releases = 6
     for (const [key, t] of cache)
       if (t.seen !== frame) {
@@ -1458,7 +1587,7 @@ export function localMap(scene, encoded, woods = {}, core) {
           (model.worker && !state.people)
         )
           model.group.visible = false
-        else model.update(view, clock)
+        else model.update(view, clock, state, targets)
       }
     flightsAndRacing(visible, draw, view, state, clock, targets)
     if (view.d > 3050) return
@@ -1469,7 +1598,7 @@ export function localMap(scene, encoded, woods = {}, core) {
     for (const tile of visible)
       for (const model of tile.wildlife) {
         if (!model.traffic || !model.group.visible) continue
-        const { x, z } = model.group.position
+        const { x, z } = model.vehicle?.position || model.group.position
         if (buses.some((q) => Math.hypot(q.x - x, q.z - z) < 9)) {
           model.group.visible = false
           continue
@@ -1479,6 +1608,7 @@ export function localMap(scene, encoded, woods = {}, core) {
       }
     network.update(visible)
     network.begin(dt)
+    const { shoppers } = crowd(state)
     for (const t of visible)
       for (const road of t.moving) {
         const { path, kind, seed, density, dog, disabled, plaza, runner } = road
@@ -1552,6 +1682,7 @@ export function localMap(scene, encoded, woods = {}, core) {
           }
         }
         for (const a of road.agents) {
+          if (road.shopping && (a.seed % 1000) / 1000 > shoppers) continue
           if (a.cooldown > 0) {
             a.cooldown -= dt
             continue
@@ -1582,7 +1713,8 @@ export function localMap(scene, encoded, woods = {}, core) {
               ? drivingPose(network, next, a.side, a.last, step)
               : position(next, a.side, fixed ? null : a.last, step)
           if (
-            (!runner && !plaza && !road.localCycle && inCore(p.x, p.z)) ||
+            ((walk || cycle) && quietCoast(p.x, p.z)) ||
+            (!runner && !plaza && !road.localCycle && !road.supplement && inCore(p.x, p.z)) ||
             Math.hypot(view.x - p.x, view.z - p.z) > (walk || cycle ? 1320 : 1850)
           ) {
             Object.assign(a, next)
@@ -1605,6 +1737,17 @@ export function localMap(scene, encoded, woods = {}, core) {
             q.r = r
             occupied.get(key).push(q)
             return true
+          }
+          // A signal is a planned wait, not a failed route. Preserve the
+          // position and identity until the barriers have risen again.
+          if (
+            !fixed &&
+            a.last &&
+            stopsAtBridge(bridgeLevel(p.x, p.z, p.angle), clock, walk || cycle ? 1.5 : 3.6)
+          ) {
+            place(a.last, 0)
+            a.wait = 0
+            continue
           }
           const allowed = fixed || network.mayEnter(a)
           let moved = allowed && place(p, step ? a.phase : 0)
@@ -1643,7 +1786,7 @@ export function localMap(scene, encoded, woods = {}, core) {
           const encoded = lookupPack(i, j, key)
           if (encoded) {
             query = roadLanes(
-              [...unpackCell(encoded).features, ...(districtData(key).brug || [])]
+              [...unpackCell(encoded, key).features, ...(districtData(key).brug || [])]
                 .filter(([k]) => k >= 20 && (k <= 32 || k === 34 || k === 38))
                 .map(([k, pts]) => [roadWidths[k - 20], pts]),
             )

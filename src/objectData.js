@@ -1,4 +1,5 @@
 import { gunzipSync, strFromU8 } from 'fflate'
+import { detailData } from './detailData.js'
 const tiles = new Map()
 let supplements = {}
 export function loadParkDetails(data) {
@@ -22,6 +23,8 @@ export function objectsAt(key) {
     if (key === 'names') data.push(...extra)
     else for (const [k, rows] of Object.entries(extra)) data[k] = data[k] ? data[k].concat(rows) : rows
   }
+  const ramparts = detailData(key).rampart
+  if (ramparts) data.dyke = [...(data.dyke || []), ...ramparts]
   if (tiles.size >= 160) tiles.delete(tiles.keys().next().value)
   tiles.set(key, data)
   return data

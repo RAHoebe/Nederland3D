@@ -1,4 +1,5 @@
 import { local } from './figures.js'
+import { matchingRoad } from './lanes.js'
 import { tunnelZone } from './crossings.js'
 import { gunzipSync, strFromU8 } from 'fflate'
 import { Path, generator } from './geometry.js'
@@ -158,12 +159,17 @@ export function infrastructure(key, part) {
   }
   for (const [w, pts] of row.cut || []) {
     const path = new Path(pts)
+    // The highway renderer already carries the surveyed lane markings
+    // through the cutting. Only add the retaining walls in that case.
+    const motorway = matchingRoad(path, 20, path.length / 2, 0) || matchingRoad(path, 21, path.length / 2, 0)
     for (let d = 0; d < path.length; d += 4) {
       const step = Math.min(4, path.length - d),
         p = path.at(d + step / 2),
         b = part(p.x, p.z).basic
-      b.box(d < 8 ? 0x3f4a54 : 0x626e76, p.x, 0.18, p.z, step + 0.1, 0.08, w, p.angle)
-      if (d % 12 === 0) b.box(0xfff6de, p.x, 0.24, p.z, step, 0.04, 0.14, p.angle)
+      if (!motorway) {
+        b.box(w < 4 ? 0xc5795b : 0x606d7a, p.x, 0.18, p.z, step + 0.1, 0.08, w, p.angle)
+        if (w >= 7) b.box(0xffeed3, p.x, 0.24, p.z, step + 0.04, 0.04, 0.15, p.angle)
+      }
       for (const side of [-1, 1]) {
         const q = path.at(d + step / 2, side * w * 0.5)
         b.box(0xacb4ae, q.x, 0.38, q.z, step + 0.1, 0.56, 0.47, p.angle)

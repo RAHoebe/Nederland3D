@@ -49,7 +49,12 @@ export function landscapeMaterial(material, waterSurface = true) {
     diffuseColor.rgb=mix(baseTint,vec3(.82,.895,.97),min(.96,snow));
   }else if(green){
     if(season>1.5)diffuseColor.rgb=mix(baseTint,mix(vec3(.82,.255,.049),vec3(.98,.56,.11),hueShift),seasonPos.y>1.7?.81:.26);
-    else if(season>.5)diffuseColor.rgb=mix(baseTint,vec3(.36,.79,.18),.25);
+    else if(season>.5){
+      float crown=smoothstep(1.7,4.7,seasonPos.y);
+      float clusters=sin(seasonPos.x*.092+seasonPos.z*.116)+cos(seasonPos.z*.178);
+      float bloom=crown*smoothstep(.72,1.18,clusters+.23*hueShift);
+      diffuseColor.rgb=mix(mix(baseTint,vec3(.36,.79,.18),.25),mix(vec3(1.,.39,.54),vec3(1.,.82,.81),hueShift),bloom);
+    }
   }`,
       )
   }
@@ -146,10 +151,39 @@ export function scenery(scene, state) {
     m.setMatrixAt(m.count++, tmp.matrix)
   }
   const forecast = windModel()
+  const flakes = new Float32Array(1500 * 3)
+  for (let i = 0; i < flakes.length; i++) flakes[i] = (Math.random() - 0.5) * 140
+  const snowGeo = new T.BufferGeometry()
+  snowGeo.setAttribute('position', new T.BufferAttribute(flakes, 3))
+  const snow = new T.Points(
+    snowGeo,
+    new T.PointsMaterial({
+      color: 0xffffff,
+      size: 0.135,
+      opacity: 0.73,
+      transparent: true,
+      depthWrite: false,
+    }),
+  )
+  snow.frustumCulled = false
+  scene.add(snow)
   let clock = 0,
     foundation = 0
   return function (view, dt) {
     season.value = ['summer', 'spring', 'autumn', 'winter'].indexOf(state.season)
+    snow.visible = state.season === 'winter' && view.d < 420
+    if (snow.visible) {
+      const size = Math.max(0.35, Math.min(3, view.d / 80))
+      snow.scale.setScalar(size)
+      snow.position.set(view.x, elevationAt(view.x, view.z) + 27 * size, view.z)
+      for (let i = 0; i < flakes.length; i += 3) {
+        flakes[i] += (dt * 0.8) / size
+        flakes[i + 1] -= (dt * (2.1 + (i % 11) * 0.19)) / size
+        if (flakes[i + 1] < -70) flakes[i + 1] += 140
+        if (flakes[i] > 70) flakes[i] -= 140
+      }
+      snowGeo.attributes.position.needsUpdate = true
+    }
     if (state.waves) time.value += dt
     const [yaw, speed] = forecast(view, state.wind && state.auto && view.d < 24000)
     clock += dt * (speed < 3 || speed >= 25 ? 0 : Math.min(1.35, speed / 7))

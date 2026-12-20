@@ -26,8 +26,10 @@ export function lanesAt(path, kind, d = path.length / 2, fallback = kind === 21 
   return matchingRoad(path, kind, d, fallback)?.lanes ?? fallback
 }
 export function matchingRoad(path, kind, d = path.length / 2, fallback = 1) {
-  const { x, z, angle } = path.at(d),
-    key = cell(x, z)
+  return closestMotorway(path.at(d), kind, fallback)
+}
+export function closestMotorway({ x, z, angle }, kind, fallback = 1) {
+  const key = cell(x, z)
   let road,
     best = fallback ? 13 : 2.4
   for (let i = -1; i <= 1; i++)
@@ -50,14 +52,52 @@ export function matchingRoad(path, kind, d = path.length / 2, fallback = 1) {
 // Keep through lanes centred on the original carriageway and append the
 // auxiliary lane on the right. Connector lines in OSM meet at the centre.
 export const shift = (r) => (r.aux ? laneWidth / 2 : 0)
+// Right-hand through traffic keeps its lane on a normal lane reduction.
+// Dedicated entry/exit lanes are on the right, with a separate block marking.
+export function leftChange(a, b) {
+  // A connector becoming a main carriageway feeds its rightmost lane.
+  if (a.kind === 21 && b.kind === 20) return true
+  return !a.aux && !b.aux && (a.lanes > b.lanes || a.lanes > 1)
+}
+export function throughLane(a, b, lane) {
+  return Math.max(0, Math.min(b.lanes - 1, lane + (leftChange(a, b) ? b.lanes - a.lanes : 0)))
+}
+export function section(r, d) {
+  const atStart = d <= r.path.length / 2,
+    dist = atStart ? d : r.path.length - d
+  const side = atStart ? r.parents : r.next
+  const other = side?.length === 1 ? side[0] : null
+  const simple = other && (atStart ? other.next : other.parents)?.length === 1
+  const span = Math.min(r.kind === 21 ? 68 : 112, r.path.length / 2)
+  let off = shift(r),
+    cut = 0,
+    left = false
+  if (simple && dist < span) {
+    const delta = r.lanes - other.lanes
+    if (delta > 0 || (delta === 0 && r.aux && !other.aux)) {
+      const t = 1 - dist / span,
+        f = t * t * (3 - 2 * t)
+      cut = delta * laneWidth * f
+      left = atStart ? leftChange(other, r) : leftChange(r, other)
+      off += (shift(other) - off) * f + (left ? -cut : cut) / 2
+    }
+  }
+  const seam = atStart ? r.entrySeam : r.exitSeam
+  if (seam && !seam.cross && dist < span) {
+    const t = 1 - dist / span,
+      weight = t * t * (3 - 2 * t)
+    off += (seam.off - off) * weight
+    cut = seam.cut * weight
+  }
+  return { off, cut, left }
+}
 export function lanePosition(r, i, d) {
-  let offset = centre(r.lanes, i) + shift(r)
-  const blend = Math.min(55, r.path.length)
-  if (r.kind === 21)
-    offset +=
-      (r.enterOffset || 0) * Math.max(0, 1 - d / blend) +
-      (r.leaveOffset || 0) * Math.max(0, 1 - (r.path.length - d) / blend)
-  return offset
+  const { off, cut, left } = section(r, d)
+  const target = centre(r.lanes, i)
+  return (
+    off +
+    (left ? Math.max(target, centre(r.lanes, 0) + cut) : Math.min(target, centre(r.lanes, r.lanes - 1) - cut))
+  )
 }
 export function paintLanes(strip, pts, path, n, distant, aux = false) {
   const delta = aux ? laneWidth / 2 : 0
@@ -66,15 +106,15 @@ export function paintLanes(strip, pts, path, n, distant, aux = false) {
   const offsets = dividers(n)
   if (aux) {
     const offset = offsets.pop() + delta
-    for (let d = 0; d < path.length; d += 3) {
+    for (let d = 0; d < path.length; d += 4) {
       const a = path.at(d),
-        b = path.at(d + 1.1)
+        b = path.at(d + 1)
       strip(
         [
           [a.x, a.z],
           [b.x, b.z],
         ],
-        0.48,
+        0.45,
         0.152,
         0xfff6df,
         offset,

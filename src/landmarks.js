@@ -1,3 +1,4 @@
+import { centraal, lieveVrouw } from './amersfoort.js'
 import * as T from 'three'
 import { Batch, light, generator, painted, windowGlass } from './geometry.js'
 
@@ -194,11 +195,12 @@ export function landmarks(scene) {
     b.box(steel, x, 3, 117, 0.38, 5, 0.38)
     b.box(0x35768f, x, 5.4, 117, 3.6, 0.5, 16, 0.42)
   }
+  centraal(b, station, board)
   dressStation(b, station, board)
   b.finish(station)
 
   const city = new Batch()
-  city.add('toren', 0xffffff, 15, 0, -131, 1, 1, 1, -0.38, painted)
+  lieveVrouw(scene)
   // Lieve Vrouwekerkhof, terraces and the edge of the canal.
   city.box(0xd0ae90, 42, 0.038, -150, 91, 0.092, 40, -0.42)
   for (let i = 0; i < 8; i++) {

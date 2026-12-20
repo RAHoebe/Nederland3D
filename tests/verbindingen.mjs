@@ -38,7 +38,7 @@ test('Landelijk sluiten hoogtes aan op alle verbonden wegtakken, ook bij Hoevela
     assert.ok(motorHeight(r, r.path.length / 2) > 5)
   }
 })
-test('Hoevelaken: 90 seconden met voorrang bij invoegen en vier doorlopende lussen', () => {
+test('Hoevelaken: 180 seconden met voorrang bij invoegen en vier doorlopende lussen', () => {
   const view = { x: 2827, z: -2415, d: 740 }
   const sim = motorways(null, roads, { car: true }, graph)
   let previous = reservations(),
@@ -53,7 +53,7 @@ test('Hoevelaken: 90 seconden met voorrang bij invoegen en vier doorlopende luss
   const seen = new Map(),
     loops = new Set([3647, 3656, 3663, 8022])
   let max = 0
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 1800; i++) {
     const targets = new Map()
     sim(view, 0.1, draw, targets)
     ;[previous, current] = [current, previous]

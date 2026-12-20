@@ -57,6 +57,10 @@ export function vessels(data, now) {
       ...velocity(course ? bearing : 0, moving ? a.sog * 0.514444 : 0),
       id: 'ais' + a.mmsi,
       title: a.name || 'Schip',
+      fishing:
+        Number(a.type ?? a.ship_type) === 30 ||
+        /^(UK|TX|SCH|WR|GO|HD|VL|IJM|ZK|YE)[ -]?\d+\b/i.test(a.name || ''),
+      nets: Number(a.mmsi) % 3 === 0 && (!moving || a.sog < 2),
       time: Date.parse(a.seen),
       ...dimensions(a),
       course,

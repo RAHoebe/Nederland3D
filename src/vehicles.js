@@ -1,3 +1,4 @@
+import { stopsAtBridge } from './waterwerken.js'
 import { belowSurface } from './terrain.js'
 import { schipholTunnel, tunnelLevel } from './crossings.js'
 import { inStadium } from './objectData.js'
@@ -47,7 +48,8 @@ export function vehicles(scene, cameraState, state) {
     transform = new T.Matrix4(),
     sizes = new Map()
   const limbGeo = new T.BoxGeometry(1, 1, 1)
-  let view
+  let view,
+    trafficClock = 0
   // Reserve the last frame too. A vehicle cannot drive into another's
   // waiting spot just because it happened to be drawn first this frame.
   let traffic = reservations(),
@@ -100,7 +102,8 @@ export function vehicles(scene, cameraState, state) {
     }
   }
   return {
-    begin() {
+    begin(clock = 0) {
+      trafficClock = clock
       const spare = previous
       previous = traffic
       traffic = spare
@@ -132,6 +135,7 @@ export function vehicles(scene, cameraState, state) {
         air || p.onMotorway || p.shipLength || name === 'schip' || name.startsWith('sloep')
           ? null
           : bridgeLevel(p.x, p.z, angle, /^(ic|spr|valley)/.test(name) && p.scale !== 0.78)
+      if (stopsAtBridge(deck, trafficClock, name === 'bus' ? 7 : person || bike ? 1.5 : 3.6)) return false
       transform.makeRotationY(-angle)
       if (deck || p.pitch) transform.multiply(joint.makeRotationZ(deck?.pitch ?? p.pitch))
       if (p.roll) transform.multiply(joint.makeRotationX(p.roll))

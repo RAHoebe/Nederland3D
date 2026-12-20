@@ -90,6 +90,9 @@ function landscape(scene, data) {
 
 // Individual strips share edge normals, including the elevated section over the railway.
 import { coreReplacements } from './cityObjects.js'
+export function cityRoads(scene, roads, land) {
+  if (roads.length) ribbons(scene, { roads, land, train: [], streets: [], rail: [] })
+}
 function ribbons(scene, data, getTile) {
   const { forest } = outdoors(data.land, true)
   const positions = [],
@@ -161,6 +164,8 @@ function ribbons(scene, data, getTile) {
     const route = new Path(p)
     for (let i = 0.43; i < length; i += 0.93) {
       const { x, z, angle } = route.at(i)
+      const q = route.at(i + 0.5)
+      if (underDeck(x, z, q.x, q.z, true)) continue
       if (tunnelZone(x, z, 2)) {
         // The map ribbons are painted before the concrete roof. Add physical track over the deck.
         const b = getTile(x, z).basic
@@ -196,6 +201,7 @@ function ribbons(scene, data, getTile) {
   const mesh = new T.Mesh(geo, terrain)
   mesh.renderOrder = -39
   mesh.receiveShadow = true
+  mesh.userData.sharedMaterial = true
   scene.add(mesh)
 }
 
@@ -368,6 +374,7 @@ export function detail(tile) {
   tile.group.add(tile.detail)
 }
 
+import { shed } from './berging.js'
 export function buildWorld(scene, data, inventory) {
   const sites = buildPlaces(scene, inventory)
   landscape(scene, data)
@@ -394,7 +401,7 @@ export function buildWorld(scene, data, inventory) {
       })
     return tiles.get(key)
   }
-  ribbons(scene, data, getTile)
+  ribbons(scene, { ...data, roads: data.busWays || [] }, getTile)
   shopfronts(data, getTile)
   const roofs = mergeSurvey(roofData('home'), extraData('home'))
   const custom = locality(data, getTile, new Set(roofs.map((r) => r[0])))
@@ -449,7 +456,12 @@ export function buildWorld(scene, data, inventory) {
     data.roads.map(([, p]) => new Path(p)),
   )
   for (const id of remove) if (!protectedIds.has(id)) replaced.add(id)
-  infill(survey('home'), getTile, true, (x, z) => sites.occupied(x, z) || atHall(x, z))
+  infill(
+    survey('home'),
+    getTile,
+    true,
+    (x, z) => Math.hypot(x - 14, z + 130) < 4 || sites.occupied(x, z) || atHall(x, z),
+  )
   for (const id of replaced) protectedIds.add(id)
   const register = heritageAt('home')
   const hospital = data.footprints.find((r) => r[2] === 'Sint Pieters en Bloklands Gasthuis')[0]
@@ -465,6 +477,8 @@ export function buildWorld(scene, data, inventory) {
   }
   const precise = civicBuildings(roofs, getTile, data.blocks, protectedIds, traits, true)
   precise.add(hospital)
+  const stout = data.blocks.findIndex(([x, z]) => Math.hypot(x - 4352.5, z - 152.2) < 2)
+  if (stout >= 0) precise.add(stout)
   for (const id of misplaced) precise.add(id)
   for (const id of replaced) precise.add(id)
   for (const id of extraData('home').b || []) if (protectedIds.has(id)) precise.add(id)
@@ -500,7 +514,7 @@ export function buildWorld(scene, data, inventory) {
     420,
   )
   const preferred = new Map(data.gardens)
-  for (const [id, row] of data.blocks.entries()) {
+  function gardenFor(tile, id, row) {
     if (
       !row[6] ||
       precise.has(id) ||
@@ -508,19 +522,27 @@ export function buildWorld(scene, data, inventory) {
       sites.replaced.has(id) ||
       Math.hypot(row[0] - 108, row[1] - 375) < 97
     )
-      continue
-    if (plan(getTile(...row), row, id)) continue
+      return
+    if (plan(tile, row, id)) return
     const side = preferred.get(id) || 1
     const front = garden(id, side),
       back = garden(id, -side)
     const sign = (front >= 2.6 && preferred.has(id)) || front >= back ? side : -side
     const length = sign === side ? front : back
-    if (length >= 2.6) getTile(row[0], row[1]).gardens.push([row, id, sign, length])
+    if (length >= 2.6) tile.gardens.push([row, id, sign, length])
   }
-  data.blocks.forEach((block, i) => {
-    if (!sites.replaced.has(i) && !shapes.has(i))
-      town(getTile(block[0], block[1]), block, inventory.surfaces[i], inventory.historicCentre)
-  })
+  for (const [id, row] of data.blocks.entries())
+    if (row[6] && row[2] * row[3] > 55) gardenFor(getTile(...row), id, row)
+  // Only bespoke structures remain in the always-loaded detail layer.
+  data.drawHouse = (part, id, block, home) => {
+    if (sites.replaced.has(id) || shapes.has(id)) return
+    if (home && !traits[id]?.historic && block[6] !== 2) return shed(part(...block).basic, block, home)
+    const aligned = data.blocks[id]
+    if (aligned[6] && aligned[2] * aligned[3] <= 55) gardenFor(part(...block), id, aligned)
+    block[4] = aligned[4]
+    block.terraced = aligned.terraced
+    town(part(block[0], block[1]), block, inventory.surfaces[id], inventory.historicCentre)
+  }
   const fields = []
   for (let i = -3; i <= 5; i++)
     for (let j = -4; j <= 1; j++) {
