@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { local } from './figures.js'
 import { board } from './landmarks.js'
+import { syntheticSurface } from './sport.js'
 import { TAU } from './geometry.js'
 
 const ivory = 0xf5ebd7,
@@ -104,24 +105,217 @@ export function sportsHall(tile, x, z, l, w, a, h) {
   }
   for (let i = -1; i <= 1; i++) f(iron, 0, h + 0.29, w * 0.26 * i, l * 0.75, 0.25, w * 0.14)
 }
-export function antilopen(part) {
-  // Lob-shaped split from the separate 10 m and 5.3 m roof sections.
-  const a = 0.069,
-    t = part(1781, 2505)
-  sportsHall(t, 1770, 2504.3, 41, 44, a, 10)
-  sportsHall(t, 1804, 2497.2, 27, 25, a, 10)
-  clubhouse(t, 1824, 2502.4, 15, 27, a)
-  clubhouse(t, 1839, 2512, 36, 13, 0.83)
-  clubhouse(t, 1850, 2532, 18, 14, a)
-  clubhouse(t, 1826.5, 2468, 35, 17, -0.02)
-  const f = local(t.basic, 1803, 0, 2512, a)
-  f(0xd9c7a8, 0, 0.17, 0, 28, 0.2, 7)
-  for (let u = -11; u <= 11; u += 4) {
-    f(0x396563, u, 2.1, 1, 0.13, 4.2, 0.13)
-    f(0xb24b34, u, 4.3, 1, 3.98, 0.24, 3.6)
-    for (const v of [1.4, 2.9]) f(0x87533b, u, 0.55, v, 2.86, 0.24, 0.48)
+// The long axis follows the southern wall of the mapped footprint.
+// The rounded end faces close the gap between the eaves and the roof.
+export function boulesHall(b) {
+  const x = 1826.3,
+    z = 2469.3,
+    a = -0.025,
+    half = 7.68,
+    length = 35.22
+  const c = Math.cos(a),
+    s = Math.sin(a)
+  const f = local(b, x, 0.12, z, a)
+  const panel = (col, u, y, v, w, h, d, pitch = 0) =>
+    b.box(
+      col,
+      x + u * c - v * s,
+      y + 0.12,
+      z + u * s + v * c,
+      w,
+      h,
+      d,
+      a + Math.PI / 2,
+      syntheticSurface,
+      pitch,
+    )
+  const linen = 0xe6e5d6,
+    metal = 0x9ca39c,
+    frame = 0x374846,
+    pine = 0x44685c
+  const eaves = 3.04,
+    rise = 2.57
+  const shape = (v) => eaves + rise * (1 - (v / half) ** 2)
+  f(0xa6a59a, 0, eaves / 2, 0, length, eaves, half * 2)
+  f(0x736c60, 0, 0.32, 0, length + 0.12, 0.64, half * 2 + 0.14)
+  // Roof strips span the full length. Their short side follows the arch.
+  const steps = 24
+  for (let i = 0; i < steps; i++) {
+    const v0 = half * ((2 * i) / steps - 1),
+      v1 = half * ((2 * (i + 1)) / steps - 1)
+    const y0 = shape(v0),
+      y1 = shape(v1),
+      v = (v0 + v1) / 2,
+      y = (y0 + y1) / 2
+    const light = i === 9 || i === 10 || i === 14 || i === 15
+    const pitch = Math.atan2(y1 - y0, v1 - v0)
+    panel(
+      light ? 0xcad3be : i % 2 ? 0x4a7563 : 0x507b69,
+      0,
+      y + 0.045,
+      v,
+      Math.hypot(v1 - v0, y1 - y0) + 0.022,
+      0.135,
+      length + 0.32,
+      pitch,
+    )
+    for (const dir of [-1, 1]) {
+      const u = (dir * length) / 2
+      f(0x9ea5a0, u - 0.04 * dir, (eaves + y) / 2 - 0.02, v, 0.13, y - eaves + 0.08, v1 - v0 + 0.016)
+      f(
+        linen,
+        u + dir * 0.17,
+        y + 0.035,
+        v,
+        Math.hypot(v1 - v0, y1 - y0) + 0.036,
+        0.19,
+        0.085,
+        Math.PI / 2,
+        pitch,
+      )
+    }
   }
-  sign(t, 'ANTILOPEN', 1769, 5.75, 2526.5, 15, 1.65, a, '#205a90')
+  for (const side of [-1, 1]) {
+    f(frame, 0, eaves - 0.04, side * half, length + 0.2, 0.145, 0.16)
+    for (let i = -5; i <= 5; i++) {
+      const u = i * 3.43
+      f(metal, u, 1.58, side * (half + 0.071), 0.115, 2.96, 0.14)
+      if (i % 2 === 0) f(0x56737b, u, 2.29, side * (half + 0.11), 2.85, 0.79, 0.087)
+    }
+    const u = (side * length) / 2
+    f(frame, u + 0.115 * side, 1.34, 0.4, 0.18, 2.66, 3.54)
+    for (const j of [-1, 1]) {
+      f(0x476166, u + 0.24 * side, 1.43, 0.4 + j * 0.83, 0.09, 2.31, 1.51)
+      f(0x98b7ba, u + 0.294 * side, 1.79, 0.4 + j * 0.83, 0.046, 1.11, 1.23)
+    }
+    f(linen, u + 0.54 * side, 2.85, 0.4, 1.48, 0.135, 4.35)
+    for (const v of [-4.6, 4.7]) {
+      f(linen, u + 0.1 * side, 1.78, v, 0.13, 1.31, 2.63)
+      f(0x354e53, u + 0.18 * side, 1.78, v, 0.09, 1.12, 2.44)
+    }
+  }
+  // Small projection with solar panels on the pond side.
+  f(0x888a7f, -12.63, 1.45, -8.86, 9.98, 2.9, 2.58)
+  f(0xb5b7ad, -12.63, 2.96, -8.86, 10.06, 0.15, 2.72)
+  for (let i = 0; i < 6; i++) panel(0x283f52, -16.43 + i * 1.52, 3.19, -8.84, 1.94, 0.085, 1.46, -0.105)
+  // Nameplate and side entrance face the Buiningpark clubhouse.
+  f(pine, -9.6, 1.41, half + 0.15, 2.19, 2.79, 0.21)
+  f(0xa3bdc3, -9.6, 1.79, half + 0.285, 1.92, 1.35, 0.055)
+  f(0x36494f, -9.6, 2.94, half + 0.58, 3.25, 0.126, 1.35)
+  f(0xc3b9a2, -9.6, 0.02, half + 1.35, 3.8, 0.16, 2.7)
+}
+export function antilopen(part) {
+  // Buiningpark: the white sports hall, lower gymnasium and the angled
+  // clubhouse wing follow the aerial footprint rather than one rectangular block.
+  const a = 0.071,
+    t = part(1780, 2500),
+    f = local(t.basic, 1750, 0.12, 2480.5, a)
+  const slate = 0x323d4d,
+    grey = 0x828b8c,
+    white = 0xf5f4ed,
+    blue = 0x1d5792
+  for (const [u, v, l, d, h] of [
+    [20, 22.4, 40, 44.8, 10.35],
+    [54, 12, 28, 24, 9.24],
+  ]) {
+    f(0x9d9787, u, 1.71, v, l, 3.42, d)
+    f(grey, u, (h + 3.36) / 2, v, l + 0.14, h - 3.36, d + 0.14)
+    f(white, u, h, v, l + 0.41, 0.43, d + 0.42)
+    for (const s of [-1, 1]) {
+      f(0xdce3df, u, h + 0.31, v + s * d * 0.5, l + 0.46, 0.41, 0.13)
+      f(0xdce3df, u + s * l * 0.5, h + 0.31, v, 0.13, 0.41, d)
+      for (let j = 1; j < l; j += 1.2)
+        f(0x97a0a1, u - l / 2 + j, (h + 3.6) * 0.5, v + s * (d / 2 + 0.096), 0.042, h - 3.8, 0.079)
+      for (let j = 1; j < d; j += 2.45)
+        f(0x6c777c, u + s * (l / 2 + 0.1), h * 0.49, v - d / 2 + j, 0.09, h - 0.42, 0.08)
+    }
+    if (u > 40) for (const y of [2.51, 6.51]) f(white, u, y, v + d / 2 + 0.124, l - 1.42, 1.04, 0.17)
+  }
+  for (const [u, v, n, m] of [
+    [20, 11.75, 22, 17],
+    [16.4, 33.2, 18, 17],
+    [34, 29.8, 4, 10],
+  ]) {
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < m; j++)
+        f(
+          (i + j) % 3 ? 0x233349 : 0x293950,
+          u + (i - n / 2 + 0.5) * 1.58,
+          10.68,
+          v + (j - m / 2 + 0.5) * 1.12,
+          1.515,
+          0.11,
+          1.067,
+        )
+  }
+  for (let i = 0; i < 5; i++) {
+    f(blue, 26 + 2.42 * i, 1.97, 44.93, 2.38, 3.84, 0.22)
+    f(glass, 26 + 2.42 * i, 2.08, 45.1, 2.11, 3.5, 0.19)
+    f(white, 26 + 2.42 * i, 2.1, 45.22, 0.065, 3.62, 0.08)
+  }
+  f(0xc9c5b7, 32, 0, 49, 66, 0.21, 7.8)
+  for (let j = 0; j < 12; j++) {
+    const v = 45.4 + j * 0.48
+    f(0xe5e6db, 32.2, 2.61 - j * 0.21, v, 10.1, 0.19, 0.52)
+    for (const u of [27.2, 37.2]) f(iron, u, 3.17 - j * 0.21, v, 0.068, 0.075, 0.6, Math.PI / 2, -0.4)
+  }
+  for (const u of [27.2, 37.2])
+    for (const v of [45.4, 48, 50.7]) f(iron, u, 2.13 - (v - 45.4) * 0.21, v, 0.081, 2.08, 0.081)
+  f(0x9da88a, 48, 0.01, 33, 14.4, 0.15, 16)
+  f(0xcac8ba, 65, 0.02, 43, 20, 0.14, 18)
+  for (let j = 0; j < 6; j++) {
+    const v = 48.2 + (j % 3) * 1.37,
+      u = 42 + Math.floor(j / 3) * 4.3
+    f(0x986039, u, 0.81, v, 3.56, 0.135, 0.66)
+    for (const s of [-1, 1]) {
+      f(0x89664b, u, 0.46, v + s * 0.61, 3.52, 0.118, 0.24)
+      f(iron, u + s * 1.17, 0.43, v, 0.144, 0.86, 1.08)
+    }
+  }
+  const wing = (x, z, L, D, A) => {
+    const g = local(t.basic, x, 0.12, z, A)
+    g(0x80695b, 0, 1.76, 0, L, 3.52, D)
+    for (const s of [-1, 1]) {
+      g(glass, 0, 1.93, s * D * 0.5, L - 0.6, 2.64, 0.18)
+      for (let u = -L / 2; u <= L / 2; u += 1.66) g(iron, u, 1.83, s * (D * 0.5 + 0.14), 0.106, 3.25, 0.126)
+      g(slate, 0, 4.52, D * 0.25 * s, D * 0.545, 0.268, L + 0.88, Math.PI * 0.5, -s * 0.262)
+    }
+    g(slate, 0, 3.44, 0, D, 2.13, L + 0.24, Math.PI / 2, 0, 'roof')
+    for (let i = 0; i < 3; i++) g(iron, L * (i - 1) * 0.28, 5.25, -1, 0.49, 1.18, 0.52)
+  }
+  wing(1823.6, 2502.4, 16.3, 22.3, a)
+  wing(1840, 2512, 38, 12.6, 0.862)
+  wing(1850.56, 2533.2, 17.4, 11.4, a)
+  sign(t, 'ANTILOPEN', 1769, 6.03, 2527.2, 14.3, 1.68, a, '#25323e', '#ff6456')
+  sign(t, 'LHV LEUSDEN', 1850.2, 3.12, 2539.3, 10.7, 1.17, a, '#184f8e')
+  boulesHall(t.basic)
+  sign(t, 'AMICALE DE PÉTANQUE', 1827.4, 1.89, 2477.22, 8.35, 1.14, -0.025, '#244d45')
+  // Low perimeter fence, advertising boards, substitute benches and scoreboard.
+  const edge = local(t.basic, 1782, 0.18, 2563, a)
+  t.basic.box(0x6f9149, 1782, 0.106, 2563, 70, 0.15, 58.4, a, syntheticSurface)
+  for (const s of [-1, 1]) {
+    for (const h of [0.4, 1.06]) {
+      edge(iron, 0, h, s * 29, 70, 0.084, 0.085)
+      edge(iron, s * 35, h, 0, 0.089, 0.084, 58)
+    }
+    for (let j = -10; j <= 10; j++) edge(iron, j * 3.48, 0.61, s * 29, 0.067, 1.23, 0.067)
+    for (let j = -8; j <= 8; j++) edge(iron, s * 35, 0.61, j * 3.54, 0.072, 1.23, 0.07)
+    for (let j = -6; j <= 6; j++)
+      edge([0xf2eee3, blue, 0xa53b32, 0x356260][(j + 6) % 4], j * 5.12, 0.64, s * 29, 4.95, 0.75, 0.131)
+    for (const u of [-12, 11]) edge(0xf5e9d7, u, 0.54, s * 25.75, 4.1, 0.17, 0.52)
+  }
+  for (const u of [-2, 2]) edge(iron, u, 1.8, 29.4, 0.14, 3.6, 0.15)
+  edge(0x202830, 0, 3.69, 29.4, 5.6, 2.53, 0.32)
+  edge(0x42494e, 0, 3.65, 29.59, 5.37, 2.18, 0.06)
+  sign(t, 'ANTILOPEN    14 – 11', 1779.92, 3.95, 2592.12, 5.51, 1.41, Math.PI + a, '#18262d', '#ff9e54')
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 5; i++) {
+      const u = 64 + s * 5.61,
+        v = 36 + i * 2.9
+      f(0x555f59, u, 0.32, v, 0.89, 0.53, 0.9)
+      f(0x42864e, u, 0.94, v, 1.22, 1.51, 1.16, 0, 0, 'ball')
+    }
+  }
 }
 export function pier(part) {
   const tile = part(-75710, 4100),

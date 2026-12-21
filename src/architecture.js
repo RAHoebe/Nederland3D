@@ -1,9 +1,10 @@
+import { castleModel } from './kastelen.js'
 import { surveyPlace, burcht, manor } from './monuments.js'
 import { inside } from './grounds.js'
 import { amc, bijenkorf, amcContains } from './amsterdam.js'
 import { elevationAt } from './relief.js'
 import * as T from 'three'
-import {squareSurface} from './sneeuwpad.js'
+import { squareSurface } from './sneeuwpad.js'
 import { Batch, painted, windowGlass, light, clamp } from './geometry.js'
 import { board } from './landmarks.js'
 import { officeMaterial } from './facades.js'
@@ -61,7 +62,8 @@ export function buildPlaces(scene, inventory) {
       block(slate, x, h + 0.13, z, l + 0.4, 0.36, w + 0.4)
       block(sandstone, x, h - 0.18, z, l + 0.52, 0.23, w + 0.52)
     }
-    if (type === 'burcht') burcht(group, batch)
+    if (type === 'waterburcht') castleModel(batch, place.model)
+    else if (type === 'burcht') burcht(group, batch)
     else if (place.outline) manor(group, batch, place)
     else if (type === 'amc') amc(batch, group)
     else if (place.city === 'Zaltbommel' && place.name.includes('Maartenskerk')) {
@@ -110,9 +112,9 @@ export function buildPlaces(scene, inventory) {
         trim = 0xefe2c8,
         copper = 0x62887b
       block(wall, 0, 12, 0, 80, 24, 65)
-      block(0xcabba6, -2, 0.052, -68, 97, 0.092, 73,0,squareSurface)
-      block(0xdbcdbb, 4, 0.049, -127, 78, 0.092, 48,0,squareSurface)
-      block(0xcabba6, 30, 0.05, -166, 87, 0.089, 66, 0.04,squareSurface)
+      block(0xcabba6, -2, 0.052, -68, 97, 0.092, 73, 0, squareSurface)
+      block(0xdbcdbb, 4, 0.049, -127, 78, 0.092, 48, 0, squareSurface)
+      block(0xcabba6, 30, 0.05, -166, 87, 0.089, 66, 0.04, squareSurface)
       for (let j = 0; j < 4; j++)
         batch.add('pillar', trim, 32, 0.21 + j * 0.2, -165, 23 - j * 3, 0.25, 23 - j * 3)
       batch.add('pillar', 0xeee7d3, 32, 11.64, -165, 3.12, 21.8, 3.12)
@@ -617,7 +619,7 @@ export function buildPlaces(scene, inventory) {
       }
       spire(-21, 14.4, 8.05, 46)
       wing(-23, 19.65, 22, 8, 4.81)
-      block(0xc9a888, -3, 0.03, 39, 86, 0.119, 42,0,squareSurface)
+      block(0xc9a888, -3, 0.03, 39, 86, 0.119, 42, 0, squareSurface)
       for (let j = 0; j < 4; j++) {
         const x = -32 + j * 12
         batch.add('pillar', coal, x, 2.8, 28, 0.21, 5.52, 0.21)

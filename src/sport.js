@@ -8,6 +8,19 @@ import { elevationAt } from './relief.js'
 import { local } from './figures.js'
 import { match } from './matches.js'
 
+// Manufactured green surfaces keep their colour even during blossom.
+// Snow still settles on the playing surface and the boules hall roof.
+export const syntheticSurface = new T.MeshLambertMaterial()
+syntheticSurface.onBeforeCompile = (shader) => {
+  shader.uniforms.airState = climateUniforms.airState
+  shader.fragmentShader =
+    'uniform vec4 airState;\n' +
+    shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      '#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.79,.88,.95),.945*airState.x);',
+    )
+}
+
 // Uniform turf. Avoid the tree shader that gives grass pink blossom or mottled autumn foliage.
 export const turf = new T.MeshLambertMaterial()
 turf.onBeforeCompile = (shader) => {

@@ -2,6 +2,39 @@
 
 [Demo](https://rahoebe.github.io/Nederland3D/) · [Downloads](https://github.com/RAHoebe/Nederland3D/releases) · [Handleiding en bronnen](handleiding.md)
 
+## 1.12.0
+
+Verken [Kasteel Doorwerth](https://rahoebe.github.io/Nederland3D/#view=51.9667528,5.7882421,207,-21,34,5,42&light=day&season=summer), vaar mee over het [IJsselmeer](https://rahoebe.github.io/Nederland3D/#view=52.7988908,5.4038932,1030,28,30,3,42&light=day&season=summer) of bekijk het [Eemplein vanaf de rotonde](https://rahoebe.github.io/Nederland3D/#view=52.1587983,5.3812972,84,-58,17,4,42&light=day&season=spring). Open **Instellingen → Statistieken** om te ontdekken hoeveel gebouwen, straten en andere objecten de kaart bevat.
+
+### Kastelen en pleziervaart
+
+- Doorwerth, Muiderslot, Loevestein, Ammersoyen, Heeswijk, Amerongen, Radboud en Doornenburg hebben elk een eigen 3D-model. Bekijk de [voorburcht van Doorwerth](https://rahoebe.github.io/Nederland3D/#view=51.9666809,5.7878914,89,-8,17,4,42&light=day&season=summer) of de [ronde torens van Ammersoyen](https://rahoebe.github.io/Nederland3D/#view=51.7515375,5.2294083,128,178,34,5,42&light=day&season=summer). De gebouwen zijn gestileerde reconstructies op basis van kaartgegevens en foto’s.
+- Op 38.244 korte vaartrajecten zie je zeiljachten en motorbootjes. Op de Waddenzee volgen ze vaargeulen. In de Biesbosch varen kleinere boten. De simulatie houdt geen actuele vaarverboden bij.
+- Bij 129 visvijvers en hengelsportzones zoekt de kaart extra plekken voor vissers. De stoel staat op de oever en de dobber ligt in het water. In de winter en bij nacht vervallen die extra vissers.
+
+### Steden, sport en dierenparken
+
+- De doorgang tussen Pathé en MediaMarkt op het Eemplein is vrij. De bioscoopgevel volgt de schuine rooilijn en de bestrating loopt door tot de ingang van het plein.
+- In het Buiningpark hebben Antilopen en LHV hun eigen clubgebouwen en tenues. Het kunstgras van Antilopen blijft in de lente egaal groen. Het gebogen dak van de jeu-de-bouleshal blijft binnen de gevels.
+- De combibaan in Randenbroek wisselt tussen skeeleren en schaatsen. De woningen in Alandsbeek, Park Rozendaal en het Sandepark in Groote Keeten kregen herkenbare gevels en daken.
+- DierenPark Amersfoort kreeg een nieuwe entree en doorlopende wandelpaden. Ook bij andere dierenparken zijn wandelpaden en bezoekers toegevoegd.
+
+### Statistieken en bediening
+
+- Doorzoek 158 kaartcijfers in 11 rubrieken, ook offline. De build telt de kaartlagen opnieuw. Straatnamen tellen één keer per plaats. De aantallen mensen en voertuigen wisselen tijdens de simulatie.
+- Het venster **Verkennen** houdt tijdens het zoeken dezelfde hoogte.
+
+### Welke download past bij jou?
+
+| Gebruik | Zip om uit te pakken | Eén zelfstandig bestand |
+| --- | --- | --- |
+| Lokale kaart met optionele livegegevens | `Nederland3D-lokaal-v1.12.0.zip` | `Nederland3D-offline.html` |
+| Simulatie zonder extensie of Garmin | `Nederland3D-sim-v1.12.0.zip` | `Nederland3D-sim-offline.html` |
+
+Pak de gekozen zip volledig uit. Open `Nederland3D.html` of `Nederland3D-sim.html` en laat de bijbehorende map ernaast staan. De browserextensie blijft op versie 1.6.4. Na een clone kun je `Nederland3D.html` meteen openen.
+
+[Varen en verkennen](varen-en-verkennen.md) · [Kastelen en kaartcijfers](kastelen-en-kaartcijfers.md) · [Handleiding](handleiding.md)
+
 ## 1.11.0
 
 Bekijk een jaar in twee minuten. Open **Weer en kalender → Een jaar in Nederland** en pauzeer op een dag die je van dichtbij wilt bekijken. Probeer het [speelkwartier in Amersfoort](https://rahoebe.github.io/Nederland3D/#view=52.146965,5.393841,36,16,36,1.5,42&date=2026-06-11&minute=613&weather=clear), de [graanoogst](https://rahoebe.github.io/Nederland3D/#view=52.46322,5.51171,79,55,31,2,42&date=2026-08-06&minute=848) of de [kerstmarkt op de Hof](https://rahoebe.github.io/Nederland3D/#view=52.156409,5.389426,42,30,43,3,42&date=2026-12-18&minute=1140).

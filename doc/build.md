@@ -24,7 +24,7 @@ npm test
 git diff --check
 ```
 
-De build bundelt de broncode, verdeelt de landelijke kaartgegevens over kleinere pakketten en voert de kaartcontrole uit. De benodigde gegevens zitten in de repository. Voor deze stap zijn geen Garmin-account, NS-sleutel, Python-extractie of draaiende webserver nodig. Voer de tests na de build uit omdat een deel de gegenereerde bestanden met de bron vergelijkt.
+De build vernieuwt eerst de [landelijke kaartcijfers](kastelen-en-kaartcijfers.md#statistieken) in `data/statistieken.json`. Vervolgens bundelt de build de broncode, verdeelt de landelijke kaartgegevens over kleinere pakketten en voert de kaartcontrole uit. De benodigde gegevens zitten in de repository. Voor deze stap zijn geen Garmin-account, NS-sleutel, Python-extractie of draaiende webserver nodig. Voer de tests na de build uit omdat een deel de gegenereerde bestanden met de bron vergelijkt.
 
 | Startbestand | Benodigde map | Optionele livebronnen |
 | --- | --- | --- |

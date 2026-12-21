@@ -16,8 +16,8 @@ import { objectsAt } from './objectData.js'
 import { coreServices, mergeSurvey } from './landuse.js'
 import { outsideData } from './countryside.js'
 import { onDeck } from './parkeerdek.js'
-import {schoolGround} from './schoolplein.js'
-import {snowSurface} from './sneeuwpad.js'
+import { schoolGround } from './schoolplein.js'
+import { snowSurface } from './sneeuwpad.js'
 import { pitchMask, playground, keepClear } from './sport.js'
 import { extraData } from './facilities.js'
 import { civicBuildings, roofData } from './civic.js'
@@ -49,7 +49,7 @@ const terrain = landscapeMaterial(
   'route',
 )
 
-snowSurface(terrain,'street')
+snowSurface(terrain, 'street')
 function landscape(scene, data) {
   const pos = [],
     tint = [],
@@ -99,6 +99,7 @@ function landscape(scene, data) {
 }
 
 // Individual strips share edge normals, including the elevated section over the railway.
+import { eemPanden, eemplein } from './eemplein.js'
 import { coreReplacements } from './cityObjects.js'
 export function cityRoads(scene, roads, land) {
   if (roads.length) ribbons(scene, { roads, land, train: [], streets: [], rail: [] })
@@ -107,7 +108,8 @@ function ribbons(scene, data, getTile) {
   const { forest } = outdoors(data.land, true)
   const positions = [],
     colors = [],
-    layers = new Map(),walk=[]
+    layers = new Map(),
+    walk = []
   const color = new T.Color()
   function strip(points, width, y, hex, offset = 0, foot = false) {
     const order = y
@@ -128,7 +130,7 @@ function ribbons(scene, data, getTile) {
       }
       for (const side of [-0.5, 0.5]) {
         const d = offset + width * side * (foot && forest(x, z) ? 0.65 : 1)
-        walk.push(foot||hex===0xd2ac8f?1+length:0,d)
+        walk.push(foot || hex === 0xd2ac8f ? 1 + length : 0, d)
         positions.push(x - d * Math.sin(angle), y, z + d * Math.cos(angle))
         colors.push(color.r, color.g, color.b)
       }
@@ -207,7 +209,7 @@ function ribbons(scene, data, getTile) {
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  geo.setAttribute('walkUV',new T.Float32BufferAttribute(walk,2))
+  geo.setAttribute('walkUV', new T.Float32BufferAttribute(walk, 2))
   geo.setIndex([...layers.keys()].sort((a, b) => a - b).flatMap((k) => layers.get(k)))
   geo.computeVertexNormals()
   const mesh = new T.Mesh(geo, terrain)
@@ -450,7 +452,7 @@ export function buildWorld(scene, data, inventory) {
     }
   const onPitch = pitchMask(fields)
   const clearTrees = (x, z) =>
-    schoolGround(x,z)||keepClear(x, z) || onDeck(x, z, 2.4) || onPitch(x, z, 3.8) || playground(x, z, play)
+    schoolGround(x, z) || keepClear(x, z) || onDeck(x, z, 2.4) || onPitch(x, z, 3.8) || playground(x, z, play)
   data.clearTrees = clearTrees
   const custom = locality(data, getTile, new Set(roofs.map((r) => r[0])), clearTrees)
   const exceptions = data.footprints
@@ -492,6 +494,11 @@ export function buildWorld(scene, data, inventory) {
   data.blocks.forEach(([x, z], i) => {
     if (Math.hypot(x - 2417.5, z - 1340.8) < 3) replaced.add(i)
   })
+  eemplein(data, getTile)
+  for (const id of eemPanden.keys()) {
+    protectedIds.add(id)
+    replaced.add(id)
+  }
   const remove = new Set(protectedIds)
   surveyedSites(coreData, getTile, data.blocks, remove, true)
   facilities(
@@ -625,7 +632,7 @@ export function buildWorld(scene, data, inventory) {
     finishGardens(tile)
     tile.basic.finish(tile.group)
     gardens(tile, tile.simple, true)
-    ;(data.playGardens??=[]).push(...(tile.playGardens||[]))
+    ;(data.playGardens ??= []).push(...(tile.playGardens || []))
     tile.simple.finish(tile.medium)
     tile.group.add(tile.medium)
     tile.far.finish(tile.low, false)

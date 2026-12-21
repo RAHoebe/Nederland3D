@@ -5,7 +5,7 @@ import { legacyPlay } from './tuinspel.js'
 import { decorated, gardenTree } from './kerst.js'
 import { facadeLevels } from './facades.js'
 import { loadingBays } from './industry.js'
-import { turf, finishPitch, handGoal, rugbyGoal, goalNet } from './sport.js'
+import { syntheticSurface, turf, finishPitch, handGoal, rugbyGoal, goalNet } from './sport.js'
 import { local } from './figures.js'
 import * as T from 'three'
 import { Batch, generator, painted, Path, windowGlass } from './geometry.js'
@@ -345,18 +345,25 @@ export function pitches(scene, data) {
     const tennis = ['padel', 'tennis', 'volleyball', 'beachvolleyball'].includes(sport)
     const ball = ['basketball', 'korfball', 'handball', 'multi'].includes(sport)
     const hockey = sport === 'field_hockey'
-    const base = tennis
-      ? sport === 'beachvolleyball'
-        ? 0xf3da96
-        : sport === 'tennis'
-          ? 0xc76442
-          : 0x428ea4
-      : ball
-        ? 0x628f9d
-        : hockey
-          ? 0x309399
-          : 0x55a351
-    if (tennis || ball || hockey) box(base, 0, 0, L, W, 0.148, 0.108)
+    const antilopen = sport === 'korfball' && Math.hypot(x - 1782, z - 2563) < 47
+    const lhv = sport === 'handball' && Math.hypot(x - 1842, z - 2556) < 10
+    const base = antilopen
+      ? 0x72894e
+      : lhv
+        ? 0x85817d
+        : tennis
+          ? sport === 'beachvolleyball'
+            ? 0xf3da96
+            : sport === 'tennis'
+              ? 0xc76442
+              : 0x428ea4
+          : ball
+            ? 0x628f9d
+            : hockey
+              ? 0x309399
+              : 0x55a351
+    if (antilopen) b.box(base, x, 0.148, z, L, 0.108, W, a, syntheticSurface)
+    else if (tennis || ball || hockey) box(base, 0, 0, L, W, 0.148, 0.108)
     else b.box(base, x, 0.148, z, L, 0.108, W, a, turf)
     if (sport === 'padel') {
       padelCourt(b, box, x, z, a, L, W)
@@ -408,6 +415,7 @@ export function pitches(scene, data) {
         for (let i = 1; i <= 5; i++) box(0x374b56, 0, 0, 0.043, 2 * w, 0.22 + i * 0.17, 0.046)
       } else if (sport === 'korfball') {
         const u = (sign * l * 2) / 3
+        if (antilopen) b.add('disc', 0xf3bd36, x + c * u, 0.211, z + s * u, 7.1, 1, 7.1, a)
         box(0xe7e2d4, u, 0, 0.095, 0.095, 1.83, 3.26)
         for (let i = 0; i < 12; i++) {
           const angle = (i * Math.PI) / 6

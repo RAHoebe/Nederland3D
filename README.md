@@ -1,12 +1,24 @@
 # Nederland3D
 
-**[Open de 3D-kaart](https://rahoebe.github.io/Nederland3D/)** · [Download 1.11.0](https://github.com/RAHoebe/Nederland3D/releases/tag/v1.11.0) · [Handleiding](doc/handleiding.md) · [Releasegeschiedenis](doc/release-notes.md)
+**[Open de 3D-kaart](https://rahoebe.github.io/Nederland3D/)** · [Download 1.12.0](https://github.com/RAHoebe/Nederland3D/releases/tag/v1.12.0) · [Handleiding](doc/handleiding.md) · [Releasegeschiedenis](doc/release-notes.md)
 
 Verken Nederland van bovenaf tot op straatniveau. De online kaart simuleert het verkeer en werkt zonder extensie. Voor actuele verkeersmeldingen, OV en je eigen Garmin-activiteiten gebruik je de lokale kaart. Kies een desktopbrowser met WebGL 2.
 
 [![Naarden-Vesting met de stervormige wallen en dubbele vestinggracht](screenshots/naarden-vesting.jpg)](https://rahoebe.github.io/Nederland3D/#view=52.2966493,5.1632829,2615.02,-11.459,65.89,3,42&light=day)
 
-## Nieuw in [1.11.0](doc/release-notes.md#1110)
+## Nieuw in [1.12.0](doc/release-notes.md#1120)
+
+Begin bij [Kasteel Doorwerth](https://rahoebe.github.io/Nederland3D/#view=51.9667528,5.7882421,207,-21,34,5,42&light=day&season=summer) en zoom in op de [luiken en torenspits aan de gracht](https://rahoebe.github.io/Nederland3D/#view=51.9666809,5.7887975,82,-34,19,8,42&light=day&season=summer). Acht kastelen hebben nu een eigen model. Via **Verkennen** spring je ook naar het [Muiderslot](https://rahoebe.github.io/Nederland3D/#view=52.3343811,5.0713197,125,121,34,5,42&light=day&season=summer) en [Slot Loevestein](https://rahoebe.github.io/Nederland3D/#view=51.8164247,5.0213709,114,54,30,5,42&light=day&season=summer).
+
+[![De hoofdburcht van Kasteel Doorwerth met rode luiken en een hoge torenspits aan de gracht](screenshots/doorwerth.png)](https://rahoebe.github.io/Nederland3D/#view=51.9666809,5.7887975,82,-34,19,8,42&light=day&season=summer)
+
+- **Op het water** varen zeiljachten en motorbootjes op ruim 38.000 korte trajecten. Bekijk de [Biesbosch](https://rahoebe.github.io/Nederland3D/#view=51.7574061,4.8077950,310,88,41,3,42&light=day&season=summer) of zoek de hengelaars langs de [Plas van Van Beek](https://rahoebe.github.io/Nederland3D/#view=52.3119312,5.6180098,91,21,44,1,42&light=day&season=summer).
+- **In Amersfoort en Leusden** wandel je tussen [Pathé en MediaMarkt](https://rahoebe.github.io/Nederland3D/#view=52.1587983,5.3812972,84,-58,17,4,42&light=day&season=spring) door naar het Eemplein. Bekijk ook de [korfbalvelden van Antilopen](https://rahoebe.github.io/Nederland3D/#view=52.1309659,5.4130412,113,-4,57,0.8,42&light=day&season=spring) en de [jeu-de-bouleshal](https://rahoebe.github.io/Nederland3D/#view=52.1318197,5.4136900,49,114,19,1.8,42&light=day&season=spring).
+- **Instellingen → Statistieken** bevat 158 doorzoekbare cijfers in 11 rubrieken. De kaart bevat 7.840.526 gebouwen en 2.198.122 geregistreerde lantaarnpalen. Zoek bijvoorbeeld op *dierentuin* of *achtbaan*.
+
+[Alle wijzigingen in 1.12.0](doc/release-notes.md#1120) · [Varen en verkennen](doc/varen-en-verkennen.md) · [Kastelen en kaartcijfers](doc/kastelen-en-kaartcijfers.md)
+
+## Seizoenen, sport en verkeer
 
 Bekijk een jaar in twee minuten. Open **Weer en kalender → Een jaar in Nederland** en pauzeer op een dag die je van dichtbij wilt bekijken. Probeer het [speelkwartier in Amersfoort](https://rahoebe.github.io/Nederland3D/#view=52.146965,5.393841,36,16,36,1.5,42&date=2026-06-11&minute=613&weather=clear), de [graanoogst](https://rahoebe.github.io/Nederland3D/#view=52.46322,5.51171,79,55,31,2,42&date=2026-08-06&minute=848) of de [kerstmarkt op de Hof](https://rahoebe.github.io/Nederland3D/#view=52.156409,5.389426,42,30,43,3,42&date=2026-12-18&minute=1140).
 
@@ -23,7 +35,7 @@ Schakel **Instellingen → Livebronnen → Wegwerk en incidenten** in met extens
 
 ![Voorbeeld van een NDW-melding op de A1 met een gesimuleerde graafmachine, werkbus en wegwerkers](screenshots/wegwerk-A1.png)
 
-[Alle wijzigingen in 1.11.0](doc/release-notes.md#1110) · [Kaartcontrole van 207 bruggen en fietspaden](doc/luchtfotocontrole.md)
+[Kaartcontrole van 207 bruggen en fietspaden](doc/luchtfotocontrole.md)
 
 ## Meer op de kaart
 

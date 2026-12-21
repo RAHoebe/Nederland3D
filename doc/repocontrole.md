@@ -1,6 +1,6 @@
 # Controle van Nederland3D
 
-Deze controle betreft versie 1.11.0. De aantallen zijn een momentopname.
+Deze controle betreft versie 1.12.0. De aantallen zijn een momentopname.
 
 ## Welke kaartmappen horen bij elkaar?
 
@@ -15,8 +15,8 @@ Van de twee uitvoermappen zijn 3.556 bestanden byte voor byte gelijk, samen 686.
 ## Controles vanuit de projectmap
 
 - `npm run build` bouwt de vier startbestanden en maakt het lokale rapport `doc/kaartcontrole.md`. De controle vond 39.339 kaartcellen, 104.363 brugdelen, 12.618 tunneldelen en 324.060 fietspaden. Alle 207 eerder beoordeelde locaties werden herkend. Geen van de ingestelde regels leverde een nieuw open signaal op.
-- `npm test` voerde 322 tests uit. Daarbij zijn ook de 372 gesimuleerde lunchroutes, de bestemming van kleine panden, de kalender, het tuinspel en de positie van voetsporen gecontroleerd.
-- De vier lokale startbestanden zijn in Chrome geopend. De controles bekeken onder meer het versienummer, de instellingentabs, de kalender en de weergave van de seizoenen. De simulaties deden hierbij geen externe netwerkverzoeken.
+- Alle 333 tests van `npm test` slaagden. Nieuwe controles toetsen onder meer de doorgang op het Eemplein, de dakvorm van de jeu-de-bouleshal, de acht kasteelmodellen, de plaatsing van vissers en de landelijke kaartcijfers.
+- De vier lokale startbestanden zijn in Chrome geopend. De controles bekeken onder meer het versienummer, de instellingentabs, de zoekfunctie van Statistieken, de afmetingen van Verkennen en de WebGL-instellingen. De simulaties deden hierbij geen externe netwerkverzoeken.
 - De lokale voorbeeldpagina’s staan in `doc/`. De bijbehorende screenshots staan in `screenshots/`. Bestanden met `.local.` in hun naam blijven buiten Git. De [vaste proefvluchten](proefvluchten.md) gebruiken de map [screenshots/referentie](../screenshots/referentie/).
 
 De automatische controles kunnen niet bepalen of elk gebouw en ieder pad er in werkelijkheid precies zo uitziet.

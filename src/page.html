@@ -101,6 +101,7 @@
 <dialog id="places"  aria-labelledby="placesTitle">
   <div class="row"><h2 id="placesTitle">Verken Nederland</h2><button id="exitPlaces" data-icon="close" aria-label="Sluiten"></button></div>
   <input id="filter" type="search" placeholder="Zoek plaats, halte, straat, adres of coördinaten…" aria-label="Zoek in heel Nederland">
+  <div id="placeResults">
   <details id="favorites"><summary>Mijn favorieten</summary>
   <form id="savePlace"><input id="spotName" maxlength="46" placeholder="Naam voor dit uitzicht" aria-label="Naam voor dit uitzicht"><button class="primary">Bewaren</button></form>
   <button type="button" id="copyView" aria-live="polite">Kopieer link naar dit uitzicht</button>
@@ -119,6 +120,7 @@
   <div id="onlineResults" aria-live="polite"></div><!-- end connected -->
   <div id="options"></div>
   <div id="moreResults" aria-live="polite"></div>
+  </div>
 </dialog>
 <dialog id="panel" aria-labelledby="heading">
   <div class="row"><h2 id="heading">Instellingen <span id="releaseTag">RELEASE_TAG</span></h2><button id="close" data-icon="close" aria-label="Sluiten"></button></div>
@@ -127,6 +129,7 @@
     <button data-pref="layerPrefs" aria-pressed="false">Kaartlagen</button>
     <!-- connected --><button data-pref="sourcePrefs" aria-pressed="false">Livebronnen</button>
     <button id="linkTab" data-pref="gPrefs" aria-pressed="false">Garmin en NS</button><!-- end connected -->
+    <button data-pref="statsPrefs" aria-pressed="false">Statistieken</button>
     <button data-pref="infoPrefs" aria-pressed="false">Uitleg</button>
   </nav>
   <div id="mainPrefs" class="prefPage columns"><section>
@@ -194,6 +197,8 @@
     </section></div>
   </div>
   <section class="prefPage" id="gPrefs" hidden><p id="gHelp">Laad de Nederland3D-extensie en geef toegang tot bestands-URL’s om Garmin en NS te koppelen.</p><iframe hidden id="linksFrame" title="Garmin en NS instellen"></iframe></section><!-- end connected -->
+  <div id="statsPrefs" class="prefPage" hidden>
+  </div>
   <div id="infoPrefs" class="prefPage" hidden><section>
     <details open><summary>Bediening en kaartbronnen</summary>
     <p>Sleep om de kaart te verplaatsen. Draai en kantel met de rechtermuisknop of met twee vingers. Zoom met het muiswiel of knijp met twee vingers. Klik op een voertuig om het te volgen.</p>

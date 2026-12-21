@@ -1,5 +1,6 @@
 import { sunflowerField } from './fields.js'
 import { bulb } from './kerst.js'
+import { waterwaysAt } from './flotilla.js'
 import { colors, local } from './figures.js'
 const tau = 2 * Math.PI
 const red = 0xbe273b,
@@ -213,7 +214,10 @@ export function waterleven(o) {
   } else if (c.summer && c.people && p.w >= 6) {
     const u = (p.w - 2) * 0.7 * Math.sin(q * 0.44),
       sign = Math.cos(q * 0.44) > 0 ? 1 : -1
-    if (p.w > 11 && p.id % 3 === 0) {
+    const navigable = waterwaysAt(Math.floor(p.x / 1000) + ',' + Math.floor(p.z / 1000))?.find(
+      ([x, z, len]) => Math.hypot(x - p.x, z - p.z) < len + 35,
+    )
+    if (p.w > 11 && p.id % 3 === 0 && navigable && !navigable[4]) {
       ball(cream, u, 0.29, 0, 4.46, 0.78, 1.54)
       pole(0x8d8982, u, 3.11, 0, 0.087, 5.86)
       for (let i = 0; i < 20; i++) {
@@ -221,7 +225,7 @@ export function waterleven(o) {
         f(i < 3 ? blue : cream, u - sign * w * 0.51, 1.02 + i * 0.23, 0, w, 0.235, 0.07)
       }
       actor(u - 0.9 * sign, 0.68, 0.39, 3, sign < 0 ? Math.PI : 0, true)
-    } else if (p.id % 2) {
+    } else if (p.id % 2 && navigable) {
       ball(0x11acb4, u, 0.067, 0, 3.53, 0.217, 0.85)
       actor(u, 0.18, 0, 5, sign < 0 ? Math.PI : 0)
       const a = Math.sin(q * 5) * 0.49

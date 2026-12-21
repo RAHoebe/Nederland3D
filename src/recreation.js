@@ -1,3 +1,4 @@
+import ponds from '../data/visvijvers.json' with { type: 'json' }
 import { leisureSlot } from './freight.js'
 import { inside } from './grounds.js'
 import { Path, Batch, generator, TAU } from './geometry.js'
@@ -74,7 +75,55 @@ export function tractor(path, field = false) {
     Math.max(98, path.length * 0.55),
   )
 }
+// Sample the rendered shoreline, including any simplification in the tile.
+// A named pond or sports water is only a mask, never the assumed waterline.
+export function fishingSpots(key, rings, blocked, existing = []) {
+  const areas = ponds[key]
+  if (!areas) return []
+  const [tx, tz] = key.split(',').map(Number)
+  const spots = []
+  const wet = (x, z) => rings.some(([p, ...holes]) => inside(x, z, p) && !holes.some((h) => inside(x, z, h)))
+  for (const [ring, ...holes] of rings) {
+    if (ring.length < 3) continue
+    const path = new Path([...ring, ring[0]])
+    const n = Math.ceil(path.length / 10)
+    const start = spots.length
+    for (let j = 0; j < n && spots.length - start < 12 && spots.length < 32; j++) {
+      const p = path.at(path.length * ((j * 0.61803398875 + 0.19) % 1))
+      if (Math.abs(p.x - tx * 1000 - 500) > 494 || Math.abs(p.z - tz * 1000 - 500) > 494) continue
+      for (const dir of [-1, 1]) {
+        const a = p.angle + (dir * Math.PI) / 2,
+          c = Math.cos(a),
+          s = Math.sin(a)
+        const x = p.x - 1.42 * c,
+          z = p.z - 1.42 * s
+        const u = x + 4.3 * c,
+          v = z + 4.3 * s
+        if (!areas.some((r) => inside(u, v, r)) || !inside(u, v, ring) || holes.some((h) => inside(u, v, h)))
+          continue
+        if (
+          wet(x, z) ||
+          wet(x - s, z + c) ||
+          wet(x + s, z - c) ||
+          !wet(x + 3 * c, z + 3 * s) ||
+          !wet(x + 5 * c, z + 5 * s)
+        )
+          continue
+        if (
+          spots.some(([i, k]) => Math.hypot(i - x, k - z) < 13) ||
+          existing.some(([i, k]) => Math.hypot(i - x, k - z) < 13) ||
+          blocked(x, z)
+        )
+          continue
+        spots.push([x, z, a])
+        break
+      }
+    }
+  }
+  return spots
+}
 function fisher(x, z, a) {
+  const phase = x * 1.37 + z * 2.35
   return animated(
     x,
     z,
@@ -85,7 +134,7 @@ function fisher(x, z, a) {
         b.box(0x384843, 0, 0.268, 0, 0.55, 0.49, 0.59)
         b.add('pillar', 0x668eb3, 0.05, 0.22, 0.65, 0.4, 0.43, 0.4)
         b.box(0x426039, -0.36, 0.74, 0, 0.12, 0.87, 0.61)
-        person(b, -0.13, 0.52, 0, 4, 0, true, 0.96)
+        person(b, -0.13, 0.52, 0, Math.floor(Math.abs(phase)) % 78, 0, true, 0.96)
       })
       const pole = object(root, (b) => {
         b.box(0x362b21, 2.15, 0, 0, 4.35, 0.043, 0.046)
@@ -95,13 +144,14 @@ function fisher(x, z, a) {
       const float = object(root, (b) => b.add('ball', 0xe3321b, 0, 0, 0, 0.125, 0.22, 0.125))
       return (t) => {
         chair.scale.set(...fit(1.68, 2, 1.6))
-        const a = 0.39 + Math.sin(t * 0.57) * 0.082
+        const a =
+          0.39 + Math.sin(t * 0.57 + phase) * 0.082 + 0.26 * Math.max(0, Math.sin(0.21 * t + phase)) ** 18
         pole.position.set(0.19 * chair.scale.x, 0.88 * chair.scale.y, 0)
         pole.rotation.z = a
         line.position.set(pole.position.x + 4.31 * Math.cos(a), pole.position.y + 4.31 * Math.sin(a), 0)
         line.scale.y = line.position.y + 0.012 * Math.sin(6 * t)
         float.position.x = line.position.x
-        float.position.y = 0.04 * Math.sin(t * 5)
+        float.position.y = 0.04 * Math.sin(t * 5 + phase)
       }
     },
     430,
@@ -291,7 +341,18 @@ function shepherd(x, z, wildlife, part) {
     }),
   )
 }
-export function recreation(data, part, rings, wildlife, blocks, features, obstructs, fields = [], season) {
+export function recreation(
+  data,
+  part,
+  rings,
+  wildlife,
+  blocks,
+  features,
+  obstructs,
+  fields = [],
+  season,
+  key,
+) {
   for (const [x, z, len, a] of data.tr || []) {
     if (season === 'winter' || fields.some(([k, , u, v]) => k > 0 && Math.hypot(u - x, v - z) < len + 35))
       continue
@@ -309,6 +370,16 @@ export function recreation(data, part, rings, wildlife, blocks, features, obstru
   for (const f of data.game || []) specialField(f, part, wildlife)
   const water = (x, z) =>
     rings.some(([p, ...holes]) => inside(x, z, p) && !holes.some((q) => inside(x, z, q)))
+  if (season !== 'winter' && ponds[key]) {
+    const blocked = (x, z) =>
+      obstructs(x, z, 1.25) ||
+      blocks.some(([u, v, w, d]) => Math.hypot(x - u, z - v) < Math.hypot(w, d) * 0.51 + 1)
+    for (const row of fishingSpots(key, rings, blocked, data.fish)) {
+      const angler = fisher(...row)
+      angler.visitor = true
+      wildlife.push(angler)
+    }
+  }
   for (const [x, z, a] of data.fish || []) {
     if (
       water(x, z) ||

@@ -1,3 +1,5 @@
+import { statistics } from './statistieken.js'
+import { castles } from './kastelen.js'
 import { graphicsControls } from './beeld.js'
 import { roadAlerts } from './wegmeldingen.js'
 import { schoolPlaces } from './schoolplein.js'
@@ -47,6 +49,7 @@ import { clamp, TAU, windowGlass, loadModels, dusk } from './geometry.js'
 
 const el = (id) => document.getElementById(id)
 const icons = {
+  lamp: 'M5 22V7Q5 3 10 3H16M3 22H7M12 7Q12 3 16 3Q20 3 20 7ZM16 10V13M12 10L10 12M20 10L22 12',
   pin: 'M20 10C20 16 12 22 12 22S4 16 4 10A8 8 0 1 1 20 10ZM15 10A3 3 0 1 1 9 10A3 3 0 1 1 15 10',
   photo: 'M3 7H7L9 4H15L17 7H21V20H3Z M16 13A4 4 0 1 1 8 13A4 4 0 1 1 16 13Z',
   train:
@@ -85,6 +88,7 @@ function icon(button, name) {
   )
 }
 document.querySelectorAll('[data-icon]').forEach((button) => icon(button, button.dataset.icon))
+statistics(el, icon)
 const canvas = el('view')
 let busStops,
   catalogNL,
@@ -268,6 +272,7 @@ function placePicker() {
     ['Autosloperij Kooy', [-5221, 8542, 134, -0.5, 0.84, 3]],
     ['BCA Barneveld', [12534, -1343, 295, -0.38, 0.9, 4]],
     ['Koopman Car Terminal', [-39512, -28090, 542, -0.33, 1.08, 4]],
+    ...castles.map((p) => [p.name, p.camera]),
     ...bridgeViews(),
     ...iceViews(),
     ['Onze Lieve Vrouwetoren · Amersfoort', [15, -131, 190, -0.4, 0.19, 53]],
@@ -340,7 +345,13 @@ function placePicker() {
     ['Steenfabriek Spijk', [52765, 34030, 325, -0.5, 0.85, 6]],
     ['DHL Amersfoort', [2171, -2450, 149, 1.57, 0.72, 4]],
     ['Zeilen op de Loosdrechtse Plassen', [-21627, -5080, 1030, 0.67, 0.47, 1]],
-    ['Zeilboten IJsselmeer', [150, -70000, 1215, 0.56, 0.4, 1]],
+    ['Zeilboten IJsselmeer', [1156, -71757, 1040, 0.56, 0.4, 1]],
+    ['Waddenzee · zeilen in de vaargeul', [-12549, -120076, 510, 0.62, 0.47, 1.3]],
+    ['Biesbosch · varen bij de Spieringsluis', [-39635, 44129, 303, 1.3, 0.52, 1.4]],
+    ['Markermeer · zeiljachten', [-10686, -38567, 680, 0.38, 0.42, 1.2]],
+    ['Kagerplassen · zeilboten', [-57414, -6781, 377, 0.53, 0.45, 1.4]],
+    ['Veluwemeer · pleziervaart', [29357, -33643, 570, 0.68, 0.4, 1]],
+    ['Veerse Meer · zeilen', [-116080, 66319, 563, 0.93, 0.56, 1]],
     ['Randmeren · Veluwemeer', [19602, -26852, 975, 0.54, 0.46, 1]],
     ['Vecht bij Breukelen', [-25908, -1754, 196, 0.46, 0.69, 1]],
     ['Bovenwijde Giethoorn', [48980, -63036, 709, 0.3, 0.44, 1]],
@@ -361,7 +372,7 @@ function placePicker() {
     ['Reuzenrad', [25811, -31952, 53, -0.56, 0.46, 9]],
     ['Walibi Holland', [25918, -31904, 700, -0.3, 1, 16]],
     ['Achtbaan Goliath', [25603, -31653, 310, -0.55, 0.76, 15]],
-    ['Zeilen op het IJsselmeer', [-3691, -64655, 74, -0.64, 0.47, 3]],
+    ['Zeilen op het IJsselmeer', [-3821, -64649, 176, -0.64, 0.47, 3]],
     ['Kanoverhuur · Amsterdamse Bos', [-38296, -18488, 94, -0.66, 0.81, 3]],
     ['Waterfietsen · Westerhoven', [2492, 92026, 102, -0.64, 0.71, 2]],
     ['Waterski · Cablepark', [-55466, 19422, 395, 0, 0.81, 3]],
@@ -369,6 +380,8 @@ function placePicker() {
     ['Hooglanders Veluwezoom', [42337, 13792, 70, -0.5, 0.61, 2]],
     ['Koeien bij Leusden', [4540, 3958, 56, -0.3, 0.57, 2]],
     ['Tractor op de akker', [4101, 4056, 138, -0.3, 0.63, 2]],
+    ['Visvijver · Plas van Van Beek', [15808, -17573, 91, 0.36, 0.78, 1]],
+    ['Visvijver · Keijzersberg', [49942, 70493, 75, -0.53, 0.81, 1]],
     ['Vissen bij Leusden', [3290, 2992, 36, -0.46, 0.55, 2]],
     ['Honkbal Amersfoort · hoofdveld', [1044, 1354, 176, 0.65, 0.95, 1]],
     ['Softbal Amersfoort · sportpark', [917, 1282, 133, -0.13, 1.08, 1]],
@@ -415,7 +428,7 @@ function placePicker() {
     ['Hockey in De Schammer', [2396, 477, 99, 0.48, 0.59, 1]],
     ['Korfbalwedstrijd', [-481.5, -2605, 43, -0.23, 0.56, 1]],
     ['Voetbalwedstrijd', [-332.6, 719.8, 74, 0.38, 0.53, 1]],
-    ['Spoorwegovergang · Baarn',[-7092.1,-5941.8,62,.45,.74,1.6]],
+    ['Spoorwegovergang · Baarn', [-7092.1, -5941.8, 62, 0.45, 0.74, 1.6]],
     ['Padel · dubbelspel in Amersfoort', [2132, 1362, 32, 0.37, 0.69, 1.35]],
     ['Tenniswedstrijd', [670.5, 1305, 26, 0.42, 0.49, 1]],
     ['RWZI Amersfoort · bassins', [-2602, -2260, 366, 0.57, 0.79, 5]],
@@ -442,7 +455,15 @@ function placePicker() {
     ['Vliegveld Teuge', [45396, -9885, 708, 0.82, 0.62, 9]],
     ['Vliegbasis Woensdrecht', [-71501, 78445, 930, 0.5, 0.68, 5]],
     ['AFAS Theater Leusden', [2380, 1342, 310, -0.38, 0.55, 10]],
-    ['Antilopen Leusden', [1802, 2530, 177, 0.19, 0.72, 3]],
+    ['Antilopen Leusden · korfbal en LHV handbal', [1819, 2520, 214, -0.14, 0.52, 3]],
+    ['Handbal Leusden · LHV', [1841, 2556, 116, -0.56, 0.62, 2]],
+    ['Sandepark · Groote Keeten', [-45919, -78532, 338, -0.32, 0.68, 2]],
+    ['Alandsbeek · Grienden', [3875, 2287, 124, 3.02, 0.52, 2]],
+    ['Eurowoningen · Park Rozendaal', [3239, 2240, 190, -0.06, 0.64, 2]],
+    ['Skeelerbaan · Randenbroek', [557, 525, 264, -0.36, 0.71, 2]],
+    ['Eemplein · Eemhuis en bibliotheek', [-309, -562, 60, -2.25, 0.49, 9]],
+    ['DierenPark Amersfoort · entree', [-2683, 279, 75, 2.74, 0.56, 2]],
+    ['DierenPark Amersfoort · wandelroute', [-2921, 445, 371, 0.39, 0.78, 3]],
     ['De Pier Scheveningen', [-75700, 4110, 402, -0.9, 0.54, 9]],
     ['Batavia Stad', [3540, -41094, 370, 0.25, 0.83, 4]],
     ['Binnenstad Assen', [80385, -93667, 728, 0.18, 0.88, 7]],
@@ -559,7 +580,9 @@ function placePicker() {
     ...loadCamps(readPacked('recreatie')),
     ...readPacked('bouwnamen').map(([name, x, z, d, h]) => [name, [x, z, d, -0.5, 0.57, h]]),
     ...attractions.map((p) => [p.name + ' · ' + p.city, p.camera]),
-    ...heritage.map((p) => [p.name + ' · ' + p.city, p.camera]),
+    ...heritage
+      .filter((p) => !castles.some((c) => c.name === p.name))
+      .map((p) => [p.name + ' · ' + p.city, p.camera]),
   ]
   const towns = catalogNL.settlements
     .filter((p) => inRegion(p[2], p[3]))
@@ -654,6 +677,7 @@ function placePicker() {
       }
     }
   function display() {
+    el('placeResults').scrollTop = 0
     cancel()
     controller = null
     const query = search.value.trim(),

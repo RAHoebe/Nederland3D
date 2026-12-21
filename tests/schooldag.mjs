@@ -125,6 +125,9 @@ test('Lokale documentatielinks, screenshot en bestanden in het releasepakket bes
     'doc/handleiding.md',
     'doc/release-notes.md',
     'doc/kaartlocaties.md',
+    'doc/kastelen-en-kaartcijfers.md',
+    'doc/varen-en-verkennen.md',
+    'doc/build.md',
     'doc/proefvluchten.md',
     'doc/luchtfotocontrole.md',
     'doc/wegcontrole.md',
@@ -143,6 +146,9 @@ test('Lokale documentatielinks, screenshot en bestanden in het releasepakket bes
     'doc/release-notes.md',
     'doc/luchtfotocontrole.md',
     'screenshots/naarden-vesting.jpg',
+    'screenshots/doorwerth.png',
+    'doc/kastelen-en-kaartcijfers.md',
+    'doc/varen-en-verkennen.md',
   ]) {
     assert.ok(existsSync(file) && workflow.includes(file), file)
   }

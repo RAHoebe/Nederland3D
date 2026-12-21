@@ -112,6 +112,7 @@ export function schoolPlaces() {
 export function schoolBuildings(key, part, footprints = []) {
   const taken = []
   for (const [kind, name, , , entry, site] of campus[key] || []) {
+    if (key === '-1,-1' && kind === 'markt' && Math.hypot(entry[0] + 330, entry[1] + 570) < 85) continue
     const [x, z, a, length] = frontage(entry, footprints),
       market = kind === 'markt'
     const tile = part(x, z),

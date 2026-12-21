@@ -35,11 +35,15 @@ export function kits([sport, x, z]) {
   const rng = generator(Math.imul(Math.round(x * 10), 5519) ^ Math.round(z * 10))
   const known = homeClub(sport, x, z)
   const home =
-    sport === 'soccer' && (/Buiningpark|Quick 1890/i.test(id) || Math.hypot(x - 1763, z - 2889) < 330)
-      ? 0xdf242c
-      : sport === 'field_hockey' && /Leusden|Schammer/i.test(id)
-        ? 0xff7416
-        : (known?.[3] ?? shirts[Math.abs(seed) % shirts.length])
+    sport === 'korfball' && Math.hypot(x - 1782, z - 2563) < 47
+      ? 0xcd2733
+      : sport === 'handball' && Math.hypot(x - 1842, z - 2556) < 10
+        ? 0x1965b7
+        : sport === 'soccer' && (/Buiningpark|Quick 1890/i.test(id) || Math.hypot(x - 1763, z - 2889) < 330)
+          ? 0xdf242c
+          : sport === 'field_hockey' && /Leusden|Schammer/i.test(id)
+            ? 0xff7416
+            : (known?.[3] ?? shirts[Math.abs(seed) % shirts.length])
   const contrast = shirts.filter(
     (c) =>
       c !== known?.[6] && Math.hypot(...[0, 8, 16].map((k) => ((home >> k) & 255) - ((c >> k) & 255))) > 165,

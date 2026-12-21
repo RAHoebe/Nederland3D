@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { inlineTrack } from './combibaan.js'
 import rinks from '../data/ijsbanen.json' with { type: 'json' }
 import courses from '../data/ijsrondes.json' with { type: 'json' }
 import { Batch, Path, dusk } from './geometry.js'
@@ -25,7 +26,8 @@ export function rinkSurface(key, features, winter = false) {
     features.push([18, ring, [], winter ? 0x9ec8d4 : 0x95b792, 8.21])
   }
 }
-export function rinkSigns(key, part) {
+export function rinkSigns(key, part, winter = false) {
+  if (key === '0,0' && !winter) inlineTrack(part)
   for (const [x, z, l, w, a, name, type, indoor, p] of rinks[key] || []) {
     if (indoor) continue
     const [u, v] = p[0],

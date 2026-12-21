@@ -1,3 +1,6 @@
+import blockedSections from '../data/vaartfilter.json' with { type: 'json' }
+import recreational from '../data/pleziervaart.json' with { type: 'json' }
+export const waterwaysAt = (key) => recreational[key]
 import { leisureSlot } from './freight.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -144,13 +147,33 @@ function hull(type, far = false) {
   boats.set(key, mesh)
   return mesh
 }
-export function fleet(data, models) {
+// Two straight reaches with tangent semicircles. Arclength, rather
+// than the eccentric angle of an ellipse, drives forward motion.
+export function pleasurePose(row, time) {
+  const { x, z, len, r, angle, phase, speed } = row
+  const run = 2 * (len - r),
+    half = run + Math.PI * r
+  const d = (time * speed + (phase * half) / Math.PI) % (2 * half)
+  const side = d < half ? 1 : -1,
+    k = d % half
+  const turn = Math.max(0, k - run) / r
+  const u = side * (Math.min(k, run) - run * 0.5 + Math.sin(turn) * r)
+  const v = -side * Math.cos(turn) * r
+  return {
+    x: x + u * Math.cos(angle) - v * Math.sin(angle),
+    z: z + u * Math.sin(angle) + v * Math.cos(angle),
+    angle: angle + turn + (side < 0 ? Math.PI : 0),
+  }
+}
+export function fleet(data, models, key) {
   const kinds = Array.from({ length: 5 }, () => [])
-  for (const [x, z, len, angle, motor] of data.vloot || []) {
-    if (leisureSlot(x, z)) continue
+  // New tiles contain complete water-tested circuits, including tidal
+  // channels that have no buildings, roads or inland bank layer.
+  for (const [x, z, len, angle, motor, radius, sea] of (key ? recreational[key] : data.vloot) || []) {
+    if (!key && leisureSlot(x, z)) continue
     const random = generator(x * 79837 + z * 131),
       phase = random() * 6.28,
-      r = motor ? 8 : 11
+      r = radius ?? (motor ? 8 : 11)
     kinds[motor ? 3 + (x & 1) : Math.abs(x) % 3].push({
       x,
       z,
@@ -158,10 +181,12 @@ export function fleet(data, models) {
       angle,
       r,
       phase,
-      speed: (motor ? 3.2 : 1.85) + random() * 1.28,
+      sea,
+      speed: (motor ? 2.25 : 1.84) + random() * 1.04,
     })
   }
-  for (const pts of data.vaart || []) {
+  for (const [section, pts] of (data.vaart || []).entries()) {
+    if (blockedSections[key]?.includes(section)) continue
     const path = new Path(pts)
     if (path.length < 26) continue
     for (let i = leisureSlot(...pts[0].slice(0, 2)); i < Math.ceil(path.length / 155); i += 2)
@@ -174,8 +199,9 @@ export function fleet(data, models) {
   models.push({
     group,
     leisure: true,
-    update(view, t) {
-      group.visible = view.d < 6100
+    update(view, t, state) {
+      group.visible =
+        view.d < 6100 && state?.season !== 'winter' && !['storm', 'thunder'].includes(state?.climate?.type)
       if (!group.visible) return
       pools ??= kinds.map((rows, i) => {
         if (!rows.length) return
@@ -210,17 +236,14 @@ export function fleet(data, models) {
             const deck = bridgeLevel(x, z, angle + Math.PI / 2)
             if (deck) f *= Math.min(1, Math.max(0, (deck.height - elevationAt(x, z) - 0.35) / 4))
           } else {
-            const { angle: a, len, r } = row
-            const v = row.phase + (t * row.speed) / len,
-              dx = Math.cos(v) * len,
-              dz = Math.sin(v) * r
-            x = row.x + Math.cos(a) * dx - Math.sin(a) * dz
-            z = row.z + Math.sin(a) * dx + Math.cos(a) * dz
-            angle = a + Math.atan2(r * Math.cos(v), -len * Math.sin(v))
+            const p = pleasurePose(row, t)
+            x = p.x
+            z = p.z
+            angle = p.angle
           }
           f *= Math.min(1, (6100 - view.d) / 480)
           if (f < 0.08 || Math.hypot(view.x - x, view.z - z) > range) continue
-          matrix.position.set(x, elevationAt(x, z) + 0.123, z)
+          matrix.position.set(x, row.sea ? -0.223 : elevationAt(x, z) + 0.123, z)
           matrix.rotation.set(id < 3 ? 0.058 * Math.sin(t * 0.68 + row.phase) : 0, -angle, 0, 'YXZ')
           matrix.scale.set(...size).multiplyScalar(f)
           matrix.updateMatrix()

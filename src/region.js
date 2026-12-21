@@ -2,6 +2,8 @@ import { blockReviews, reviewCrossings, bridgeSquares } from './kaarttoets.js'
 import { bridgeBuildings, bridgeSupports, stairs } from './brugdetails.js'
 import fixes from '../data/wegcorrecties.json' with { type: 'json' }
 import { normalizeRoads, cleanLine, reviewedLinks } from './wegcorrectie.js'
+import { castles } from './kastelen.js'
+import pondsForFishing from '../data/visvijvers.json' with { type: 'json' }
 import { atCell, boulesCourts, stoutenburg } from './leisureSites.js'
 import { springGarden, corso, flowerBanks } from './bloemen.js'
 import { dispatch } from './hulpdiensten.js'
@@ -44,7 +46,7 @@ import { objectsAt, hasDetails } from './objectData.js'
 import { siteBuildings, churchSites, groundsDetail } from './siteModels.js'
 import { neighbourhood, alignTraffic, localSurroundings, picnics, equestrian } from './neighbourhood.js'
 import { pavement, streetObjects, shuttles } from './publicSpace.js'
-import { fleet } from './flotilla.js'
+import { fleet, waterwaysAt } from './flotilla.js'
 import { landmarksForPark } from './parkBuildings.js'
 import { visitors } from './visitors.js'
 import { industry, workshops } from './industry.js'
@@ -64,6 +66,8 @@ import { stationClearance, overvechtEntrances } from './stationspassage.js'
 import { parkCourt, recreationExclusion } from './parkspel.js'
 import { pitchMask, playground, keepClear } from './sport.js'
 import { localSurfaces, outdoors } from './outdoors.js'
+import { visitorSurface, visitorPaths, woodland, amersfoortZoo } from './dierenpark.js'
+import { neighbourhoodHomes } from './woonvormen.js'
 import { parkLodging } from './camping.js'
 import { civicBuildings, roofData } from './civic.js'
 import { animals, flock, landscape, localVisitors } from './nature.js'
@@ -602,6 +606,7 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
         hasDetails(key) ||
         landscape(key).marsh ||
         hasBank(key) ||
+        waterwaysAt(key) ||
         woods[key] ||
         globalThis.nlLeven?.[key] ||
         globalThis.nlBuiten?.[key] ||
@@ -768,7 +773,7 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
       }
     localSurroundings(community, features)
     const wildlife = []
-    fleet(district, wildlife)
+    fleet(district, wildlife, key)
     shuttles(district, wildlife)
     pavement(district, features)
     const rawObjects = objectsAt(key)
@@ -843,6 +848,7 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
     }
     const ponds = key === '19,9' ? pondSurfaces(features) : []
     const fills = features.slice()
+    const onZooPath = visitorSurface(key, fills)
     const bloom = inBloom(settings)
     crops(extra, fills, distant, settings.season, bloom)
     if (bloom) springGarden(key, extra, fills, distant)
@@ -920,7 +926,7 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
     }
     if (key === '4,0') stoutenburg(part)
     excursions3D(trips, part, wildlife, rings, local, extra.decks)
-    rinkSigns(key, part)
+    rinkSigns(key, part, settings.season === 'winter')
     if (key === '-58,-13' || key === '-58,-14') flowerBanks(extra, part)
     if (leisureRows.length) waterSports(leisureRows, part, rings, wildlife, extra.decks, features, lines)
     if (leisureRows.length) boulesCourts(leisureRows, outside)
@@ -959,6 +965,26 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
     // Older tiles also contained a second, elliptical track fitted to an
     // infield polygon. Only use the reviewed circuit in objectsAt().
     if (outside.game) outside.game = outside.game.filter((row) => row[0] !== 'athletics')
+    if (key === '1,2' && local.s) {
+      // Three parallel korfball courts and the neighbouring handball court.
+      local.s = local.s
+        .filter(([k, x, z]) => k !== 'korfball' || Math.hypot(x - 1782, z - 2563) > 57)
+        .map((row) =>
+          row[0] === 'handball' && Math.hypot(row[1] - 1842, row[2] - 2556) < 12
+            ? [...row.slice(0, 6), 1]
+            : row,
+        )
+      for (const i of [-1, 0, 1])
+        local.s.push([
+          'korfball',
+          1782 + 22 * i,
+          2563 + 1.57 * i,
+          42,
+          21,
+          Math.PI / 2 + 0.071,
+          Number(i !== 0),
+        ])
+    }
     const fields = [...(local.s || []), ...(outside.game || [])]
     for (const [x, z, , , a] of obj.arena || []) {
       const activate = (row) =>
@@ -987,8 +1013,12 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
       local.p = local.p.filter(
         ([kind, x, z]) => kind !== 24 || !obj.zooPlay.some(([u, v, r]) => Math.hypot(u - x, v - z) < r + 3),
       )
+    const customCastles = castles.filter((site) => site.key === key)
     const playSites = (local.p || []).filter((row) => row[0] === 24)
     const clearOfTrees = (x, z) =>
+      ((pondsForFishing[key] || customCastles.length) &&
+        rings.some(([ring, ...holes]) => inside(x, z, ring) && !holes.some((h) => inside(x, z, h)))) ||
+      onZooPath(x, z) ||
       schoolGround(x, z) ||
       onDeck(x, z, 2.5) ||
       obj.zooWater?.some((ring) => inside(x, z, ring)) ||
@@ -1046,15 +1076,20 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
     }
     const landmarks = buildPlaces(group, {
       extra,
-      places: places.filter(
-        (p) =>
-          !(['gallery', 'barracks'].includes(p.type) && forts.some((row) => inside(p.x, p.z, row[7]))) &&
-          !sights.occupied(p.x, p.z) &&
-          !inCore(p.x, p.z) &&
-          !obj.sites?.some(
-            ([k, , x, z]) => ['mosque', 'temple'].includes(k) && Math.hypot(p.x - x, p.z - z) < 35,
-          ),
-      ),
+      places: places
+        .filter(
+          (p) =>
+            !customCastles.some(
+              (c) => Math.hypot(c.x - p.x, c.z - p.z) < Math.max(c.width, c.length) * 0.6,
+            ) &&
+            !(['gallery', 'barracks'].includes(p.type) && forts.some((row) => inside(p.x, p.z, row[7]))) &&
+            !sights.occupied(p.x, p.z) &&
+            !inCore(p.x, p.z) &&
+            !obj.sites?.some(
+              ([k, , x, z]) => ['mosque', 'temple'].includes(k) && Math.hypot(p.x - x, p.z - z) < 35,
+            ),
+        )
+        .concat(customCastles),
     })
     const lodging = parkLodging(
       key,
@@ -1094,6 +1129,7 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
         Math.abs((x + 18970) * 0.5 + (z - 7188) * 0.866) < 215
       if (
         traits[id].hidden ||
+        (key === '3,55' && Math.hypot(x - 3672, z - 55438.5) < 3) ||
         (Math.hypot(x - 2587.5, z + 5632.5) < 2 && b[2] * b[3] < 100) ||
         onBridge(x, z, b[2], b[3]) ||
         (Math.hypot(x + 23110.5, z - 56399) < 5 && b[2] * b[3] > 3000) ||
@@ -1129,6 +1165,8 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
         traits[id].style = 'cinema'
       }
     }
+    amersfoortZoo(key, part, blocks, skip)
+    const characteristic = neighbourhoodHomes(key, blocks, part, skip, features)
     const uses = blockUses(key, blocks)
     const facades = features.filter(([k]) => k >= 27 && k <= 37).map(([, p]) => new Path(p))
     for (const [id, home] of outbuildings(blocks, traits, undefined, community.park, uses, facades)) {
@@ -1163,7 +1201,8 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
       villages = []
     infrastructure(key, part)
     overvechtEntrances(key, part)
-    const high = geo.high || []
+    // The local Eemplein model owns the cinema, including its stepped roof.
+    const high = (geo.high || []).filter(([, , style]) => style !== 'eemcinema')
     civicBuildings(
       high.map(([x, z, style, parts], i) => [i, x, z, 0, parts]),
       part,
@@ -1207,6 +1246,14 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
       b.box(0x937557, x, 0.19, z, width + 0.86, 0.31, length + 0.9, angle)
       gardenCabin(b, x, z, width, length, angle, generator(x * 26323 + z), false, 0)
       skip.add(id)
+    }
+    for (const [tile, row, id] of characteristic) {
+      if (!plan(tile, row, id)) {
+        const front = garden(id, 1),
+          back = garden(id, -1)
+        if (Math.max(front, back) > 3.2)
+          tile.gardens.push([row, id, front >= back ? 1 : -1, Math.min(10, Math.max(front, back))])
+      }
     }
     lodging.cabins(blocks, skip, garden)
     for (const [type, x, z, r] of local.e || []) {
@@ -1371,6 +1418,27 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
     const waysAt = nearbyRoads(ways)
     const avoid = (x, z, r = 0) =>
       obstacles(x, z, r) || waysAt(x, z, r).some(([p, w]) => p.project(x, z).error < w + r)
+    for (const [tile, [x, z, w, d], id, style, a] of characteristic) {
+      const rand = generator(id * 6803 + 314109)
+      if (rand() < (style === 'sand' ? 0.16 : 0.53)) continue
+      const u = (rand() - 0.5) * Math.max(w, d),
+        v = (style === 'sand' ? 1 : -1) * (Math.max(w, d) / 2 + 4 + rand() * 5.6)
+      const X = x + Math.cos(a) * u - Math.sin(a) * v,
+        Z = z + Math.sin(a) * u + Math.cos(a) * v
+      if (avoid(X, Z, 1.65) || onField(X, Z, 2.5) || onZooPath(X, Z)) continue
+      const h = 4.4 + rand() * 5.7
+      tile.simple.box(0x63422d, X, h * 0.31, Z, 0.29, h * 0.62, 0.3)
+      tile.simple.add(
+        'crown',
+        [0x83a957, 0x43734c, 0x5d9548, 0x618b47][id % 4],
+        X,
+        h * 0.68,
+        Z,
+        h * 0.61,
+        h * 0.8,
+        h * 0.61,
+      )
+    }
     const slope =
       settings.season === 'winter' && !inCore(tx * 1000 + 500, tz * 1000 + 500)
         ? parkSlope(
@@ -1438,7 +1506,14 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
     terminal(key, daily(key), part, rings, wildlife, avoid)
     habitatDetails(key, extra, features, part, rings, noGrazing, avoid, wildlife)
     artworks(obj, part, avoid)
-    habitats(obj, part, wildlife, avoid)
+    habitats(obj, part, wildlife, (x, z, r) => onZooPath(x, z) || avoid(x, z, r))
+    woodland(
+      key,
+      part,
+      avoid,
+      onZooPath,
+      (x, z) => onField(x, z, 3) || rings.some(([ring]) => inside(x, z, ring)),
+    )
     const gardensMapped = (extra.botany || []).filter(
       ([, , r]) => !obj.gardens?.some(([, , p]) => inside(...r[0], p)),
     )
@@ -1447,7 +1522,7 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
     airfield(obj, part)
     parkRides(outside.rides, wildlife)
     recreation(
-      district.vloot ? { ...outside, boat: outside.boat?.filter(([type]) => type !== 'zeil') } : outside,
+      { ...outside, boat: outside.boat?.filter(([type]) => type !== 'zeil') },
       part,
       rings,
       wildlife,
@@ -1456,6 +1531,7 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
       obstructs,
       extra.fields,
       settings.season,
+      key,
     )
     wildPlaces(key, extra, part, rings, wildlife, obj, blocks, noGrazing)
     for (const spot of fauna[key] || []) {
@@ -1698,6 +1774,7 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
       wildlife,
       bulbs: extra.bulbs,
       yearSites: sites,
+      visitorRoutes: visitorPaths(key),
     }
   }
   const showYear = yearScenes(scene)

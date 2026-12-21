@@ -23,7 +23,7 @@ jobs:
             -e "s|\]\(\.\./kaart/\)|](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME/kaart)|g" \
             -e "s@\]\(\.\./(src|data|kaart|models)/@](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/\1/@g" \
             doc/handleiding.md doc/release-notes.md
-          zip -q -r "Nederland3D-lokaal-$GITHUB_REF_NAME.zip" Nederland3D.html live-kaart browser-extensie README.md doc/build.md doc/repocontrole.md doc/proefvluchten.md screenshots/referentie doc/handleiding.md doc/release-notes.md doc/kaartlocaties.md doc/wegcontrole.md doc/luchtfotocontrole.md screenshots/naarden-vesting.jpg screenshots/wegwerk-A1.png
+          zip -q -r "Nederland3D-lokaal-$GITHUB_REF_NAME.zip" Nederland3D.html live-kaart browser-extensie README.md doc/build.md doc/varen-en-verkennen.md doc/kastelen-en-kaartcijfers.md screenshots/doorwerth.png doc/repocontrole.md doc/proefvluchten.md screenshots/referentie doc/handleiding.md doc/release-notes.md doc/kaartlocaties.md doc/wegcontrole.md doc/luchtfotocontrole.md screenshots/naarden-vesting.jpg screenshots/wegwerk-A1.png
           zip -q -r "Nederland3D-sim-$GITHUB_REF_NAME.zip" Nederland3D-sim.html sim-kaart
           for archive in *.zip; do unzip -tq "$archive"; done
           unzip -p "Nederland3D-lokaal-$GITHUB_REF_NAME.zip" doc/luchtfotocontrole.md | cmp - doc/luchtfotocontrole.md

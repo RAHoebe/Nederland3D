@@ -1,3 +1,5 @@
+import { parkVisitors } from './dierenpark.js'
+import { inlineSkaters } from './combibaan.js'
 import { schoolTime, schoolPlay, lunchWalk } from './schoolplein.js'
 import { backyard } from './tuinspel.js'
 import { snowFight } from './sneeuwspel.js'
@@ -382,6 +384,8 @@ export function yearScenes(scene) {
       }
     }
     b.square = false
+    inlineSkaters(b, view, state, t)
+    parkVisitors(b, visible, view, t, state)
     state.roadAlerts?.draw(b, t)
     state.signals?.draw(b, view)
     each('lamp', view.d < 800 ? 480 : 260, lamp)
