@@ -1,3 +1,4 @@
+import { onRink, sledField } from './winterterrein.js'
 import { alignHomes } from './terraces.js'
 import { updateBirds, pondLife, gardenBirds } from './birds.js'
 import { surveyedSites } from './scenery.js'
@@ -6,21 +7,25 @@ import { lanesAt } from './lanes.js'
 import { infill, survey, facilities } from './amenities.js'
 import { afas } from './destinations.js'
 import { switchDetail } from './detail.js'
-import { streetDetail } from './mapScale.js'
+import { gardenLights, shoppingLights } from './kerst.js'
+import { streetDetail, BACKDROP_DISTANCE } from './mapScale.js'
 import { terrain as districtTerrain, cellKey } from './terrain.js'
 import { inside } from './grounds.js'
 import { landmark, heritageAt, flag, atHall } from './heritage.js'
 import { objectsAt } from './objectData.js'
 import { coreServices, mergeSurvey } from './landuse.js'
 import { outsideData } from './countryside.js'
-import { pitchMask } from './sport.js'
+import { onDeck } from './parkeerdek.js'
+import {schoolGround} from './schoolplein.js'
+import {snowSurface} from './sneeuwpad.js'
+import { pitchMask, playground, keepClear } from './sport.js'
 import { extraData } from './facilities.js'
 import { civicBuildings, roofData } from './civic.js'
 import { historicWindows } from './oldTowns.js'
 import { landscapeMaterial } from './seasons.js'
 import { portals, tunnelZone } from './crossings.js'
 import * as T from 'three'
-import { Batch, Path, generator, shade, windowGlass, painted } from './geometry.js'
+import { Batch, Path, generator, shade, windowGlass, painted, roofPaint } from './geometry.js'
 import { officeMaterial } from './facades.js'
 import { buildPlaces } from './architecture.js'
 import { gardenPlans, finishGardens } from './plots.js'
@@ -40,8 +45,11 @@ const leaves = [
 const colors = [0x358e9d, 0x62a146, 0xb6d95a, 0xd9d569, 0x97cf57, 0x92ca52, 0xa8c67d, 0xd6b698]
 const terrain = landscapeMaterial(
   grain(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, depthWrite: false })),
+  true,
+  'route',
 )
 
+snowSurface(terrain,'street')
 function landscape(scene, data) {
   const pos = [],
     tint = [],
@@ -53,7 +61,8 @@ function landscape(scene, data) {
   for (const [kind, points] of [...data.land].sort(([i], [j]) => order[i] - order[j])) {
     if (points.length < 3) continue
     const base = pos.length / 3
-    color.setHex(colors[kind])
+    const pond = kind === 0 && points.every(([x, z]) => Math.hypot(x - points[0][0], z - points[0][1]) < 140)
+    color.setHex(pond ? 0x388ca0 : colors[kind])
     const ring = points.map(([x, z]) => {
       pos.push(x, kind === 0 ? 0.09 : 0.01 + kind * 0.009, z)
       tint.push(color.r, color.g, color.b)
@@ -78,7 +87,7 @@ function landscape(scene, data) {
   scene.add(mesh)
   const ground = new T.Mesh(
     new T.PlaneGeometry(7500, 5510, 80, 60),
-    grain(new T.MeshLambertMaterial({ color: 0x91c75c })),
+    landscapeMaterial(grain(new T.MeshLambertMaterial({ color: 0x91c75c }))),
   )
   ground.rotation.x = -Math.PI / 2
   ground.position.set(1570, 0, -1085)
@@ -86,6 +95,7 @@ function landscape(scene, data) {
   ground.material.depthWrite = false
   ground.receiveShadow = true
   scene.add(ground)
+  return ground
 }
 
 // Individual strips share edge normals, including the elevated section over the railway.
@@ -97,7 +107,7 @@ function ribbons(scene, data, getTile) {
   const { forest } = outdoors(data.land, true)
   const positions = [],
     colors = [],
-    layers = new Map()
+    layers = new Map(),walk=[]
   const color = new T.Color()
   function strip(points, width, y, hex, offset = 0, foot = false) {
     const order = y
@@ -118,6 +128,7 @@ function ribbons(scene, data, getTile) {
       }
       for (const side of [-0.5, 0.5]) {
         const d = offset + width * side * (foot && forest(x, z) ? 0.65 : 1)
+        walk.push(foot||hex===0xd2ac8f?1+length:0,d)
         positions.push(x - d * Math.sin(angle), y, z + d * Math.cos(angle))
         colors.push(color.r, color.g, color.b)
       }
@@ -138,7 +149,7 @@ function ribbons(scene, data, getTile) {
     )
       continue
     if (w === 1.65 && p[0][0] === -97.5 && p[0][1] === 92.4) continue
-    if (w < 0) strip(p, -w, 0.095, 0x358e9d)
+    if (w < 0) strip(p, -w, 0.095, w >= -5.5 ? 0x388ca0 : 0x358e9d)
     else {
       strip(p, w + 1.6, 0.105, 0xe4d2b2, 0, w === 1.65 || w === 3)
       strip(
@@ -196,6 +207,7 @@ function ribbons(scene, data, getTile) {
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geo.setAttribute('walkUV',new T.Float32BufferAttribute(walk,2))
   geo.setIndex([...layers.keys()].sort((a, b) => a - b).flatMap((k) => layers.get(k)))
   geo.computeVertexNormals()
   const mesh = new T.Mesh(geo, terrain)
@@ -255,7 +267,7 @@ export function town(
   if (historic) tile.basic.box(0xcab29c, x, 0.018, z, w + 2.46, 0.094, d + 5.52, a)
   function shell(g, far) {
     g.box(wall, x, h * 0.5, z, w, h, d, a, far ? undefined : officeMaterial)
-    if (!house) g.box(roof, x, h + 0.34, z, w + 0.42, 0.72, d + 0.42, a)
+    if (!house) g.box(roof, x, h + 0.34, z, w + 0.42, 0.72, d + 0.42, a, roofPaint)
     else if (style.startsWith('rij'))
       g.add('roof', roof, x, h, z, d + 0.5, ridge - h, w + 0.18, a + Math.PI / 2)
     else g.add('roof', roof, x, h, z, w + 0.5, ridge - h, d + 0.55, a)
@@ -368,7 +380,21 @@ export function detail(tile) {
   gardens(tile, b)
   parkedCars(tile, b)
   for (const [x, z, w, h, style, rotation] of tile.groves)
-    b.add('boom' + style, 0xffffff, x, 0, z, w, h, w, rotation, painted)
+    if (style === 3) {
+      b.box(0x74503a, x, h * 0.23, z, 0.33, h * 0.46, 0.33)
+      for (let i = 0; i < 3; i++)
+        b.add(
+          'pine',
+          0x316246,
+          x,
+          h * (0.42 + 0.16 * i),
+          z,
+          w * (0.95 - 0.17 * i),
+          h * 0.53,
+          w * (0.95 - 0.17 * i),
+          rotation,
+        )
+    } else b.add('boom' + style, 0xffffff, x, 0, z, w, h, w, rotation, painted)
   tile.detail = new T.Group()
   b.finish(tile.detail)
   tile.group.add(tile.detail)
@@ -377,7 +403,7 @@ export function detail(tile) {
 import { shed } from './berging.js'
 export function buildWorld(scene, data, inventory) {
   const sites = buildPlaces(scene, inventory)
-  landscape(scene, data)
+  const backing = landscape(scene, data)
   landmarks(scene)
   portals(scene, data.roads)
   const tiles = new Map()
@@ -402,9 +428,31 @@ export function buildWorld(scene, data, inventory) {
     return tiles.get(key)
   }
   ribbons(scene, { ...data, roads: data.busWays || [] }, getTile)
+  shoppingLights(
+    getTile,
+    data.streets.filter(([k]) => k === 'winkel').map(([, p]) => [p, 4.55]),
+  )
   shopfronts(data, getTile)
   const roofs = mergeSurvey(roofData('home'), extraData('home'))
-  const custom = locality(data, getTile, new Set(roofs.map((r) => r[0])))
+  const fields = [],
+    play = []
+  for (let i = -3; i <= 5; i++)
+    for (let j = -4; j <= 1; j++) {
+      const key = i + ',' + j
+      const obj = objectsAt(key)
+      play.push(
+        ...(extraData(key).p || []).filter((row) => row[0] === 24),
+        ...(obj.zooPlay || []).map(([x, z, r]) => [24, x, z, null, r]),
+      )
+      for (const row of [...(obj.running || []), ...(obj.arena || []), ...(obj.rugby || [])])
+        fields.push(['reserved', ...row])
+      fields.push(...(extraData(key).s || []), ...(outsideData(key).game || []))
+    }
+  const onPitch = pitchMask(fields)
+  const clearTrees = (x, z) =>
+    schoolGround(x,z)||keepClear(x, z) || onDeck(x, z, 2.4) || onPitch(x, z, 3.8) || playground(x, z, play)
+  data.clearTrees = clearTrees
+  const custom = locality(data, getTile, new Set(roofs.map((r) => r[0])), clearTrees)
   const exceptions = data.footprints
     .filter(([, , name]) => name === 'Eemhuis' || name === 'Prodentfabriek')
     .map(([id]) => id)
@@ -543,18 +591,9 @@ export function buildWorld(scene, data, inventory) {
     block.terraced = aligned.terraced
     town(part(block[0], block[1]), block, inventory.surfaces[id], inventory.historicCentre)
   }
-  const fields = []
-  for (let i = -3; i <= 5; i++)
-    for (let j = -4; j <= 1; j++) {
-      const key = i + ',' + j
-      const obj = objectsAt(key)
-      for (const row of [...(obj.running || []), ...(obj.arena || []), ...(obj.rugby || [])])
-        fields.push(['reserved', ...row])
-      fields.push(...(extraData(key).s || []), ...(outsideData(key).game || []))
-    }
-  const onPitch = pitchMask(fields)
   for (const [x, z] of data.trees) {
-    if (tunnelZone(x, z, 2.1) || onPitch(x, z) || atHall(x, z)) continue
+    if (onRink(x, z) || sledField(x, z)) continue
+    if (tunnelZone(x, z, 2.1) || clearTrees(x, z) || atHall(x, z)) continue
     if (sites.occupied(x, z)) continue
     if (Math.abs(x + 121) < 25 && Math.abs(z + 553) < 26) continue
     const { basic: ground, simple: basic, far, groves } = getTile(x, z)
@@ -562,29 +601,40 @@ export function buildWorld(scene, data, inventory) {
     const w = h * (0.48 + random() * 0.38)
     const col = choose(leaves)
     const type = col !== 0xffadb3 && random() < 0.14 ? 'pine' : 'ball'
-    groves.push([x, z, w, h, col === 0xffadb3 ? 2 : random() < 0.5 ? 1 : 0, random() * 6.28])
+    groves.push([
+      x,
+      z,
+      w,
+      h,
+      col === 0xffadb3 ? 2 : random() < 0.5 ? (type === 'pine' ? 3 : 1) : type === 'pine' ? 3 : 0,
+      random() * 6.28,
+    ])
     basic.box(0x86563d, x, h * 0.25, z, 0.66, h * 0.5, 0.66)
-    basic.add(type, col, x, h * 0.69, z, w, h * 0.79, w)
+    basic.add(type === 'pine' ? 'pine' : 'crown', col, x, h * 0.69, z, w, h * 0.79, w)
     if (type === 'ball' && h > 7) {
-      basic.add('ball', col, x + w * 0.29, h * 0.57, z + w * 0.15, w * 0.78, h * 0.55, w * 0.73)
-      basic.add('ball', col, x - w * 0.32, h * 0.64, z - w * 0.17, w * 0.65, h * 0.5, w * 0.66)
+      basic.add('leafCluster', col, x + w * 0.29, h * 0.57, z + w * 0.15, w * 0.78, h * 0.55, w * 0.73)
+      basic.add('leafCluster', col, x - w * 0.32, h * 0.64, z - w * 0.17, w * 0.65, h * 0.5, w * 0.66)
     }
     ground.add('disc', 0x284432, x + 0.5, 0.18, z, w * 1.14, 1, w * 0.88, 0, shade)
     random()
-    far.add('pine', col, x, h * 0.5, z, w, h, w)
+    far.add(type === 'pine' ? 'pine' : 'farTree', col, x, h * 0.5, z, w, h, w)
   }
   for (const tile of tiles.values()) {
+    ;(data.yearGardens ??= []).push(...(tile.seasonGardens || []))
     gardenBirds(tile)
     finishGardens(tile)
     tile.basic.finish(tile.group)
     gardens(tile, tile.simple, true)
+    ;(data.playGardens??=[]).push(...(tile.playGardens||[]))
     tile.simple.finish(tile.medium)
     tile.group.add(tile.medium)
     tile.far.finish(tile.low, false)
-    tile.trees = tile.low.children.filter((o) => o.userData.kind === 'pine')
+    tile.trees = tile.low.children.filter((o) => ['pine', 'farTree'].includes(o.userData.kind))
     scene.add(tile.group, tile.low)
   }
-  return (x, z, dist, uploadRadius = Infinity, treeFraction = 0.62) => {
+  return (x, z, dist, uploadRadius = Infinity, treeFraction = 0.62, winter = false) => {
+    backing.visible = dist <= BACKDROP_DISTANCE
+    shade.opacity = winter ? 0.035 : 0.2
     sites.update(x, z, dist)
     const now = performance.now(),
       deadline = now + 4
@@ -596,6 +646,7 @@ export function buildWorld(scene, data, inventory) {
         r < Math.max(930, Math.min(2150, dist * 1.19)) &&
         dist < 4400 - r * 0.27 + (tile.group.visible ? 120 : 0)
       tile.group.visible = near
+      gardenLights(tile, winter, near && r < 850 && dist < 1400)
       updateBirds(tile, now / 1000, near && r < 650 && dist < 1200)
       tile.low.visible = !near && r < Math.max(1600, dist * 1.5)
       let close = near && streetDetail(r, dist, tile.detail?.visible)

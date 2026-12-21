@@ -79,6 +79,7 @@ export const geometries = {
     [0, 1],
   ]),
   ball: new T.IcosahedronGeometry(0.55, 1),
+  body: new T.CapsuleGeometry(0.5, 0.8, 2, 7).scale(1, 1 / 1.8, 1),
   pine: new T.ConeGeometry(0.54, 1, 7),
   pillar: new T.CylinderGeometry(0.5, 0.5, 1, 10),
   cap: new T.ConeGeometry(0.71, 1, 4).rotateY(Math.PI / 4),
@@ -86,6 +87,7 @@ export const geometries = {
 }
 // Blender stores positions, split normals and sRGB colours per vertex.
 export const painted = new T.MeshLambertMaterial({ vertexColors: true })
+painted.defines = { CITY_MODEL: 1 }
 export { dusk }
 painted.onBeforeCompile = (shader) => {
   shader.uniforms.dusk = dusk
@@ -120,28 +122,38 @@ export function loadModels(data) {
       normals.push(n.x, n.y, n.z)
       const hex = buffer[k + 6]
       finishType.push(
-        bricks.has(hex)
-          ? ['kerkschip', 'klokkentoren', 'waterpoort', 'stadspoort', 'toren'].includes(type)
-            ? 3
-            : 1
-          : hex === 0xf0d7aa
-            ? 2
-            : 0,
+        type.startsWith('boom')
+          ? -1
+          : /^(huis|rijwoning|kerkschip|kloostervleugel|toren|stadspoort|waterpoort|klokkentoren)/.test(
+                type,
+              ) &&
+              buffer[k + 1] > 0.55 &&
+              n.y > 0.19
+            ? -2
+            : bricks.has(hex)
+              ? ['kerkschip', 'klokkentoren', 'waterpoort', 'stadspoort', 'toren'].includes(type)
+                ? 3
+                : 1
+              : hex === 0xf0d7aa
+                ? 2
+                : 0,
       )
       color.setHex(hex)
       colors.push(color.r, color.g, color.b)
       glow.push(
-        hex === 0x294760
-          ? 0.46
-          : hex === 0xffbe36 || hex === 0xffc046
-            ? 0.83
-            : hex === 0xfff8bd
-              ? 2
-              : hex === 0x24455c
-                ? 0.62
-                : hex === 0xffc64c
-                  ? 1
-                  : 0,
+        (hex === 0x24455c || hex === 0x294760) && /^(bus|ic|spr|valley|car|vliegtuig|schip)/.test(type)
+          ? 0.91
+          : hex === 0x294760
+            ? 0.46
+            : hex === 0xffbe36 || hex === 0xffc046
+              ? 0.83
+              : hex === 0xfff8bd
+                ? 2
+                : hex === 0x24455c
+                  ? 0.62
+                  : hex === 0xffc64c
+                    ? 1
+                    : 0,
       )
     }
     for (const [name, data] of Object.entries({
@@ -155,23 +167,59 @@ export function loadModels(data) {
         name,
         new T.Float32BufferAttribute(data, name === 'glow' || name === 'finishType' ? 1 : 3),
       )
-    geo.setIndex(index)
+    // The exported pedestrian models all include an integral backpack.
+    // Keep only the clothing at distant zooms, close walkers have individual gear.
+    if (type.startsWith('wandelaar')) {
+      const keep = []
+      for (let j = 0; j < index.length; j += 3) {
+        const color = buffer[index[j] * 7 + 6]
+        if (color !== 0x445b65 && color !== 0xf0b547) keep.push(index[j], index[j + 1], index[j + 2])
+      }
+      geo.setIndex(keep)
+    } else geo.setIndex(index)
     geo.computeBoundingSphere()
     geometries[type] = geo
   }
 }
+export const roofPaint = new T.MeshLambertMaterial({ flatShading: true })
 export const matte = new T.MeshLambertMaterial({ flatShading: true })
 export const windowGlass = new T.MeshLambertMaterial({ emissive: 0xff9f35, emissiveIntensity: 0 })
+// Explicit large panes belong to halls and stations. Use fixed pane
+// coordinates so lighting remains identical from every camera angle.
+windowGlass.onBeforeCompile = (shader) => {
+  shader.vertexShader =
+    'flat varying float occupancy;\n' +
+    shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `
+ #include <begin_vertex>
+ vec3 centre=instanceMatrix[3].xyz;
+ float span=max(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz));
+ float room=fract(sin(dot(centre,vec3(.183,3.407,.82)))*1753.7);
+ occupancy=span<1.8?1.:step(.91,room);
+ `,
+    )
+  shader.fragmentShader =
+    'flat varying float occupancy;\n' +
+    shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=occupancy;',
+    )
+}
 export const light = new T.MeshBasicMaterial()
 export const shade = new T.MeshBasicMaterial({ transparent: true, opacity: 0.2, depthWrite: false })
 const transform = new T.Object3D()
 const colour = new T.Color()
 
+import { seasonalTree } from './winterbomen.js'
+geometries.crown = geometries.leafCluster = geometries.winterCrown = geometries.ball
+geometries.farTree = geometries.pine
 export class Batch {
   constructor() {
     this.items = new Map()
   }
   add(type, color, x, y, z, w, h, d, angle = 0, material = matte, roll = 0) {
+    if (type === 'roof' && material === matte) material = roofPaint
     const key = type + material.id
     if (!this.items.has(key)) this.items.set(key, { type, material, matrices: [], colors: [] })
     const data = this.items.get(key)
@@ -194,6 +242,7 @@ export class Batch {
       mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(colors), 3)
       mesh.receiveShadow = material.isMeshLambertMaterial === true
       mesh.castShadow = cast && type !== 'disc' && mesh.receiveShadow
+      seasonalTree(mesh)
       parent.add(mesh)
     }
     this.items.clear()

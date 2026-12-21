@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { landscapeMaterial } from './seasons.js'
 import { clamp } from './geometry.js'
 import { inside } from './grounds.js'
 
@@ -65,7 +66,7 @@ export function burcht(group, b) {
   // The keep is an empty ring wall on a motte. Entrance and stair face south.
   const mesh = new T.Mesh(
     new T.CylinderGeometry(19.2, 32, 12.1, 48),
-    new T.MeshLambertMaterial({ color: 0x89a953 }),
+    landscapeMaterial(new T.MeshLambertMaterial({ color: 0x89a953 })),
   )
   mesh.position.y = 5.95
   mesh.receiveShadow = true

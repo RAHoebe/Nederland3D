@@ -219,7 +219,7 @@ const result =
   open.length +
   ' open signalen.'
 writeFileSync(
-  'kaartcontrole.md',
+  'doc/kaartcontrole.md',
   [
     '# Kaartcontrole',
     summary,

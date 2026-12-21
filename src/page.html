@@ -31,25 +31,36 @@
   <div id="gKeyScale" hidden><span>1</span><i></i><span>100+ ritten</span></div>
   <div id="gNote" hidden role="status"></div>
 </div><!-- end connected -->
-<nav class="float" id="views" aria-label="Camerastand">
-  <button id="station" data-icon="train" aria-pressed="true">Station</button>
-  <button id="city" data-icon="city">Centrum</button>
-  <button id="motorway" data-icon="road">Snelweg</button>
-  <button id="region" data-icon="bridge">Regio</button>
-  <button id="overview" data-icon="map">Nederland</button>
-</nav>
 <div class="float" id="actions">
   <button id="locate" data-icon="pin" title="Zoek plaats of gebouw" aria-label="Zoek plaats of gebouw"><span>Verkennen</span></button>
   <button id="day" data-icon="sun" aria-label="Schemering" title="Schemering"></button>
   <button id="seasonButton" aria-label="Seizoen kiezen" title="Seizoen kiezen"></button>
+  <button id="calendarButton" title="Weer en kalender" aria-label="Weer en kalender" aria-expanded="false" aria-controls="calendarPanel"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2v4m10-4v4M3 9h18M4 20a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6"/><path d="M10 21a3 3 0 0 1-.7-5.9 4.4 4.4 0 0 1 8.5-.6 3.3 3.3 0 1 1 1 6.5Z"/></svg></button>
   <button id="settings" data-icon="sliders" title="Databronnen en instellingen" aria-label="Databronnen en instellingen"></button>
   <button id="full" data-icon="full" aria-label="Volledig scherm" title="Volledig scherm"></button>
 </div>
-<aside class="float" id="layers" aria-label="Voertuigen">
-  <button data-layer="train" data-icon="train" aria-pressed="true">Treinen</button>
-  <button data-layer="bus" data-icon="bus" aria-pressed="true">Bus, tram, metro</button>
-  <button data-layer="car" data-icon="car" aria-pressed="true">Auto’s</button>
-</aside>
+<section class="float" id="calendarPanel" aria-label="Weer en kalender" hidden>
+  <div class="row"><h2>Weer en kalender</h2><button id="calendarClose" data-icon="close" aria-label="Sluiten"></button></div>
+  <div class="yearFields"><label>Datum<input type="date" id="mapDate" min="1900-01-01" max="2099-12-31"></label><label>Tijd<input type="time" id="mapHour" step="60"></label></div>
+  <div class="row"><button id="realDate">Vandaag</button><button id="calendarAuto">Los seizoen</button></div>
+  <div id="sunArc"><svg viewBox="0 0 300 48" aria-hidden="true"><path d="M8 41 Q150 -30 292 41" fill="none" stroke="currentColor" stroke-opacity=".48" stroke-dasharray="3 4" stroke-width="1.5"/><path d="M5 43H295" stroke="currentColor" opacity=".3"/><circle id="sunDot" cx="150" cy="6" r="5" fill="#ee9e25"/></svg><div class="row"><span id="sunrise"></span><strong id="dayLength"></strong><span id="sunset"></span></div></div>
+  <strong id="dateNote"></strong>
+  <label for="weatherMode">Weer</label>
+  <select id="weatherMode">
+    <option value="auto">Passend bij het seizoen</option>
+    <!-- connected --><option value="live">Actueel weer · Open-Meteo</option><!-- end connected -->
+    <option value="clear">Helder</option><option value="cloud">Bewolkt</option><option value="rain">Regen</option><option value="fog">Mist</option><option value="snow">Sneeuw</option><option value="storm">Storm</option><option value="thunder">Onweer</option>
+  </select>
+  <small id="weatherNote" role="status"></small>
+  <div class="yearPick"><label for="eventDate">Naar een evenement</label><select id="eventDate"><option value="">Kies een dag…</option><option value="04-18">Bloemencorso</option><option value="king">Koningsdag</option><option value="05-05">Bevrijdingsdag</option><option value="festival">Zomerfestival</option><option value="12-05">Sinterklaas</option><option value="12-18">Kerstmarkt</option><option value="12-31">Jaarwisseling</option></select></div>
+  <button id="eventView" hidden></button>
+  <button id="startYear">▶ &nbsp; Een jaar in Nederland <small>2 min</small></button>
+</section>
+<div class="float" id="yearBar" hidden>
+ <button id="playYear" aria-label="Pauzeren">Ⅱ</button>
+ <div><b id="yearLabel"></b><input id="yearSlider" type="range" min="0" max="10000" value="0" aria-label="Door het jaar bladeren"></div>
+ <button id="stopYear" aria-label="Jaaranimatie stoppen" data-icon="close"></button>
+</div>
 <div class="float" id="magnify">
   <label for="cartoon" title="Vergroot voertuigen, mensen en dieren binnen de beschikbare ruimte">Cartoon</label>
   <input id="cartoon" type="range" min="1" max="4" step="0.25" value="1" aria-label="Cartoonschaal voor voertuigen, mensen en dieren">
@@ -111,12 +122,53 @@
 </dialog>
 <dialog id="panel" aria-labelledby="heading">
   <div class="row"><h2 id="heading">Instellingen <span id="releaseTag">RELEASE_TAG</span></h2><button id="close" data-icon="close" aria-label="Sluiten"></button></div>
-<!-- connected -->  <div id="prefTabs"><button id="mainTab" aria-pressed="true">Kaart en bronnen</button><button id="linkTab" aria-pressed="false">Garmin en NS</button></div>
-  <section id="gPrefs" hidden><p id="gHelp">Laad de Nederland3D-extensie en geef toegang tot bestands-URL’s om Garmin en NS te koppelen.</p><iframe hidden id="linksFrame" title="Garmin en NS instellen"></iframe></section><!-- end connected -->
-  <div id="mainPrefs"><!-- connected --><div class="mode"><button class="primary" id="extension" aria-pressed="false">Volg aangevinkte bronnen</button>
-    <p id="helper">Laad de Nederland3D-extensie en sta toegang tot bestands-URL’s toe voor live gegevens.</p></div><!-- end connected -->
-  <div class="columns"><div>
-<!-- connected -->    <section>
+  <nav id="prefTabs" aria-label="Onderdelen van instellingen">
+    <button id="mainTab" data-pref="mainPrefs" aria-pressed="true">Beeld en licht</button>
+    <button data-pref="layerPrefs" aria-pressed="false">Kaartlagen</button>
+    <!-- connected --><button data-pref="sourcePrefs" aria-pressed="false">Livebronnen</button>
+    <button id="linkTab" data-pref="gPrefs" aria-pressed="false">Garmin en NS</button><!-- end connected -->
+    <button data-pref="infoPrefs" aria-pressed="false">Uitleg</button>
+  </nav>
+  <div id="mainPrefs" class="prefPage columns"><section>
+      <h3>Beeldkwaliteit</h3>
+      <select id="quality" aria-label="Beeldkwaliteit"><option value="low">Zuinig</option><option value="normal" selected>Standaard</option><option value="high">Hoog</option></select>
+      <p>Regelt de scherpte, schaduwen en begroeiing in de verte.</p>
+      <button id="reportView" aria-live="polite">Kopieer foutlocatie</button>
+      <h3>Beweging</h3>
+      <label class="remember"><input type="checkbox" checked id="wind">Windturbines</label>
+<label id="windPanel"><span id="windStatus">Wind uit 225° · simulatie</span><select id="windAngle" aria-label="Gesimuleerde wind uit richting"><option value="0.0">N · 0.0°</option><option value="22.5">NNO · 22.5°</option><option value="45.0">NO · 45.0°</option><option value="67.5">ONO · 67.5°</option><option value="90.0">O · 90.0°</option><option value="112.5">OZO · 112.5°</option><option value="135.0">ZO · 135.0°</option><option value="157.5">ZZO · 157.5°</option><option value="180.0">Z · 180.0°</option><option value="202.5">ZZW · 202.5°</option><option value="225.0" selected>ZW · 225.0°</option><option value="247.5">WZW · 247.5°</option><option value="270.0">W · 270.0°</option><option value="292.5">WNW · 292.5°</option><option value="315.0">NW · 315.0°</option><option value="337.5">NNW · 337.5°</option></select></label>
+      <label class="remember"><input type="checkbox" checked id="waves">Bewegend water</label>
+      <label class="remember"><input type="checkbox" checked id="ferries">Veren · dienstregeling en simulatie</label>
+    </section><section>
+      <h3>Licht en landschap</h3>
+      <div class="moods"><select id="lightMode" aria-label="Licht"><option value="day">Dag</option><option value="twilight">Schemering</option><option value="night">Nacht</option></select>
+      <select id="season" aria-label="Seizoen"><option value="spring">Lente</option><option value="summer" selected>Zomer</option><option value="autumn">Herfst</option><option value="winter">Winter met sneeuw</option></select></div>
+      <label class="remember">Drukte en weekmarkt <select id="moment" aria-label="Drukte en weekmarkt"><option value="6">Zaterdag</option><option value="0">Zondag</option><option value="1">Maandag</option><option value="2">Dinsdag</option><option value="3">Woensdag</option><option value="4">Donderdag</option><option value="5">Vrijdag</option><option value="now">Lokale tijd</option></select></label>
+      <p>Dag, schemering en nacht simuleren 12, 19 en 23 uur. Lokale tijd volgt de computerklok.</p>
+      <details id="graphics"><summary>WebGL en scherpte</summary>
+        <label>Anti-aliasing<select id="antialias"><option value="on">Aan · MSAA</option><option value="off">Uit</option></select></label>
+        <button id="applyAA" class="primary" hidden>Kaart herladen en toepassen</button>
+        <label>Renderschaal<select id="renderScale"><option value="0.75">75%</option><option value="1" selected>100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>
+        <label>Schaduwen<select id="shadowSize"><option value="auto">Automatisch</option><option value="0">Uit</option><option value="1024">1024 px</option><option value="2048">2048 px</option><option value="4096">4096 px</option></select></label>
+        <small id="graphicsStatus" role="status"></small>
+        <p>MSAA maakt randen gladder. Een hogere renderschaal verscherpt details en vraagt meer van de videokaart.</p>
+      </details>
+</section></div>
+  <div id="layerPrefs" class="prefPage columns" hidden><section>
+      <h3>In beeld</h3>
+      <div class="extraLayers">
+        <label class="remember"><input type="checkbox" checked id="people">Fietsers en wandelaars</label>
+        <label class="remember"><input type="checkbox" checked id="launches">Pleziervaart</label>
+        <label class="remember"><input type="checkbox" checked id="water">Scheepvaart</label>
+        <label class="remember"><input type="checkbox" checked id="air">Vliegtuigen</label>
+      </div>
+    </section><section><h3>Voertuiglabels</h3>
+      <label class="remember"><input type="checkbox" id="trainLabels">Treinen</label>
+      <label class="remember"><input type="checkbox" id="busLabels">Bussen, trams en metro’s</label>
+    </section></div>
+  <!-- connected --><div id="sourcePrefs" class="prefPage" hidden><div class="mode"><button class="primary" id="extension" aria-pressed="false">Volg aangevinkte bronnen</button>
+    <p id="helper">Laad de Nederland3D-extensie en sta toegang tot bestands-URL’s toe voor live gegevens.</p></div>
+    <div class="columns"><section>
       <h3>Openbaar vervoer</h3>
       <label class="remember"><input id="trainsLive" type="checkbox" checked>Treinen en stations · NS</label>
       <p id="railStatus" role="status">Treinen · simulatie</p>
@@ -126,55 +178,27 @@
       <button hidden id="manageNS">NS-sleutel beheren</button>
       <label class="remember"><input id="ovLive" type="checkbox" checked>Bus, tram en metro · OVapi</label>
       <p id="ovStatus" role="status">OV · simulatie</p>
-    </section><!-- end connected -->
-    <section>
-      <h3>Beeldkwaliteit</h3>
-      <select id="quality" aria-label="Beeldkwaliteit"><option value="low">Zuinig</option><option value="normal" selected>Standaard</option><option value="high">Hoog</option></select>
-      <p>Regelt de scherpte, schaduwen en begroeiing in de verte.</p>
-      <button id="reportView" aria-live="polite">Kopieer foutlocatie</button>
-    </section>
-    <section>
-      <h3>Licht en landschap</h3>
-      <div class="moods"><select id="lightMode" aria-label="Licht"><option value="day">Dag</option><option value="twilight">Schemering</option><option value="night">Nacht</option></select>
-      <select id="season" aria-label="Seizoen"><option value="spring">Lente</option><option value="summer" selected>Zomer</option><option value="autumn">Herfst</option><option value="winter">Winter met sneeuw</option></select></div>
-      <label class="remember">Drukte en weekmarkt <select id="moment" aria-label="Drukte en weekmarkt"><option value="6">Zaterdag</option><option value="0">Zondag</option><option value="1">Maandag</option><option value="2">Dinsdag</option><option value="3">Woensdag</option><option value="4">Donderdag</option><option value="5">Vrijdag</option><option value="now">Lokale tijd</option></select></label>
-      <p>Dag, schemering en nacht simuleren 12, 19 en 23 uur. Lokale tijd volgt de computerklok.</p>
-      <label class="remember"><input type="checkbox" checked id="wind">Windturbines</label>
-<label id="windPanel"><span id="windStatus">Wind uit 225° · simulatie</span><select id="windAngle" aria-label="Gesimuleerde wind uit richting"><option value="0.0">N · 0.0°</option><option value="22.5">NNO · 22.5°</option><option value="45.0">NO · 45.0°</option><option value="67.5">ONO · 67.5°</option><option value="90.0">O · 90.0°</option><option value="112.5">OZO · 112.5°</option><option value="135.0">ZO · 135.0°</option><option value="157.5">ZZO · 157.5°</option><option value="180.0">Z · 180.0°</option><option value="202.5">ZZW · 202.5°</option><option value="225.0" selected>ZW · 225.0°</option><option value="247.5">WZW · 247.5°</option><option value="270.0">W · 270.0°</option><option value="292.5">WNW · 292.5°</option><option value="315.0">NW · 315.0°</option><option value="337.5">NNW · 337.5°</option></select></label>
-      <label class="remember"><input type="checkbox" checked id="waves">Bewegend water</label>
-      <label class="remember"><input type="checkbox" checked id="ferries">Veren · dienstregeling en simulatie</label>
-
-      <h3>Voertuiglabels</h3>
-      <label class="remember"><input type="checkbox" id="trainLabels">Treinen</label>
-      <label class="remember"><input type="checkbox" id="busLabels">Bussen, trams en metro’s</label>
-    </section>
-  </div><div>
-<!-- connected -->    <section>
+    </section><section>
       <h3>Snelwegen, water en lucht</h3>
       <label class="remember"><input id="ndwLive" type="checkbox" checked>Verkeersdrukte · NDW</label>
       <p id="ndwStatus" role="status">Snelwegen · simulatie</p>
+      <label class="remember"><input id="alertsLive" type="checkbox" checked>Wegwerk en incidenten · NDW</label>
+      <p id="alertsStatus" role="status">Wegmeldingen · extensie nodig</p>
+      <div id="alertList" hidden></div>
       <div id="roadReport" hidden></div>
       <label class="remember"><input type="checkbox" id="boatsLive" checked>Schepen in Nederland · Open Waters</label>
       <p id="boatsStatus">Open Waters · simulatie</p>
       <small id="attribution"></small>
       <label class="remember"><input type="checkbox" id="flightsLive">Vliegtuigen · OpenSky</label>
       <p id="flightsStatus">OpenSky · simulatie</p>
-    </section><!-- end connected -->
-    <section>
-      <h3>In beeld</h3>
-      <div class="extraLayers">
-        <label class="remember"><input type="checkbox" checked id="people">Fietsers en wandelaars</label>
-        <label class="remember"><input type="checkbox" checked id="launches">Pleziervaart</label>
-        <label class="remember"><input type="checkbox" checked id="water">Scheepvaart</label>
-        <label class="remember"><input type="checkbox" checked id="air">Vliegtuigen</label>
-      </div>
-    </section>
-  <section>
-    <details><summary>Bediening en kaartbronnen</summary>
+    </section></div>
+  </div>
+  <section class="prefPage" id="gPrefs" hidden><p id="gHelp">Laad de Nederland3D-extensie en geef toegang tot bestands-URL’s om Garmin en NS te koppelen.</p><iframe hidden id="linksFrame" title="Garmin en NS instellen"></iframe></section><!-- end connected -->
+  <div id="infoPrefs" class="prefPage" hidden><section>
+    <details open><summary>Bediening en kaartbronnen</summary>
     <p>Sleep om de kaart te verplaatsen. Draai en kantel met de rechtermuisknop of met twee vingers. Zoom met het muiswiel of knijp met twee vingers. Klik op een voertuig om het te volgen.</p>
-    <p>Grensgebieden, steden, wegen en rivieren naar Natural Earth. <a target="_blank" rel="noopener" href="https://api.pdok.nl/lv/bgt/ogc/v1/">BGT via PDOK</a> voor de vereenvoudigde dierentuinafrastering. Perceelvormen vereenvoudigd uit de <a href="https://www.pdok.nl/introductie/-/article/kadastrale-kaart" target="_blank" rel="noopener">Kadastrale kaart van het Kadaster via PDOK</a>. Gewassen via <a href="https://www.pdok.nl/-/brp-gewaspercelen-2025-definitief" target="_blank" rel="noopener">RVO BRP Gewaspercelen 2025</a>. Dieren en bedrijfsdetails zijn gesimuleerd. Maaiveld via AHN4 DTM, beschermde gezichten via Rijksdienst voor het Cultureel Erfgoed. Gestileerde kaart van Nederland met gebouwen en landschap, kust van OpenStreetMap, grens en meren van Natural Earth en wegen en spoor op basis van OpenStreetMap via Geofabrik. Amersfoortse hoogtes op basis van de <a href="https://www.pdok.nl/-/mijlpaal-3d-basisvoorziening-publiceert-gebouwen-en-terreinen-met-hoogtesituatie-2025" target="_blank" rel="noopener">3D Basisvoorziening 2025 van het Kadaster</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Grote gebouwen zijn vereenvoudigd uit <a href="https://3dbag.nl" target="_blank" rel="noopener">3DBAG</a> van de 3D geoinformation research group en 3DGI (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Dakranden, hoogten en gevels zijn bewerkt.</p><p><a target="_blank" rel="noopener" href="https://openwaters.io/ais/">Open Waters</a> · <a target="_blank" rel="noopener" href="https://opensky-network.org/">OpenSky</a> · <a target="_blank" rel="noopener" href="https://gtfs.ovapi.nl/nl/">OVapi, ODbL</a> · NDW · NS · BAG en BRK via PDOK</p></details>
-  </section>
-  </div></div></div>
+    <p>Grensgebieden, steden, wegen en rivieren naar Natural Earth. <a target="_blank" rel="noopener" href="https://api.pdok.nl/lv/bgt/ogc/v1/">BGT via PDOK</a> voor de vereenvoudigde dierentuinafrastering en de lichtmastposities. Ontbrekende verlichting is aangevuld met OpenStreetMap en gesimuleerde verlichting. Perceelvormen vereenvoudigd uit de <a href="https://www.pdok.nl/introductie/-/article/kadastrale-kaart" target="_blank" rel="noopener">Kadastrale kaart van het Kadaster via PDOK</a>. Gewassen via <a href="https://www.pdok.nl/-/brp-gewaspercelen-2025-definitief" target="_blank" rel="noopener">RVO BRP Gewaspercelen 2025</a>. Dieren en bedrijfsdetails zijn gesimuleerd. Maaiveld via AHN4 DTM, beschermde gezichten via Rijksdienst voor het Cultureel Erfgoed. Gestileerde kaart van Nederland met gebouwen en landschap, kust van OpenStreetMap, grens en meren van Natural Earth en wegen en spoor op basis van OpenStreetMap via Geofabrik. Amersfoortse hoogtes op basis van de <a href="https://www.pdok.nl/-/mijlpaal-3d-basisvoorziening-publiceert-gebouwen-en-terreinen-met-hoogtesituatie-2025" target="_blank" rel="noopener">3D Basisvoorziening 2025 van het Kadaster</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Grote gebouwen zijn vereenvoudigd uit <a href="https://3dbag.nl" target="_blank" rel="noopener">3DBAG</a> van de 3D geoinformation research group en 3DGI (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Dakranden, hoogten en gevels zijn bewerkt.</p><p><a target="_blank" rel="noopener" href="https://openwaters.io/ais/">Open Waters</a> · <a target="_blank" rel="noopener" href="https://opensky-network.org/">OpenSky</a> · <a target="_blank" rel="noopener" href="https://gtfs.ovapi.nl/nl/">OVapi, ODbL</a> · NDW · NS · BAG en BRK via PDOK</p></details>
+  </section></div>
 </dialog>
 <script id="tijden" type="application/octet-stream">TIJD_DATA</script>
 <script id="veren" type="application/octet-stream">VEER_DATA</script>

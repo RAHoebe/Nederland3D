@@ -1,3 +1,4 @@
+import { keepClear } from './sport.js'
 import { quietCoast, nearEntrance } from './coast.js'
 import { swingSet } from './rides.js'
 import { fit } from './cartoon.js'
@@ -246,7 +247,7 @@ function beach(part, r, holes, water, rand, wildlife, clear) {
       const u = x + Math.sin(j * 2.4) * (4 + j * 0.72),
         v = z + Math.cos(j * 2.4) * (4 + j * 0.72)
       if (water(u, v) && water(u + 2, v) && water(u - 2, v) && water(u, v + 2) && water(u, v - 2)) {
-        wildlife.push(swimmer(u, v, 0, i))
+        wildlife.push(Object.assign(swimmer(u, v, 0, i), { sport: 'swim' }))
         bathers++
         break
       }
@@ -294,6 +295,7 @@ export function outdoors(
   tz,
   obstructs,
   reserved = () => false,
+  playSpace = () => false,
 ) {
   const rand = generator(4712 + tx * 715 + tz)
   const water = (x, z) =>
@@ -337,7 +339,8 @@ export function outdoors(
           !holes.some((h) => inside(x, z, h)) &&
           !water(x, z) &&
           !obstructs(x, z) &&
-          !reserved(x, z)
+          !reserved(x, z) &&
+          !playSpace(x, z)
         )
           green(part(x, z).basic, x, z, rand, name === 'wood')
       }
@@ -384,7 +387,7 @@ export function outdoors(
       b.add('ball', 0x75a444, x, 12, z, 9.3, 8.2, 9.3)
     }
   }
-  if (tx === 2 && (tz === 0 || tz === -1)) schammer(part, rings, rand, water, local.s || [])
+  if (tx === 2 && (tz === 0 || tz === -1)) schammer(part, rings, rand, water, local.s || [], tz)
   const flags = structures.filter((r) => r[0] === 'flag'),
     works = sites.filter((r) => r[0] === 21)
   // Some plants map a settling basin as open water, others as a tank.
@@ -446,14 +449,24 @@ function green(b, x, z, rand, tall) {
   const h = tall ? 5 + rand() * 6 : 1.04 + rand() * 1.23
   if (tall) b.box(0x765633, x, h * 0.31, z, 0.37, h * 0.6, 0.37)
   const color = [0x48763c, 0x668d3f, 0x86a947, 0x5b8943][Math.floor(rand() * 4)]
-  b.add('ball', color, x, h * 0.61, z, tall ? h * 0.68 : 3, h * 0.82, tall ? h * 0.6 : 2.55)
-  b.add('ball', color, x + 0.73, h * 0.77, z + 0.57, tall ? h * 0.45 : 1.94, h * 0.57, tall ? h * 0.46 : 1.63)
+  b.add(tall ? 'crown' : 'ball', color, x, h * 0.61, z, tall ? h * 0.68 : 3, h * 0.82, tall ? h * 0.6 : 2.55)
+  b.add(
+    tall ? 'leafCluster' : 'ball',
+    color,
+    x + 0.73,
+    h * 0.77,
+    z + 0.57,
+    tall ? h * 0.45 : 1.94,
+    h * 0.57,
+    tall ? h * 0.46 : 1.63,
+  )
 }
 
 // Fringes of willow, reed and low cover along the actual Schammer shoreline.
 // Keep the sports complex, tracks and open water free of vegetation.
-function schammer(part, rings, rand, water, fields) {
+function schammer(part, rings, rand, water, fields, tz) {
   const onField = (x, z) =>
+    keepClear(x, z) ||
     fields.some(
       ([, u, v, l, w, a]) =>
         Math.abs((x - u) * Math.cos(a) + (z - v) * Math.sin(a)) < l / 2 + 6 &&
@@ -474,7 +487,7 @@ function schammer(part, rings, rand, water, fields) {
             const near = sign * (1.3 + rand() * 2.2)
             const px = x + ((v - c) * near) / len,
               pz = z + ((a - u) * near) / len
-            if (water(px, pz)) continue
+            if (water(px, pz) || onField(px, pz) || Math.floor(pz / 1000) !== tz) continue
             const b = part(px, pz).basic
             for (let k = 0; k < 6; k++) {
               const h = 0.68 + rand() * 1.37
@@ -495,6 +508,9 @@ function schammer(part, rings, rand, water, fields) {
       }
     }
   }
+  // This meadow is entirely south of the tile edge. The northern tile
+  // has no hockey pitches in its local list and must not grow it twice.
+  if (tz !== 0) return
   for (let i = 0; i < 1250; i++) {
     const x = 2062 + rand() * 313,
       z = rand() * 412

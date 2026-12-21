@@ -111,7 +111,8 @@ export function animals(spot, part, obstructs, wildlife) {
     bison: 4,
   }[type]
   const phase = rand()
-  const crowd = []
+  const crowd = [],
+    juveniles = []
   for (let i = 0; i < number; i++) {
     const u = x + (i ? Math.cos(2.4 * i) * (2.1 + Math.sqrt(i) * 2.25) : 0),
       v = z + (i ? Math.sin(2.4 * i) * (2.2 + Math.sqrt(i) * 2.2) : 0)
@@ -119,13 +120,23 @@ export function animals(spot, part, obstructs, wildlife) {
     const id = rand(),
       size = i && i === number - 1 ? 0.73 : 1
     if (number > 3) crowd.push({ u, v, id, size })
+    if (['cow', 'sheep', 'horse'].includes(type) && i % 3 === 0 && !obstructs(u + 0.4, v + 1.5, 1)) {
+      const young = walker(type, u + 0.4, v + 1.5, i, 0.52, phase, id, 1, 245)
+      juveniles.push({ u: u + 0.4, v: v + 1.5, id, size: 0.52 })
+      const move = young.update
+      young.update = (view, t, state) => {
+        if (state?.season === 'spring') move(view, t, state)
+        else young.group.visible = false
+      }
+      wildlife.push(young)
+    }
     wildlife.push(walker(type, u, v, i, size, phase, id, 1, number > 3 ? 245 : 940))
   }
-  if (crowd.length) wildlife.push(distantHerd(x, z, type, crowd, phase))
+  if (crowd.length) wildlife.push(distantHerd(x, z, type, crowd.concat(juveniles), phase, crowd.length))
 }
 // A single draw call per herd in the middle distance. Keep positions and
 // walking phases identical to the articulated animals seen close up.
-function distantHerd(x, z, type, group, phase) {
+function distantHerd(x, z, type, group, phase, adults) {
   const model = animated(
     x,
     z,
@@ -158,8 +169,11 @@ function distantHerd(x, z, type, group, phase) {
         local = new T.Matrix4(),
         o = new T.Object3D()
       mesh.frustumCulled = false
-      return (t) => {
-        for (const [i, { u, v, id }] of group.entries()) {
+      return (t, state) => {
+        const count = state?.season === 'spring' ? group.length : adults
+        mesh.count = count * 5
+        for (let i = 0; i < count; i++) {
+          const { u, v, id } = group[i]
           const p = walkingPose(t, phase + 0.037 * (id - 0.5), 31 + phase * 6)
           const a = (id - 0.5) * 0.49,
             c = Math.cos(a),
@@ -179,9 +193,9 @@ function distantHerd(x, z, type, group, phase) {
     1250,
   )
   const update = model.update
-  model.update = (view, t) => {
+  model.update = (view, t, state) => {
     if (view.d < 245) model.group.visible = false
-    else update(view, t)
+    else update(view, t, state)
   }
   return model
 }
@@ -357,6 +371,8 @@ export function walkingPose(clock, offset = 0, period = 34) {
   }
 }
 // Do not allocate meshes for unvisited clearings.
+const steamGeo = new T.IcosahedronGeometry(0.5, 1)
+const steamMaterial = new T.MeshBasicMaterial({ transparent: true, opacity: 0.22, depthWrite: false })
 export function animated(x, z, build, range = 940, radius = 92) {
   const group = new T.Group()
   // Keep the near herd cut-off paired with the single distant herd.
@@ -365,11 +381,11 @@ export function animated(x, z, build, range = 940, radius = 92) {
   let frame
   return {
     group,
-    update(view, t) {
+    update(view, t, state) {
       group.visible = view.d < limit && Math.hypot(view.x - x, view.z - z) < Math.max(radius, view.d * 1.35)
       if (!group.visible) return
       frame ??= build(group)
-      frame(t)
+      frame(t, state)
     },
   }
 }
@@ -413,7 +429,18 @@ export function walker(type, x, z, i, scale, phase, id, travel = 1, range = 940,
             : type === 'boar'
               ? 1.02
               : 1.36
-      return (t) => {
+      let breath
+      return (t, state) => {
+        if (state?.season === 'winter' && size > 0.4) {
+          if (!breath) {
+            breath = new T.Mesh(steamGeo, steamMaterial)
+            neck.add(breath)
+          }
+          const q = (t * 0.41 + id) % 1
+          breath.visible = q < 0.78
+          breath.scale.setScalar(size * (0.13 + 0.39 * q))
+          breath.position.set(size * (0.64 + 0.47 * q), size * (0.15 + 0.28 * q), 0)
+        } else if (breath) breath.visible = false
         const limit =
           travel < 0.85
             ? 1.45

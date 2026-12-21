@@ -53,6 +53,17 @@ test('01 · Meer weidedieren, met dezelfde dieren dichtbij en op afstand', () =>
       () => false,
       wildlife,
     )
+    for (const [season, count] of [
+      ['spring', n + Math.ceil(n / 3)],
+      ['summer', n],
+    ]) {
+      for (const obj of wildlife) obj.update(view(310, 43, 100), 8, { season })
+      assert.equal(wildlife.filter((o) => o.group.visible).length, count)
+      for (const obj of wildlife) obj.update(view(310, 43, 300), 8, { season })
+      const herd = wildlife.filter((o) => o.group.visible)
+      assert.equal(herd.length, 1)
+      assert.equal(herd[0].group.children[0].count, 5 * count)
+    }
     for (const [d, visible] of [
       [100, n],
       [300, 1],

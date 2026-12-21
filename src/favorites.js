@@ -33,7 +33,8 @@ export function favorites(state, view, visit, lighting) {
     el('season').value = r.season || 'summer'
     el('season').onchange?.({ target: el('season') })
     for (const name of toggles) if (typeof r[name] === 'boolean') el(name).checked = state[name] = r[name]
-    for (const b of el('layers').children) if (state[b.dataset.layer] !== r[b.dataset.layer]) b.click()
+    // Saved versions before the always-on transport layers could hide traffic.
+    state.car = state.train = state.bus = true
     if (r.relief != null) {
       const h = el('heightScale')
       h.value = r.relief
@@ -80,7 +81,7 @@ export function favorites(state, view, visit, lighting) {
     const name = el('spotName').value.trim() || el('area').textContent
     const r = { name, cam: [x, z, d, yaw, tilt, height, fov], light: el('lightMode').value }
     r.relief = Number(el('heightScale').value)
-    for (const k of [...toggles, 'season', 'train', 'car', 'bus']) r[k] = state[k]
+    for (const k of [...toggles, 'season']) r[k] = state[k]
     rows.unshift(r)
     save()
     el('spotName').value = ''

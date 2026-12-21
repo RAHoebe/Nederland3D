@@ -1,10 +1,11 @@
 import usage from '../data/bijgebouwen.json' with { type: 'json' }
+import units from '../data/panddoelen.json' with { type: 'json' }
 import { plotAt } from './plots.js'
 import { local } from './figures.js'
 import { inside } from './grounds.js'
 export function blockUses(key, blocks) {
   const data = usage[1][key]
-  if (!data && key !== '0,0') return []
+  if (!data && !units[1][key] && key !== '0,0') return []
   const [u, v] = key.split(',').map(Number)
   const raw = Uint8Array.from(atob(data || ''), (c) => c.charCodeAt(0))
   const bin = new DataView(raw.buffer),
@@ -12,6 +13,21 @@ export function blockUses(key, blocks) {
   for (let i = 0; i < raw.length; i += 4) {
     const value = bin.getUint32(i, true)
     tags.set(value & 0xfffffff, usage[0][value >>> 28])
+  }
+  // BAG residences and educational units protect against false shed matches.
+  // Keep the more specific OSM use for equipment buildings and garages.
+  const purposes = Uint8Array.from(atob(units[1][key] || ''), (c) => c.charCodeAt(0))
+  const records = new DataView(purposes.buffer)
+  for (let i = 0; i < purposes.length; i += 4) {
+    const val = records.getUint32(i, true),
+      code = val & 0xfffffff,
+      kind = units[0][val >>> 28]
+    if (
+      kind === 'home' ||
+      !tags.has(code) ||
+      ['shop', 'bakery', 'convenience', 'food', 'cafe', 'kiosk'].includes(kind)
+    )
+      tags.set(code, kind)
   }
   // BAG 0307100000536704 and 0307100000343668 in Park Randenbroek.
   if (key === '0,0') {
@@ -24,12 +40,13 @@ export function blockUses(key, blocks) {
 }
 // A second, much smaller footprint on a residential lot. Never classify
 // by area alone, especially in holiday parks and historic centres.
-export function outbuildings(blocks, traits = [], lookup = plotAt, parks = [], uses = []) {
+export function outbuildings(blocks, traits = [], lookup = plotAt, parks = [], uses = [], streets = []) {
   const cells = new Map(),
     result = new Map()
   const bin = (x, z) => Math.floor(x / 32) * 100000 + Math.floor(z / 32)
-  for (const [x, z, w, d, , , home] of blocks) {
-    if (home === 0 || w * d < 43 || w * d > 350) continue
+  for (const [j, [x, z, w, d, , , home]] of blocks.entries()) {
+    if ((uses[j] && uses[j] !== 'home') || (home === 0 && uses[j] !== 'home') || w * d < 43 || w * d > 350)
+      continue
     const key = bin(x, z)
     if (!cells.has(key)) cells.set(key, [])
     cells.get(key).push([x, z, w * d])
@@ -37,9 +54,27 @@ export function outbuildings(blocks, traits = [], lookup = plotAt, parks = [], u
   for (const [i, [x, z, w, d, , h]] of blocks.entries()) {
     const f = traits[i] || {}
     const use = uses[i]
-    if (use === 'home' || f.hidden || f.historic || f.levels > 1) continue
-    if (use && use !== 'book') {
-      result.set(i, { kind: use, front: [x, z + 1] })
+    if (
+      ['home', 'occupied', 'education', 'care', 'book'].includes(use) ||
+      f.hidden ||
+      f.historic ||
+      f.levels > 1
+    )
+      continue
+    if (use && use !== 'other') {
+      let front = [x, z + 1],
+        best = 32
+      if (['shop', 'kiosk', 'bakery', 'convenience', 'food', 'cafe'].includes(use)) {
+        for (const path of streets) {
+          const q = path.project(x, z)
+          if (q.error < best) {
+            const p = path.at(q.distance)
+            front = [p.x, p.z]
+            best = q.error
+          }
+        }
+      }
+      result.set(i, { kind: use, front })
       continue
     }
     if (
@@ -53,9 +88,9 @@ export function outbuildings(blocks, traits = [], lookup = plotAt, parks = [], u
       continue
     }
     if (
-      w * d > 32 ||
-      Math.max(w, d) > 8 ||
-      Math.min(w, d) > 5.5 ||
+      w * d > 45 ||
+      Math.max(w, d) > 10 ||
+      Math.min(w, d) > 6.5 ||
       f.historic ||
       f.hidden ||
       f.kind ||
@@ -64,16 +99,20 @@ export function outbuildings(blocks, traits = [], lookup = plotAt, parks = [], u
     )
       continue
     const lot = lookup(x, z)
-    if (!lot) continue
+    if (!lot && w * d > 19 && use !== 'other') continue
     const key = bin(x, z)
     for (const a of [-1, 0, 1])
       for (const b of [-1, 0, 1]) {
         for (const [u, v, size] of cells.get(key + a * 100000 + b) || []) {
           const dist = Math.hypot(u - x, v - z)
-          if (size < 1.85 * w * d || dist < 5 || dist > 31 || !inside(u, v, lot)) continue
-          result.set(i, { kind: 'shed', front: [u, v] })
+          if (size < 1.78 * w * d || dist < 4 || dist > 35) continue
+          if (lot ? !inside(u, v, lot) : dist > 15 || size < 2.8 * w * d) continue
+          const garage = use === 'other' && Math.min(w, d) > 2.6 && Math.max(w, d) > 5
+          result.set(i, { kind: garage ? 'garage' : 'shed', front: [u, v] })
         }
       }
+    if (!result.has(i) && use === 'other' && w * d <= 38)
+      result.set(i, { kind: 'service', front: [x, z + 1] })
   }
   return result
 }
@@ -89,13 +128,38 @@ export function shed(b, [x, z, w, d, a], { kind, front: home }) {
     } else f(0x96673b, 0, 0.48, -d * 0.27, w * 0.78, 0.21, 0.56)
     return
   }
-  if (w > d) {
+  const retail = ['shop', 'bakery', 'convenience', 'food', 'cafe', 'kiosk'].includes(kind)
+  if (
+    retail
+      ? Math.abs((home[0] - x) * Math.cos(a) + (home[1] - z) * Math.sin(a)) >
+        Math.abs((home[1] - z) * Math.cos(a) - (home[0] - x) * Math.sin(a))
+      : w > d
+  ) {
     ;[w, d] = [d, w]
     a += Math.PI / 2
   }
   if ((home[1] - z) * Math.cos(a) - (home[0] - x) * Math.sin(a) < 0) a += Math.PI
   const f = local(b, x, 0.08, z, a),
     i = Math.abs(Math.round(x * 11 + z * 13))
+  if (retail && kind !== 'kiosk') {
+    const col = { shop: 0x146e62, bakery: 0xb06330, convenience: 0x2a608b, food: 0xba3b25, cafe: 0x6d4837 }[
+      kind
+    ]
+    const front = d / 2
+    f(0xa56547, 0, 1.58, 0, w, 3.16, d)
+    f(0x454f57, 0, 3.25, 0, w + 0.17, 0.18, d + 0.18)
+    f(0xf4ead8, 0, 1.49, front + 0.05, w * 0.94, 2.65, 0.15)
+    f(0x274758, 0, 1.43, front + 0.18, w * 0.86, 2.28, 0.14)
+    for (let j = 0; j <= 4; j++) f(0xeae3d8, (j - 2) * w * 0.215, 1.43, front + 0.27, 0.089, 2.35, 0.09)
+    f(col, 0, 2.88, front + 0.34, w + 0.12, 0.51, 0.86)
+    f(0xb7d4d7, w * 0.32, 1.43, front + 0.26, w * 0.18, 1.97, 0.057)
+    for (let j = 0; j < 7; j++) {
+      f(j % 2 ? 0xf9eed4 : col, ((j - 3) * w) / 7, 2.42, front + 0.67, w / 7, 0.13, 1.25)
+      f([0xeb9c37, 0x88af46, 0xca4e29][j % 3], (j - 4) * w * 0.093, 0.68, front + 0.33, w * 0.082, 0.28, 0.24)
+    }
+    f(0xdac195, -0.11 * w, 0.49, front + 0.27, 0.66 * w, 0.13, 0.43)
+    return
+  }
   const wall = [0x865f42, 0x57716a, 0x954e37, 0x675342, 0x435652][i % 5]
   const door = Math.min(w * 0.78, kind === 'garage' || kind === 'boat' || kind === 'stable' ? 2.8 : 1.24),
     h = kind === 'stable' ? 2.85 : 2.28

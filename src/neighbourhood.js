@@ -99,7 +99,7 @@ export function localSurroundings(tile, features) {
     if (kind === 'graves' && r.length) features.push([18, r, [], 0x7fa957, 10.9])
   }
 }
-export function picnics(tile, features, blocks, rings, models, seed) {
+export function picnics(tile, features, blocks, rings, models, seed, occupied = () => false) {
   if (!tile.park?.length) return
   const paths = features.filter(([k]) => k >= 20).map(([k, p]) => new Path(p))
   let count = 0
@@ -117,6 +117,7 @@ export function picnics(tile, features, blocks, rings, models, seed) {
       if (
         !inside(x, z, r) ||
         rings.some(([ring]) => inside(x, z, ring)) ||
+        occupied(x, z, 5) ||
         paths.some((p) => p.project(x, z).error < 4.2) ||
         blocks.some(([u, v, L, W]) => Math.hypot(u - x, v - z) < 2 + Math.hypot(L, W) / 2) ||
         features.some(([k, p]) => [1, 2, 12, 13].includes(k) && inside(x, z, p))
@@ -213,6 +214,7 @@ export function equestrian(tile, part, models, blocks, features) {
         horse.group.rotation.y = -q.angle
         horse.group.scale.setScalar(1.05)
       }
+      horse.sport = 'riding'
       models.push(horse)
     }
     if (L > 35 && W > 17) {

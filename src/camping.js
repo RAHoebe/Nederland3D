@@ -7,16 +7,20 @@ export function loadCamps([areas, names]) {
   sites = areas
   return names.map(([name, x, z, d]) => [name, [x, z, d, -0.72, 0.6, 1.3]])
 }
-export function parkLodging(key, part, rings, blocked) {
+export function parkLodging(key, part, rings, blocked, season = 'summer') {
   const [cabins, units] = sites[key] || [[], []]
   const pitches = units.filter(
     ([x, z]) =>
+      (season === 'summer' ||
+        generator(Math.round(x * 193 + z * 993))() <
+          (season === 'winter' ? 0.09 : season === 'spring' ? 0.62 : 0.39)) &&
       !blocked(x, z) &&
       !rings.some(([r, ...holes]) => inside(x, z, r) && !holes.some((h) => inside(x, z, h))),
   )
   for (const [x, z, a, type] of pitches) campUnit(part(x, z).basic, x, z, a, type)
   const occupied = pitches.map(([x, z]) => [x, z, 5.1])
   return {
+    pitches,
     cabins(blocks, skip, garden) {
       for (const i of cabins) {
         if (!blocks[i] || skip.has(i)) continue
@@ -51,7 +55,7 @@ export function parkLodging(key, part, rings, blocked) {
           tile.groves.push([px, pz, h * 0.49, h, i % 2, a])
           tile.simple.box(0x875b37, px, h * 0.26, pz, 0.34, h * 0.51, 0.34)
           tile.simple.add(
-            i % 2 ? 'pine' : 'ball',
+            i % 2 ? 'farTree' : 'crown',
             i % 2 ? 0x408158 : 0x81ae47,
             px,
             h * 0.66,

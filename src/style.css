@@ -146,55 +146,6 @@ h1 span {
 #north {
   padding: 0;
 }
-#layers {
-  left: var(--pad);
-  bottom: var(--pad);
-  align-items: stretch;
-  flex-direction: column;
-  padding: 8px;
-}
-#layers button {
-  justify-content: flex-start;
-  font-size: 14px;
-  gap: 10px;
-}
-#layers button:after {
-  content: '';
-  height: 14px;
-  width: 25px;
-  border-radius: 10px;
-  background: radial-gradient(circle at 7px 7px, #fff 4.5px, transparent 5px), #bfc9c5;
-  margin-left: auto;
-}
-#layers button[aria-pressed='true']:after {
-  background: radial-gradient(circle at 18px 7px, #fff 4.5px, transparent 5px), var(--sea);
-}
-#layers button svg {
-  color: #2e6a94;
-}
-#layers button:nth-child(2) svg {
-  color: #08766e;
-}
-#layers button:nth-child(3) svg {
-  color: #d86837;
-}
-#layers button[aria-pressed='false'] {
-  opacity: 0.64;
-}
-#layers button {
-  min-width: 135px;
-}
-#views {
-  left: 50%;
-  bottom: var(--pad);
-  transform: translateX(-50%);
-  white-space: nowrap;
-  gap: 2px;
-}
-#views button {
-  padding: 0 14px;
-}
-#views button[aria-pressed='true'],
 .primary {
   background: var(--sea);
   color: white;
@@ -204,7 +155,7 @@ h1 span {
 }
 #magnify {
   left: var(--pad);
-  bottom: 172px;
+  bottom: max(var(--pad), env(safe-area-inset-bottom));
 }
 #subtitle {
   display: block;
@@ -283,24 +234,7 @@ form input {
   flex: 1;
   padding: 0 9px;
 }
-@media (max-width: 1020px) {
-  #views button {
-    flex-direction: column;
-    height: 51px;
-    gap: 2px;
-    font-size: 12px;
-    padding: 0 11px;
-  }
-  #layers {
-    bottom: 104px;
-  }
-  #magnify {
-    bottom: 254px;
-  }
-  #camera {
-    bottom: 104px;
-  }
-}
+
 @media (max-width: 600px) {
   :root {
     --pad: 10px;
@@ -327,50 +261,14 @@ form input {
     min-width: 35px;
     padding: 0 7px;
   }
-  #views {
-    bottom: 23px;
-    width: calc(100% - 18px);
-    justify-content: space-evenly;
-  }
-  #views button {
-    padding: 0 4px;
-    flex: 1;
-    font-size: 10px;
-  }
-  #layers {
-    bottom: 94px;
-    padding: 5px;
-  }
-  #layers button {
-    height: 33px;
-    font-size: 12px;
-    min-width: 110px;
-    padding: 0 5px;
-    gap: 6px;
-  }
-  #magnify {
-    bottom: 211px;
-  }
-  #camera {
-    bottom: 94px;
-  }
+
 }
 @media (max-height: 500px) {
   :root {
     --pad: 9px;
   }
-  #layers {
-    bottom: 27px;
-  }
-  #magnify {
-    bottom: 176px;
-  }
   #camera {
     bottom: 27px;
-  }
-  #views {
-    bottom: 26px;
-    left: 55%;
   }
 }
 #locate {
@@ -462,9 +360,6 @@ form input {
 .night form input {
   background: #284352;
   color: #e5f7f6;
-}
-.night #layers button svg {
-  color: #61cdbf;
 }
 @media (max-width: 760px) {
   #locate span {
@@ -672,9 +567,6 @@ body:has(#info:not([hidden])) #location {
   font-size: 12px;
   font-weight: 850;
 }
-#layers {
-  min-width: 184px;
-}
 .mode {
   display: flex;
   gap: 16px;
@@ -729,12 +621,6 @@ body:has(#info:not([hidden])) #location {
   background: #a03e42;
 }
 @media (max-width: 680px) {
-  #layers {
-    min-width: 0;
-  }
-  #layers button {
-    font-size: 11px;
-  }
   #heightScale {
     width: 54px;
   }
@@ -887,14 +773,7 @@ body:has(#info:not([hidden])) #location {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-@media (max-height: 490px) {
-  #magnify {
-    bottom: 145px;
-  }
-  #layers {
-    bottom: 14px;
-  }
-}
+
 
 /* connected */
 #garmin {
@@ -1066,17 +945,6 @@ body:has(#info:not([hidden])) #location {
 #gResults button:nth-child(odd) {
   background: #e8f3ec;
 }
-#prefTabs {
-  display: flex;
-  gap: 6px;
-  border-bottom: 1px solid #cfe0da;
-  padding-bottom: 9px;
-  margin-bottom: 12px;
-}
-#prefTabs button[aria-pressed='true'] {
-  background: var(--sea);
-  color: white;
-}
 #linksFrame {
   width: 100%;
   height: min(68dvh, 780px);
@@ -1127,3 +995,75 @@ body:has(#info:not([hidden])) #location {
 #tourBar {position:fixed;z-index:8;bottom:86px;left:50%;transform:translateX(-50%);background:#fffdf6;color:#123d42;border-radius:22px;padding:6px 10px 6px 16px;box-shadow:0 3px 14px #143d4033;font-weight:800;max-width:95vw;width:max-content}
 #tourBar button {background:#e5f1ed;padding:0 12px}
 @media(max-width:680px){#tourBar {bottom:132px}}
+#calendarPanel{z-index:6;right:var(--pad);top:calc(var(--pad) + 60px);max-height:calc(100dvh - var(--pad) - 74px);width:min(352px,calc(100vw - 2 * var(--pad)));overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:100%;padding:16px 19px 19px;gap:7px;box-shadow:0 12px 42px #082b3747}
+#calendarPanel h2{font-size:20px;letter-spacing:-.4px}
+#calendarPanel .row{display:flex;align-items:center;justify-content:space-between;margin:0}
+#calendarPanel .yearFields{display:grid;grid-template-columns:1.55fr 1fr;gap:10px}
+#calendarPanel label{display:grid;min-width:0;gap:4px;font-size:13px;font-weight:850}
+#calendarPanel select,#calendarPanel input{min-width:0;width:100%;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:11px;padding:8px;font:750 14px Nunito,Arial}
+#realDate,#calendarAuto{font-size:13px;height:28px;padding:0 5px;text-decoration:underline;text-underline-offset:3px}
+#calendarButton[aria-expanded=true],#startYear,#yearBar #playYear{background:var(--sea);color:white}
+#startYear{margin-top:7px;height:44px}
+#startYear small{opacity:.82}
+#sunArc{background:linear-gradient(180deg,#80c6d729,#f2b06129);padding:4px 11px 8px;border-radius:12px;font-size:12px}
+#sunArc svg{display:block;width:100%}
+#weatherNote,#dateNote{line-height:1.4;font-size:12px;min-height:17px}
+#dateNote{font-size:13px;padding:2px 0}
+#yearBar{top:calc(var(--pad) + 66px);left:50%;transform:translateX(-50%);z-index:4;gap:9px;padding:7px;max-width:95vw}
+#yearBar>div{display:grid;width:min(36vw,330px);gap:4px}
+#yearBar input{width:100%;margin:0;accent-color:var(--sea)}
+#yearLabel{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.yearRunning #garmin,body.yearRunning #magnify,body.yearRunning #camera,body.yearRunning #location{display:none}
+body.yearRunning #yearBar{top:auto;bottom:30px}
+@media(max-width:870px){#locate span{display:none}#actions button{min-width:34px;padding:0 6px}}
+@media(max-width:480px){#actions button{min-width:30px;padding:0 5px}header>svg{display:none}#yearBar>div{width:57vw}}
+@media(max-width:360px){header h1{font-size:14px}#actions button{min-width:26px;padding:0 3px}}
+
+:root:not(.night){color-scheme:light}
+#panel{width:min(820px,94vw);padding:21px 26px 26px}
+#panel .row{margin-bottom:10px}
+#prefTabs{display:flex;flex-wrap:wrap;gap:4px;padding-bottom:11px;border-bottom:1px solid var(--line);margin:0 0 15px}
+#panel #prefTabs button{background:transparent;color:var(--ink);height:36px;font-size:14px}
+#panel #prefTabs button:hover{background:color-mix(in srgb,var(--sea) 14%,var(--paper))}
+#panel #prefTabs button[aria-pressed=true]{background:var(--sea);color:white}
+#panel .prefPage[hidden]{display:none!important}
+#panel .prefPage section,#panel #gPrefs{margin:0;padding:0;border:0}
+#panel .prefPage h3{margin:3px 0 9px}
+#panel .prefPage p{margin:7px 0 11px;line-height:1.42}
+#panel .prefPage select,#panel input:not([type=checkbox]){background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+#panel .prefPage input[type=checkbox]{accent-color:var(--sea)}
+#panel .columns{gap:20px}
+#panel .mode{margin-bottom:12px}
+#panel .prefPage .remember{margin:8px 0}
+#panel #linksFrame{display:block;color-scheme:light;height:min(66dvh,580px)}
+.night #panel #linksFrame{color-scheme:dark}
+.night #panel #releaseTag,.night #panel small,.night #panel #windStatus,.night #panel #helper,.night #area{color:#92e6d9}
+.night #panel option,.night #panel .mode,.night #garmin select,.night #garmin option,.night #gFind select,.night #gFind option,.night #gResults button:nth-child(odd),.night #gFind input{background:#264858;color:#f2fffc}
+.night #garmin select,.night #gFind select,.night #gFind input{border:1px solid #547783}
+.night #gResults small,.night #garmin #gKm,.night #gFind label,.night #gTotal{color:#c5e5ea}
+.night #panel select,.night #calendarPanel select,.night #calendarPanel input{color-scheme:dark}
+@media(max-width:680px){#panel{padding:13px 15px}#panel #prefTabs button{font-size:12px;padding:5px 8px}#panel .columns{gap:10px}}
+
+.night #panel #releaseTag{background:#264858}
+#panel :is(#windAngle,#moment){font:inherit;border-radius:9px;padding:6px;max-width:100%}
+#panel #windAngle{width:100%;margin:4px 0}
+#panel .remember:has(#moment){display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px}
+#panel .remember:has(#moment) select{min-width:41%}
+#panel #linksFrame{height:min(68dvh,520px)}
+.night #panel .primary,.night #panel #prefTabs button[aria-pressed=true]{background:#086b65;color:#fff}
+/* connected */
+#alertList button{width:100%;padding:5px 8px;min-height:27px;font-size:13px;border-radius:8px;color:inherit;text-align:left;justify-content:start;background:#66adad22;margin:3px 0}
+#alertList button:hover{background:#5db89755}
+/* end connected */
+#graphics{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+#graphics summary{color:inherit;cursor:pointer;font-weight:850;margin-bottom:8px}
+#graphics label{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px;margin:6px 0;font-size:14px;font-weight:750}
+#graphics select{width:53%;min-width:116px;font:inherit;border-radius:9px;padding:5px}
+#graphicsStatus{display:block;font-variant-numeric:tabular-nums;margin:10px 0 3px}
+#graphics #applyAA{font-size:13px;width:100%;margin-bottom:6px}
+#panel[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);overflow:hidden;box-sizing:border-box}
+#panel .prefPage{grid-area:3/1;min-height:0;min-width:0;align-content:start;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+#panel.measure{grid-template-rows:auto auto max-content}
+#panel.measure .prefPage[hidden]{display:block!important;visibility:hidden}
+#panel.measure .columns[hidden]{display:grid!important}
+#panel:not(.measure) #linksFrame{height:100%}

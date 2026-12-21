@@ -1,5 +1,6 @@
+import { figure } from './mens.js'
 import * as T from 'three'
-import { Batch, generator } from './geometry.js'
+import { Batch, generator, geometries } from './geometry.js'
 import { fit } from './cartoon.js'
 export function object(parent, fn) {
   const node = new T.Group(),
@@ -28,40 +29,64 @@ export function local(b, x, y, z, a = 0, scale = 1) {
     )
 }
 export const colors = [0xf65a39, 0x1386bc, 0xf1ba27, 0xd64672, 0x74b046, 0x4562b8, 0xf68f23, 0x018378]
-export function person(b, x, y, z, i = 0, a = 0, sit = false, size = 1, arms = false, walking = false) {
+export function person(
+  b,
+  x,
+  y,
+  z,
+  i = 0,
+  a = 0,
+  sit = false,
+  size = 1,
+  arms = false,
+  walking = false,
+  grip = false,
+  motion = {},
+) {
   const f = local(b, x, y, z, a, size)
-  const skin = [0xf1b181, 0xb46d43, 0xf3bf99, 0x865235][i % 4],
-    shirt = colors[(i * 5 + Math.floor(i / 7)) % 8],
-    pants = i % 2 ? 0x204269 : 0x263344
-  const h = sit ? 0 : 0.78
-  f(shirt, 0, h + 0.34, 0, 0.32, 0.61, 0.45)
-  f(skin, 0.02, h + 0.84, 0, 0.34, 0.395, 0.36)
-  f([0x4c3021, 0x211c1c, 0x824826, 0xcca546][i % 4], 0, h + 1, 0, 0.375, 0.145, 0.38)
-  if (i % 5 === 1 || i % 5 === 4) {
-    f(i % 2 ? 0x4c3021 : 0xbd843f, -0.163, h + 0.84, 0, 0.133, 0.45, 0.406)
-    f(shirt, 0, h + 0.062, 0, 0.46, 0.32, 0.568)
+  figure((col, u, v, w, l, h, d, angle = 0) => f(col, u, v, w, l, h, d, 0, angle, 'body'), i, {
+    sit,
+    arms,
+    walking,
+    grip,
+    detail: sit || size < 1,
+    ...motion,
+  })
+}
+// Small articulated figures for changing poses in rides. Reuse the same
+// instance buffer through each cycle, also when the passenger boards again.
+const costume = new T.MeshLambertMaterial({ flatShading: true })
+export function movingFigure(parent, id, size, sit = false) {
+  const mesh = new T.InstancedMesh(geometries.body, costume, 40)
+  mesh.frustumCulled = false
+  const node = new T.Group(),
+    matrix = new T.Matrix4(),
+    scale = new T.Vector3(),
+    color = new T.Color()
+  node.add(mesh)
+  parent.add(node)
+  function emit(col, x, y, z, w, h, d, angle = 0) {
+    matrix
+      .makeRotationZ(angle)
+      .scale(scale.set(w * size, h * size, d * size))
+      .setPosition(x * size, y * size, z * size)
+    mesh.setMatrixAt(mesh.count, matrix)
+    mesh.setColorAt(mesh.count++, color.setHex(col))
   }
-  if (i % 4 === 0) f(0xfaf2d9, 0, h + 0.44, 0, 0.334, 0.089, 0.455)
-  if (i % 7 === 2) f(0x865036, -0.205, h + 0.36, 0, 0.194, 0.424, 0.326)
-  if (i % 3 === 0) f(shirt, 0.097, h + 1.052, 0, 0.53, 0.071, 0.42)
-  for (const side of [-1, 1]) {
-    if (!walking)
-      f(pants, sit ? 0.235 : 0, h + 0.03, side * 0.116, sit ? 0.67 : 0.19, sit ? 0.19 : 0.42, 0.192)
-    if (!walking)
-      f(pants, sit ? 0.46 : 0, h - (sit ? 0.21 : 0.414), side * 0.116, 0.17, sit ? 0.54 : 0.64, 0.17)
-    if (!walking) f(0xf4eee1, sit ? 0.52 : 0.067, h - (sit ? 0.49 : 0.699), side * 0.116, 0.29, 0.135, 0.18)
-    f(
-      skin,
-      sit ? 0.15 : 0.04,
-      h + (arms ? 0.85 : 0.34),
-      side * 0.295,
-      0.144,
-      0.61,
-      0.14,
-      0,
-      arms ? -0.47 : sit ? 0.63 : 0.09,
-    )
+  node.pose = (phase) => {
+    mesh.count = 0
+    figure(emit, id, {
+      phase,
+      detail: true,
+      sit,
+      grip: sit,
+      kick: sit ? 0.39 + 0.73 * Math.sin(phase) : 0,
+      stride: sit ? 0 : 0.93,
+    })
+    mesh.instanceColor.needsUpdate = mesh.instanceMatrix.needsUpdate = true
   }
+  node.pose(0)
+  return node
 }
 export function queue(parent, x, z, a, count) {
   const b = new Batch(),

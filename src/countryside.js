@@ -1,3 +1,4 @@
+import { clubFields } from './honkbal.js'
 import { reviewedEnd } from './wegcorrectie.js'
 import { gunzipSync, strFromU8 } from 'fflate'
 import { inside } from './grounds.js'
@@ -6,7 +7,9 @@ import { generator, Path } from './geometry.js'
 export function outsideData(key) {
   const text = globalThis.nlBuiten?.[key]
   if (!text) return key === 'index' ? [] : {}
-  return JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)))))
+  const data = JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)))))
+  if (data.game) data.game = clubFields(key, data.game)
+  return data
 }
 export function localLines(extra, tx, tz) {
   return (extra.l || []).map(([k, ...p]) => {
@@ -168,10 +171,11 @@ export function woods(t, x, z, w, h, style, rot) {
       b.add('pine', p[i], x, h * (0.36 + i * 0.153), z, span, h * 0.41, span, rot + i * 0.31)
     }
   } else {
+    b.add('winterCrown', 0xffffff, x, h * 0.67, z, w, h * 0.7, w, rot)
     const c = style === 5 ? [0x679246, 0x8dbb54, 0xaac66a] : [0x46602a, 0x648643, 0x89aa4d]
     for (let i = 0; i < 4; i++)
       b.add(
-        'ball',
+        'leafCluster',
         c[Math.min(i, 2)],
         x + Math.cos(i * 2.39 + rot) * w * 0.12,
         h * (0.53 + i * 0.092),

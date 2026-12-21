@@ -143,6 +143,7 @@ function boating(route, kind, index, narrow = false) {
     240,
   )
   model.leisure = true
+  if (wake) model.sport = 'waterski'
   return model
 }
 function rental(part, models, site, kind) {
@@ -274,6 +275,7 @@ function piste(part, models, [, x, z, l, w, a]) {
       l,
     ),
   )
+  models.at(-1).sport = 'skiing'
 }
 export function addLaunchWater(rows, features) {
   for (const [k, x] of rows) {

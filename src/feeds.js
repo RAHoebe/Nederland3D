@@ -128,12 +128,99 @@ async function buses(file, region = false) {
   if (!header?.[3]) throw new Error('GTFS-RT-kop ontbreekt')
   return { rows: result, time: header[3] * 1000 }
 }
+// NDW DATEX II v3. Only active measures and observed incidents, never the planning feed.
+// This worker has no DOMParser. Ignore free text and keep only typed fields and coordinates.
+async function situations(file) {
+  const gzip = new Uint8Array(await file.slice(0, 2).arrayBuffer())
+  let stream = file.stream()
+  if (gzip[0] === 31 && gzip[1] === 139) stream = stream.pipeThrough(new DecompressionStream('gzip'))
+  const chunks = []
+  let size = 0
+  for await (const part of stream.pipeThrough(new TextDecoderStream())) {
+    size += part.length
+    if (size > 24000000) throw Error('NDW-bericht te groot')
+    chunks.push(part)
+  }
+  const xml = chunks.join('').replace(/<(\/?)[\w.-]+:/g, '<$1')
+  const field = (s, k) => s.match(new RegExp('<' + k + '(?:\\s[^>]*)?>([^<]+)</' + k + '>'))?.[1].trim()
+  const time = Date.parse(field(xml, 'publicationTime'))
+  if (!Number.isFinite(time) || !xml.includes('</messageContainer>') || !xml.includes('SituationPublication'))
+    throw Error('Geen NDW-situatiebeeld')
+  const rows = [],
+    seen = new Set()
+  for (const [record, head] of xml.matchAll(/<situationRecord\b([^>]*)>[\s\S]*?<\/situationRecord>/g)) {
+    const type = head.match(/xsi:type="(?:[\w.-]+:)?(\w+)"/)?.[1]
+    const get = (k) => field(record, k)
+    const start = Date.parse(get('overallStartTime')),
+      end = Date.parse(get('overallEndTime'))
+    if (
+      !(start <= time) ||
+      end <= time ||
+      get('validityStatus') === 'suspended' ||
+      ['cancelled', 'planned', 'beingTerminated', 'terminated', 'approved'].includes(
+        get('operatorActionStatus'),
+      ) ||
+      ['unlikely', 'riskOf'].includes(get('probabilityOfOccurrence'))
+    )
+      continue
+    const rule = get('roadOrCarriagewayOrLaneManagementType')
+    const closed = ['roadClosed', 'carriagewayClosures'].includes(rule)
+    const works = get('causeType') === 'roadMaintenance'
+    let kind
+    if (type === 'Accident') kind = 'crash'
+    else if (type === 'VehicleObstruction' && get('vehicleObstructionType') === 'brokenDownVehicle')
+      kind = 'breakdown'
+    else if (type === 'GeneralObstruction') kind = 'obstacle'
+    else if (type === 'RoadOrCarriagewayOrLaneManagement') {
+      if (closed) kind = 'closed'
+      else if (works) kind = 'work'
+      else if (rule === 'laneClosures') kind = 'lane'
+    }
+    if (!kind) continue
+    const pairs = get('posList')?.split(/\s+/).map(Number)
+    const lat = pairs?.[0] ?? Number(get('latitude')),
+      lon = pairs?.[1] ?? Number(get('longitude'))
+    if (!(lat >= 50.72 && lat <= 53.61 && lon >= 3.3 && lon <= 7.25)) continue
+    const x = (lon - 5.387) * 68430,
+      z = (52.154 - lat) * 111270
+    let angle = (Number(get('bearing')) * Math.PI) / 180 - Math.PI / 2
+    for (let j = 2; pairs && j + 1 < pairs.length; j += 2) {
+      const u = (pairs[j + 1] - lon) * 68430,
+        v = (lat - pairs[j]) * 111270
+      if (Math.hypot(u, v) > 3) {
+        angle = Math.atan2(v, u)
+        break
+      }
+    }
+    const id = kind + ':' + Math.round(x / 12) + ':' + Math.round(z / 12)
+    if (seen.has(id)) continue
+    seen.add(id)
+    rows.push({
+      id,
+      kind,
+      x,
+      z,
+      angle: Number.isFinite(angle) ? angle : null,
+      works,
+      roadClosed: rule === 'roadClosed',
+      ramp: /slip|connecting/i.test(get('carriageway')),
+      start,
+      end: Number.isFinite(end) ? end : null,
+    })
+  }
+  // A verified, empty situation publication can legitimately clear the map.
+  return { rows, time, complete: true }
+}
 let meters
 onmessage = async ({ data: { file, feed, request, sites } }) => {
   if (sites) meters = sites
   try {
     if (file.size > 100000000) throw new Error('Bestand te groot')
-    const result = await (feed === 'ndw' ? traffic(file, meters) : buses(file, true))
+    const result = await (feed === 'alerts'
+      ? situations(file)
+      : feed === 'ndw'
+        ? traffic(file, meters)
+        : buses(file, true))
     postMessage({ result, feed, request })
   } catch {
     postMessage({ error: true, feed, request })

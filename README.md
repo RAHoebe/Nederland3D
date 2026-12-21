@@ -1,30 +1,37 @@
 # Nederland3D
 
-**[Open de 3D-kaart](https://rahoebe.github.io/Nederland3D/)** · [Releasegeschiedenis](release-notes.md)
+**[Open de 3D-kaart](https://rahoebe.github.io/Nederland3D/)** · [Download 1.11.0](https://github.com/RAHoebe/Nederland3D/releases/tag/v1.11.0) · [Handleiding](doc/handleiding.md) · [Releasegeschiedenis](doc/release-notes.md)
 
-De demo laadt kaartdetails per gebied en simuleert het verkeer. Gebruik een desktopbrowser met WebGL 2.
+Verken Nederland van bovenaf tot op straatniveau. De online kaart simuleert het verkeer en werkt zonder extensie. Voor actuele verkeersmeldingen, OV en je eigen Garmin-activiteiten gebruik je de lokale kaart. Kies een desktopbrowser met WebGL 2.
 
-[![Naarden-Vesting met de stervormige wallen en dubbele vestinggracht](naarden-vesting.jpg)](https://rahoebe.github.io/Nederland3D/#view=52.2966493,5.1632829,2615.02,-11.459,65.89,3,42&light=day)
+[![Naarden-Vesting met de stervormige wallen en dubbele vestinggracht](screenshots/naarden-vesting.jpg)](https://rahoebe.github.io/Nederland3D/#view=52.2966493,5.1632829,2615.02,-11.459,65.89,3,42&light=day)
 
-## Nieuw in [1.10.2](https://github.com/RAHoebe/Nederland3D/releases/tag/v1.10.2)
+## Nieuw in [1.11.0](doc/release-notes.md#1110)
 
-Alle bruggen blijven dicht. Auto’s, fietsers en voetgangers kunnen zonder slagbomen oversteken. Leuningen staan langs de buitenranden van aansluitende brugdekken.
+Bekijk een jaar in twee minuten. Open **Weer en kalender → Een jaar in Nederland** en pauzeer op een dag die je van dichtbij wilt bekijken. Probeer het [speelkwartier in Amersfoort](https://rahoebe.github.io/Nederland3D/#view=52.146965,5.393841,36,16,36,1.5,42&date=2026-06-11&minute=613&weather=clear), de [graanoogst](https://rahoebe.github.io/Nederland3D/#view=52.46322,5.51171,79,55,31,2,42&date=2026-08-06&minute=848) of de [kerstmarkt op de Hof](https://rahoebe.github.io/Nederland3D/#view=52.156409,5.389426,42,30,43,3,42&date=2026-12-18&minute=1140).
 
-[Vondelbrug in Utrecht](https://rahoebe.github.io/Nederland3D/#view=52.0780676,5.1219993,73,25,53,2,42&light=day) · [Kwekersweg in Amersfoort](https://rahoebe.github.io/Nederland3D/#view=52.1620615,5.3788457,72,-26,45,2,42&light=day) · [Schroebrug in Middelburg](https://rahoebe.github.io/Nederland3D/#view=51.4941995,3.6134212,90,35,52,2,42&light=day) · [Magere Brug in Amsterdam](https://rahoebe.github.io/Nederland3D/#view=52.3635803,4.9023734,100,-52,42,2,42&light=day)
+- **Op straat** zie je gezinnen, spelende kinderen, schoolpleinen en sporters. Zoek in **Verkennen** op **Jaar** voor voorbeelden met de bijbehorende datum en tijd.
+- **Op de sportvelden** wordt zonder kalenderdatum op ongeveer de helft van de velden gespeeld. Bekijk het [padeldubbelspel in Amersfoort](https://rahoebe.github.io/Nederland3D/#view=52.1417597,5.418156,32,21,39,1.35,42&light=day&season=summer) of zoek op **Elisabeth Groen** voor een potje basketbal in het park.
+- **In de winter** zijn de loofbomen kaal en blijven voetstappen zichtbaar in de sneeuw. Bekijk de verlichte winkelstraten en de sleehelling in Elisabeth Groen.
+- **Rond Amersfoort en Utrecht** kun je de herstelde [aanloop naar de A28](https://rahoebe.github.io/Nederland3D/#view=52.1318538,5.379263,486.645,-259.649,46.18,3,42&light=day&season=summer), de [hockeyvelden bij De Schammer](https://rahoebe.github.io/Nederland3D/#view=52.1507463,5.4208934,225.323,-259.649,46.18,3,42&light=day&season=summer) en de [stationspassage in Overvecht](https://rahoebe.github.io/Nederland3D/#view=52.1100311,5.1256496,161.99,-70.43,21.199,3,42&light=day&season=summer) bekijken.
+- **Bij de [spoorwegovergang bij Baarn](https://rahoebe.github.io/Nederland3D/#view=52.2073998,5.2833598,60,23,38,1.6,42&light=day&season=summer)** zie je de rode lichten knipperen en de bomen sluiten zodra een trein nadert. De animatie volgt de treinen in de kaart.
+- **Bij het inzoomen** verschijnen de gebouwen sneller. Met **Instellingen → Beeld en licht → WebGL en scherpte** regel je anti-aliasing, renderschaal en schaduwen.
 
-### Correcties na de luchtfotocontrole
+### Actuele wegmeldingen op de lokale kaart
 
-We hebben 207 locaties met luchtfoto’s gecontroleerd. Bij 142 van de 151 brugmeldingen is de kaart aangepast. Zo lopen wegen en fietspaden nu door de poorten heen. Bij 11 van de 56 fietspadmeldingen zijn verbindingen toegevoegd, waaronder acht trappen, twee oversteken en een verhard pad op de Herikhuizerweg.
+Schakel **Instellingen → Livebronnen → Wegwerk en incidenten** in met extensie **1.6.4**. Kies in de instellingen de dichtstbijzijnde melding per categorie. NDW levert de locatie en het type incident. De afzetting, machines, hulpvoertuigen en personen zijn een visuele simulatie. Auto’s en motoren zoeken waar mogelijk een vrije rijstrook of een andere afslag. Gebruik de kaart niet voor navigatie.
 
-[Nobelpoort in Zierikzee](https://rahoebe.github.io/Nederland3D/#view=51.6539461,3.9198365,90,-24,42,6,42&light=day) · [Amsterdamse Poort in Haarlem](https://rahoebe.github.io/Nederland3D/#view=52.3806109,4.6464476,90,-24,42,6,42&light=day) · [Fietsbrug in Houten](https://rahoebe.github.io/Nederland3D/#view=52.0161371,5.1818122,72,-24,49,2,42&light=day)
+![Voorbeeld van een NDW-melding op de A1 met een gesimuleerde graafmachine, werkbus en wegwerkers](screenshots/wegwerk-A1.png)
 
-[Bekijk alle 207 locaties met luchtfoto’s, brongegevens en correcties](luchtfotocontrole.md) · [Alle wijzigingen in 1.10.2](release-notes.md#1102)
+[Alle wijzigingen in 1.11.0](doc/release-notes.md#1110) · [Kaartcontrole van 207 bruggen en fietspaden](doc/luchtfotocontrole.md)
 
 ## Meer op de kaart
 
 Wissel naast de dag- en nachtknop van seizoen. Volg een trein over de [Utrechtse spoorbruggen](https://rahoebe.github.io/Nederland3D/#view=52.1106348,5.0782782,565.634,-13.751,28.877,3,42&light=day), bekijk de [woonboten aan de Vecht](https://rahoebe.github.io/Nederland3D/#view=52.11787,5.0918,89,-40,32,3,42&light=day) of vlieg langs de [twee Tacitusbruggen](https://rahoebe.github.io/Nederland3D/#view=51.8850941,5.7388175,261.896,-25.669,12.834,3,42&light=day). De kaart bevat ook meer details op sportvelden, in attractieparken en op het water.
 
-[19 locaties met uitleg en brongegevens](kaartlocaties.md) · [Controle van wegen en rijstroken](wegcontrole.md) · [Alle versies](release-notes.md)
+[19 locaties met uitleg en brongegevens](doc/kaartlocaties.md) · [Controle van wegen en rijstroken](doc/wegcontrole.md) · [Alle versies](doc/release-notes.md)
+
+Bekijk ook de uitleg over [schoolpleinen, lunchwandelingen, spel in de tuin en sporen in de sneeuw](doc/handleiding.md#schooldag-tuinspel-en-sneeuw).
 
 ## Spring naar een uitzicht
 
@@ -33,6 +40,8 @@ Wissel naast de dag- en nachtknop van seizoen. Volg een trein over de [Utrechtse
 Deel je eigen camerastand via **Verkennen → Mijn favorieten → Kopieer link naar dit uitzicht**.
 
 ## Lokaal installeren
+
+[Zelf bouwen en testen](doc/build.md) · [WebGL en actuele wegmeldingen](doc/handleiding.md#webgl-en-actuele-wegmeldingen)
 
 **Via Git** kun je de kaart direct openen zonder Node.js of bouwstap.
 
@@ -51,6 +60,6 @@ Open `Nederland3D/Nederland3D.html` in Chrome of Edge. De map `live-kaart/` staa
 
 ## Wat voegt de extensie toe?
 
-Volg bussen, trams, metro’s, schepen en vliegtuigen op basis van gemelde posities. Verkeersmetingen bepalen de drukte en snelheid van de gesimuleerde auto’s. Met een eigen NS-sleutel zie je treinposities en de volgende stations. Met een eigen Garmin-sleutel kun je activiteiten zoeken, routes afspelen en zien waar je vaak komt. Je tracks blijven lokaal opgeslagen.
+Herlaad bij een update de uitgepakte extensie en vernieuw daarna het kaartvenster. Volg bussen, trams, metro’s, schepen en vliegtuigen op basis van gemelde posities. Verkeersmetingen bepalen de drukte en snelheid van de gesimuleerde auto’s. Met een eigen NS-sleutel zie je treinposities en de volgende stations. Met een eigen Garmin-sleutel kun je activiteiten zoeken, routes afspelen en zien waar je vaak komt. Je tracks blijven lokaal opgeslagen.
 
-Laad `browser-extensie` uit de clone of de **Nederland3D-lokaal**-zip in Chrome of Edge via **Ontwikkelaarsmodus → Uitgepakte extensie laden**. Sta toegang tot bestands-URL’s toe en vernieuw de kaart. [Installatie en databronnen](handleiding.md#extensie-en-databronnen)
+Laad `browser-extensie` uit de clone of de **Nederland3D-lokaal**-zip in Chrome of Edge via **Ontwikkelaarsmodus → Uitgepakte extensie laden**. Sta toegang tot bestands-URL’s toe en vernieuw de kaart. [Installatie en databronnen](doc/handleiding.md#extensie-en-databronnen)

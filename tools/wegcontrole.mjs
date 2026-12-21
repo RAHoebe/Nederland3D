@@ -97,7 +97,7 @@ if (process.argv.includes('--lanes'))
       ? 1
       : 0,
   )
-const confirmed = JSON.parse(read('doorlopendewegen.json'))
+const confirmed = JSON.parse(file('doc/doorlopendewegen.json','utf8'))
 const stats = { cells: 0, lines: 0, zeroSegments: 0, openEnds: 0, alignedPairs: 0, remaining: 0 }
 const adjustments = {},
   edgeRows = [],
@@ -224,7 +224,7 @@ if (process.argv.includes('--write') && !process.argv.includes('--verify'))
 if (process.argv.includes('--report')) {
   const verify = process.argv.includes('--verify')
   write(
-    verify ? 'wegcontrole-na.local.json' : 'wegcontrole.local.json',
+    verify ? 'doc/wegcontrole-na.local.json' : 'doc/wegcontrole.local.json',
     JSON.stringify({ counts, transitions, stats, examples, marks, branches, unknown, changed }),
   )
   if (verify) {
@@ -321,7 +321,7 @@ if (process.argv.includes('--report')) {
       'Herhaal met \`node tools/wegcontrole.mjs --verify --report\`. De test controleert geometrie en verbindingen. Hij bewijst geen volledige overeenstemming met de fysieke weg of de lokale verkeersregels.',
       '',
     ]
-    write('wegcontrole.md', report.join('\n'))
+    write('doc/wegcontrole.md', report.join('\n'))
   }
 }
 if (

@@ -1,3 +1,8 @@
+import { graphicsControls } from './beeld.js'
+import { roadAlerts } from './wegmeldingen.js'
+import { schoolPlaces } from './schoolplein.js'
+import { yearControls, yearPlaces } from './jaar.js'
+import { atmosphere } from './weer.js'
 import { excursionDirectory } from './ontdekken.js'
 import { iceScene, iceViews } from './ijs.js'
 import { bridgeViews } from './rivierbruggen.js'
@@ -21,7 +26,7 @@ import { outsideData } from './countryside.js'
 import { identify, directory } from './facilities.js'
 import { scenery, landscapeMaterial } from './seasons.js'
 import { waterWidths, loadBanks } from './water.js'
-import { painted } from './geometry.js'
+import { painted, roofPaint } from './geometry.js'
 import { OVERVIEW_DISTANCE, wheelZoom, zoomDistance, cursorOffset, aheadOf, qualities } from './mapScale.js'
 import { normal, localList, coordinates, pdok, roadNear } from './explore.js'
 import { localMap, inRegion } from './region.js'
@@ -106,8 +111,7 @@ const viewpoints = {
   ],
   motorway: [['Spoorviaduct', [2510, -1825, 104, 1.02, 0.3]]],
 }
-let activeView = 'city',
-  detailIndex = 0
+let detailIndex = 0
 const cameraState = ([x, z, d, yaw, tilt, height = 3, fov = 42]) => ({ x, z, d, yaw, tilt, height, fov })
 const startCamera = [0, -160, innerWidth < 680 ? 4160 : 3670, -0.13, 1.18]
 let view = cameraState(startCamera),
@@ -162,7 +166,7 @@ function foldInfo(folded) {
   button.setAttribute('aria-label', button.title)
 }
 
-let flightTour, anchor
+let calendar, flightTour, anchor
 function focus(id) {
   anchor = null
   flightTour?.stop()
@@ -180,92 +184,54 @@ function focus(id) {
   el('info').hidden = !id
   el('location').hidden = !!id
 }
-// All shortcuts share the current location until the user pans or chooses a new place.
 function regionalPresets({ x, z } = goal) {
   const city = settlementAt(catalogNL, x, z)
-  const station = nearest(catalogNL.stations, x, z)
-  const [road] = roadNear(catalogNL.roads, x, z)
-  const views = {
-    station:
-      station[4] === 'AMF'
-        ? presets.station
-        : station[4] === 'HVL'
-          ? presets.hoevelaken
-          : [station[2], station[3], 435, -0.6, 0.66],
-    city: city[1] === 'Amersfoort' ? presets.city : cameraFor(city),
-    motorway: [road.u, road.v, 176, -road.angle - 0.82, 0.4],
-    region: [x, z, Math.max(38500, (31000 * innerHeight) / innerWidth), 0, 1.02],
-    overview: [-6700, 6000, Math.max(523000, (370000 * innerHeight) / innerWidth), 0, 1.03],
-  }
-  const snapshots = {
-    station:
-      station[4] === 'AMF'
-        ? viewpoints.station
-        : [
-            ['Stationsomgeving', [station[2], station[3], 860, 0.57, 0.79]],
-            ['Sporen', [station[2], station[3], 154, -1.2, 0.43]],
-          ],
-    city:
-      city[1] === 'Amersfoort'
-        ? viewpoints.city
-        : attractions
-            .filter((p) => p.city === city[1] && p.camera !== views.city)
-            .map((p) => [p.name, p.camera]),
-    motorway: [[road.ref + ' · omgeving', [road.u, road.v, 515, -road.angle + 0.78, 0.77]]],
-    region: [
-      [city[1] + ' · omgeving', [x, z, 8500, 0.19, 0.95]],
-      ['Ruime regio', [x, z, 78000, -0.12, 1.06]],
-    ],
-    overview: [['Regio ' + city[1], views.region]],
-  }
-  if (!snapshots.city.length) snapshots.city.push([city[1], [city[2], city[3], 1070, 0.45, 0.67]])
-  const names = {
-    station: station[1],
-    city: city[1],
-    motorway: road.ref,
-    region: 'Regio ' + city[1],
-    overview: 'Nederland',
-  }
-  for (const [id, name] of Object.entries(names)) el(id).title = name
-  return { views, snapshots, names }
+  const center = city[1] === 'Amersfoort' ? presets.city : cameraFor(city)
+  const snapshots =
+    city[1] === 'Amersfoort'
+      ? viewpoints.city
+      : attractions.filter((p) => p.city === city[1] && p.camera !== center).map((p) => [p.name, p.camera])
+  if (!snapshots.length) snapshots.push([city[1], [city[2], city[3], 1070, 0.45, 0.67]])
+  return { center, snapshots, name: city[1] }
 }
 let activeOptions
 function resetArea() {
   activeOptions = null
   detailIndex = 0
-  for (const button of el('views').children) {
-    button.setAttribute('aria-pressed', 'false')
-    button.removeAttribute('title')
-  }
 }
 function chooseLocation(name, cam) {
+  calendar?.finish()
   focus(null)
-  activeView = 'city'
   resetArea()
   goal = cameraState(cam)
   state.iceHistory = name.startsWith('Flevonice · historische')
+  calendar?.example(name)
+  if (name.startsWith('Winter ·')) {
+    const season = el('season')
+    season.value = 'winter'
+    season.onchange()
+    lighting(name.includes('kerstverlichting') ? 'night' : name.includes('ijsbaan') ? 'twilight' : 'day')
+  }
   if (innerWidth < 680 && goal.d < 6000 && goal.tilt >= 0) goal.d *= 1.34
   el('locate').querySelector('span').textContent = name
   el('photo').title = 'Ander standpunt'
   el('photo').setAttribute('aria-label', 'Ander standpunt')
-  for (const button of el('views').children) button.setAttribute('aria-pressed', 'false')
 }
-function jump(id, index = 0) {
+function otherAngle(index) {
+  calendar?.finish()
   state.iceHistory = false
   el('locate').querySelector('span').textContent = 'Verkennen'
-  activeView = id
   detailIndex = index
   if (!activeOptions) activeOptions = regionalPresets()
-  el('locate').querySelector('span').textContent = activeOptions.names[id]
-  const options = activeOptions.snapshots[id]
+  el('locate').querySelector('span').textContent = activeOptions.name
+  const options = activeOptions.snapshots
   const next = options[index]?.[0] || 'Terug naar overzicht'
   el('photo').title = 'Ander standpunt · ' + next
   el('photo').setAttribute('aria-label', el('photo').title)
   focus(null)
-  goal = cameraState(index ? options[index - 1][1] : activeOptions.views[id])
+  goal = cameraState(index ? options[index - 1][1] : activeOptions.center)
   if (innerWidth < 680 && goal.d < 5500) goal.d *= 1.34
   view.yaw = goal.yaw + Math.atan2(Math.sin(view.yaw - goal.yaw), Math.cos(view.yaw - goal.yaw))
-  for (const button of el('views').children) button.setAttribute('aria-pressed', String(button.id === id))
 }
 function placePicker() {
   const dialog = el('places'),
@@ -292,6 +258,8 @@ function placePicker() {
     ['Weideschapen', [6316, 1984, 38, -0.47, 0.67, 2]],
     ['Paardenwei', [6202, 2627, 52, -0.73, 0.63, 2]],
     ['Stal bij De Glind', [7746, 5923, 91, -0.45, 0.65, 3]],
+    ['Atletiekbaan Papendrecht · Passaat', [-45894.6, 35330.1, 263, -0.22, 1.28, 1]],
+    ['Atletiekbaan Soest · AV Pijnenburg', [-7139.7, -217.9, 252, 0, 1.24, 1]],
     ['Voetbal bij Achterveld', [8392, 2087, 150, 0.4, 0.92, 3]],
     ['Skatepark Amersfoort', [-226, -3652, 45, -0.4, 0.74, 2]],
     ['Atletiekbaan', [-102509, 70673, 151, -0.42, 0.84, 2]],
@@ -402,6 +370,11 @@ function placePicker() {
     ['Koeien bij Leusden', [4540, 3958, 56, -0.3, 0.57, 2]],
     ['Tractor op de akker', [4101, 4056, 138, -0.3, 0.63, 2]],
     ['Vissen bij Leusden', [3290, 2992, 36, -0.46, 0.55, 2]],
+    ['Honkbal Amersfoort · hoofdveld', [1044, 1354, 176, 0.65, 0.95, 1]],
+    ['Softbal Amersfoort · sportpark', [917, 1282, 133, -0.13, 1.08, 1]],
+    ['Speeltuin en basketbal · Elisabeth Groen', [816, 971, 79, 0.28, 0.88, 2]],
+    ['Parkeergarage Flintplein · Amersfoort', [299, -614, 146, -0.06, 0.87, 2]],
+    ['Verkeerslichten · Stadsring Amersfoort', [-43, 153, 119, -0.24, 0.99, 1]],
     ['Honkbal in Leusden', [1645, 3241, 145, 0.14, 1.02, 3]],
     ['Veldhandbal', [665, -1620, 62, 0.51, 0.88, 2]],
     ['Rijstroken · A1 van 1 naar 2', [-11107, -9594, 128, -0.76, 1.14, 1]],
@@ -442,6 +415,8 @@ function placePicker() {
     ['Hockey in De Schammer', [2396, 477, 99, 0.48, 0.59, 1]],
     ['Korfbalwedstrijd', [-481.5, -2605, 43, -0.23, 0.56, 1]],
     ['Voetbalwedstrijd', [-332.6, 719.8, 74, 0.38, 0.53, 1]],
+    ['Spoorwegovergang · Baarn',[-7092.1,-5941.8,62,.45,.74,1.6]],
+    ['Padel · dubbelspel in Amersfoort', [2132, 1362, 32, 0.37, 0.69, 1.35]],
     ['Tenniswedstrijd', [670.5, 1305, 26, 0.42, 0.49, 1]],
     ['RWZI Amersfoort · bassins', [-2602, -2260, 366, 0.57, 0.79, 5]],
     ['Amercentrale · Geertruidenberg', [-37308, 49512, 731, 1.17, 0.54, 46]],
@@ -550,10 +525,16 @@ function placePicker() {
     ['Bisschopsweg · straatbeeld', [106.9, 383.1, 29, 0.12, -0.134, 6.55, 61]],
     ['PLUS · Arnhemseweg', [-95, 238, 45, 1.48, 0.71, 5.5]],
 
+    ...yearPlaces.map(([label, cam]) => [label, cam]),
     ['Park Randenbroek', [711, 535, 189, 0.32, 0.49]],
     ['Elisabeth Groen', [880, 1040, 480, 0.31, 0.64]],
+    ['Speelheuvel · Elisabeth Groen', [1020, 937, 85, -2.8, 0.58, 4]],
+    ['Winter · sneeuwballengevecht Amersfoort', [620.18, 773.08, 24, -0.87, 0.78, 1.24]],
+    ['Winter · sleetjes in Elisabeth Groen', [1019, 936, 53, -2.37, 0.59, 3]],
+    ['Winter · kerstverlichting in Amersfoort', [249, -254, 69, -0.79, 0.76, 4]],
+    ['Winter · ijsbaan Randenbroek', [560, 522, 293, -0.68, 0.82, 2]],
 
-    ['Bospark Ede · vijvertuin', [19186, 9410, 37, -0.21, 0.66, 1.63]],
+    ['Bospark Ede · vijvertuin', [19185, 9431, 63, -0.21, 0.86, 1.63]],
     ['Perceeltuinen Giethoorn', [48184, -63102, 109, -0.15, 0.88, 2]],
     ['Bekensteinselaan · binnentuinen', [49, 364, 128, 0.47, 0.86, 2]],
     ['A28 bij Amersfoort', presets.motorway],
@@ -570,6 +551,7 @@ function placePicker() {
   ]
   const sites = [
     ...extra,
+    ...schoolPlaces(),
     ...outsideData('index').map(([name, x, z, d]) => [
       name,
       name === 'Efteling · ingang' ? [x, z, d, 2.95, 0.36, 16] : [x, z, d, -0.44, 0.58, d * 0.082],
@@ -767,6 +749,7 @@ function placePicker() {
 }
 function lighting(mode) {
   state.light = mode
+  calendar?.manualLight()
   const twilight = mode === 'twilight'
   night = mode === 'night'
   el('lightMode').value = mode
@@ -786,34 +769,71 @@ function lighting(mode) {
 }
 function controls(local) {
   placePicker()
-  for (const button of el('views').children)
-    button.onclick = () => {
-      const repeat =
-        button.id !== 'overview' && activeOptions && button.getAttribute('aria-pressed') === 'true'
-      jump(button.id, repeat ? (detailIndex + 1) % (activeOptions.snapshots[button.id].length + 1) : 0)
-    }
   el('photo').onclick = () => {
     if (!activeOptions) activeOptions = regionalPresets()
-    jump(activeView, (detailIndex + 1) % (activeOptions.snapshots[activeView].length + 1))
+    otherAngle((detailIndex + 1) % (activeOptions.snapshots.length + 1))
   }
   el('foldInfo').onclick = () => foldInfo(!el('detailBody').hidden)
   el('dismiss').onclick = () => focus(null)
-  function preferences(links) {
+  let activeTab = 'mainPrefs'
+  function showConnection(tab) {
+    if (__SIM_ONLY__) return
+    const frame = el('linksFrame')
+    if (!frame.src) return
+    const origin = new URL(frame.src).origin
+    if (origin.startsWith('chrome-extension://'))
+      frame.contentWindow?.postMessage(
+        { type: 'nederland3d-options', dark: document.documentElement.classList.contains('night'), tab },
+        origin,
+      )
+  }
+  // Measure the tallest tab once per opening, including wrapped labels.
+  // Reserve that same space for every tab and scroll only the contents.
+  function sizePreferences() {
+    const panel = el('panel')
+    if (!panel.open) return
+    panel.style.height = ''
+    panel.classList.add('measure')
+    const height = panel.getBoundingClientRect().height
+    panel.classList.remove('measure')
+    panel.style.height = Math.ceil(height) + 'px'
+  }
+  window.addEventListener('resize', sizePreferences)
+  function preferences(tab) {
+    activeTab = tab
+    for (const button of el('prefTabs').querySelectorAll('[data-pref]')) {
+      const active = button.dataset.pref === tab
+      button.setAttribute('aria-pressed', String(active))
+      el(button.dataset.pref).hidden = !active
+    }
     if (!__SIM_ONLY__) {
-      el('mainTab').setAttribute('aria-pressed', String(!links))
-      el('linkTab').setAttribute('aria-pressed', String(links))
-      el('gPrefs').hidden = !links
-      el('mainPrefs').hidden = links
       el('gHelp').hidden = !!document.documentElement.dataset.garmin
       el('linksFrame').hidden = !el('gHelp').hidden
     }
-    if (!el('panel').open) el('panel').showModal()
-    el('panel').scrollTop = 0
+    if (!el('panel').open) {
+      el('panel').showModal()
+      sizePreferences()
+    }
+    el(tab).scrollTop = 0
   }
-  el('settings').onclick = () => preferences(false)
+  el('settings').onclick = () => preferences(activeTab)
+  for (const button of el('prefTabs').querySelectorAll('[data-pref]')) {
+    button.onclick = () => preferences(button.dataset.pref)
+  }
   if (!__SIM_ONLY__) {
-    el('mainTab').onclick = el('settings').onclick
-    el('linkTab').onclick = el('manageNS').onclick = el('gOptions').onclick = () => preferences(true)
+    let selectedPane = 'garmin'
+    const openLinks = (tab) => {
+      selectedPane = tab
+      preferences('gPrefs')
+      showConnection(tab)
+    }
+    el('manageNS').onclick = () => openLinks('ns')
+    el('gOptions').onclick = () => openLinks('garmin')
+    el('linksFrame').onload = () => showConnection(selectedPane)
+    new MutationObserver(() => showConnection()).observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    })
   }
   el('close').onclick = () => el('panel').close()
   el('full').hidden = !document.fullscreenEnabled
@@ -828,7 +848,8 @@ function controls(local) {
   selector.onchange = () => {
     const changed = state.season !== selector.value
     state.season = selector.value
-    if (changed) local.refresh()
+    if (!calendar?.syncing) calendar?.loose()
+    if (changed && !calendar?.syncing) local.refresh()
     icon(seasonButton, state.season)
     const next = selector.options[(selector.selectedIndex + 1) % selector.options.length]
     seasonButton.title =
@@ -842,12 +863,6 @@ function controls(local) {
   selector.onchange()
   for (const name of ['wind', 'waves', 'ferries', 'people', 'launches', 'water', 'air'])
     el(name).onchange = (e) => (state[name] = e.target.checked)
-  for (const button of el('layers').children)
-    button.onclick = () => {
-      const layer = button.dataset.layer
-      state[layer] = !state[layer]
-      button.setAttribute('aria-pressed', String(state[layer]))
-    }
   for (const id of ['trainLabels', 'busLabels']) el(id).onchange = (e) => (state[id] = e.target.checked)
   el('cartoon').oninput = (e) => {
     const n = setCartoon(e.target.value)
@@ -1111,6 +1126,7 @@ function start() {
   skyDome(scene)
   landscapeMaterial(grain(matte) || matte, false)
   landscapeMaterial(painted, false)
+  landscapeMaterial(roofPaint, false, 'roof')
   const updateScenery = scenery(scene, state)
   loadParkDetails(readPacked('parkdetails'))
   loadRelief(el('relief'))
@@ -1142,13 +1158,18 @@ function start() {
   const tiles = buildWorld(home, data, inventory)
   const ice = iceScene(scene)
   // Decode the national packs and build static geometry before opening a GPU context.
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  const graphics = graphicsControls()
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: graphics.antialias,
+    powerPreference: 'high-performance',
+  })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   let quality = qualities.normal
   const resize = () => {
     anchor = null
-    renderer.setPixelRatio(Math.min(quality.pixels, window.devicePixelRatio))
+    renderer.setPixelRatio(graphics.resolution(quality, renderer))
     renderer.setSize(innerWidth, innerHeight, false)
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
@@ -1156,7 +1177,9 @@ function start() {
   const qualityControl = el('quality')
   qualityControl.onchange = () => {
     quality = qualities[qualityControl.value] || qualities.normal
-    const size = Math.min(renderer.capabilities.maxTextureSize, quality.shadow)
+    const requested = graphics.shadow(quality)
+    renderer.shadowMap.enabled = requested > 0
+    const size = Math.min(renderer.capabilities.maxTextureSize, requested || quality.shadow)
     sun.shadow.mapSize.set(size, size)
     sun.shadow.map?.dispose()
     sun.shadow.map = null
@@ -1171,6 +1194,11 @@ function start() {
     if (Object.hasOwn(qualities, saved)) qualityControl.value = saved
   } catch {}
   qualityControl.onchange()
+  graphics.connect(
+    resize,
+    qualityControl.onchange,
+    () => new URL(shareView(view, el('lightMode').value, state.season, state.climate)).hash,
+  )
   window.addEventListener('resize', resize)
   const moving = motion(scene, data, state, () => view, local, atlas)
   state.journeys = journeys(scene, camera, state, data, moving, readPacked, focus, (cam) => {
@@ -1178,6 +1206,7 @@ function start() {
   })
   if (!__SIM_ONLY__) {
     radar(state)
+    state.roadAlerts = roadAlerts(state, chooseLocation)
     sources(state, () => view)
   }
   state.railInfo = trainPanel(state, () => readPacked('trainSchedule'))
@@ -1186,6 +1215,16 @@ function start() {
     goal.d = 127
   })
   controls(local)
+  const updateAir = atmosphere(scene, sky, sun, dusk, windowGlass)
+  calendar = yearControls(
+    state,
+    lighting,
+    () => {
+      focus(null)
+      goal = { ...view }
+    },
+    chooseLocation,
+  )
   if (!__SIM_ONLY__)
     state.activity = activities(
       scene,
@@ -1240,12 +1279,13 @@ function start() {
   )
   const report = el('reportView')
   report.onclick = async () => {
-    const url = shareView(view, el('lightMode').value)
+    const url = shareView(view, el('lightMode').value, state.season, state.climate)
     const text = [
       url,
       'Nederland3D ' + el('releaseTag').textContent,
       'Detailniveau ' + el('scale').textContent,
       'Beeldkwaliteit ' + qualityControl.selectedOptions[0].textContent,
+      el('graphicsStatus').textContent + ' · schaduwen ' + el('shadowSize').selectedOptions[0].textContent,
       'Cartoon ' + el('cartoon').value + '×',
       'Reliëf ' + el('heightScale').value + '×',
     ].join('\n')
@@ -1265,13 +1305,18 @@ function start() {
     if (!link) return
     chooseLocation('Verkennen', link.cam)
     goal = cameraState(link.cam)
+    if (link.season) {
+      el('season').value = link.season
+      el('season').onchange()
+    }
     lighting(link.light)
+    calendar.apply(link)
     view = { ...goal }
   }
   openView()
   window.addEventListener('hashchange', openView)
   el('copyView').onclick = async () => {
-    const url = shareView(view, el('lightMode').value)
+    const url = shareView(view, el('lightMode').value, state.season, state.climate)
     const button = el('copyView')
     try {
       await navigator.clipboard.writeText(url)
@@ -1287,7 +1332,8 @@ function start() {
   renderer.shadowMap.autoUpdate = false
   let lost = false,
     recovering = false,
-    warmup = 0
+    warmup = 0,
+    shadowPending = false
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault()
     lost = recovering = true
@@ -1309,7 +1355,7 @@ function start() {
     const dt = clamp((now - previous) / 1000, 0, 0.2)
     previous = now
     if (!__SIM_ONLY__) {
-      const live = ['trains', 'ov', 'ndw', 'flights', 'boats'].some(
+      const live = ['trains', 'ov', 'ndw', 'alerts', 'flights', 'boats'].some(
         (name) => state[name] && !state.backup?.has(name),
       )
       const status = state.backup?.size
@@ -1323,6 +1369,7 @@ function start() {
       el('status').classList.toggle('active', live)
     }
     flightTour.step(dt)
+    calendar.update(view, now)
     updateScenery(view, dt)
     moving.step(dt, selected)
     if (!__SIM_ONLY__ && el('panel').open) tripControl(moving)
@@ -1398,6 +1445,7 @@ function start() {
     if (north.transform !== rotation) north.transform = rotation
     setRouteRange(d)
     scene.fog.density = 1 / Math.max(525 + flightHeight * 5, d * 1.85)
+    updateAir(view, state.climate, dt)
     camera.updateMatrixWorld()
     const far = atlas.update(view, camera, night, goal, renderer)
     el('legend').hidden = !far
@@ -1408,10 +1456,10 @@ function start() {
     if (home.visible) {
       // Avoid uploading the entire high-detail city on the first frame after launch or recovery.
       const radius = d < 2400 ? Infinity : Math.min(recovering ? 1100 : 2150, 340 + warmup * 265)
-      tiles(x, z, d, radius, quality.trees)
+      tiles(x, z, d, radius, quality.trees, state.season === 'winter')
       warmup = Math.min(8, warmup + 1)
     }
-    local.update(
+    const rebuilt = local.update(
       x,
       z,
       d,
@@ -1440,8 +1488,15 @@ function start() {
         document.title = 'Nederland3D · ' + area
       }
     }
+    // Wait until the activity layer has caught up with newly built tiles.
+    if (rebuilt) shadowPending = true
     if (
       !lastShadow ||
+      (shadowPending && !rebuilt && d < 2400 && now - lastShadow.time > 220) ||
+      lastShadow.season !== state.season ||
+      (d < 2400 &&
+        now - lastShadow.time > 220 &&
+        (lastShadow.date !== state.climate.date || lastShadow.hour !== state.climate.hour)) ||
       (d < 1700 &&
         now - lastShadow.time > 155 &&
         (Math.hypot(x - lastShadow.x, z - lastShadow.z) > Math.max(3, d * 0.055) ||
@@ -1449,15 +1504,27 @@ function start() {
           Math.abs(d - lastShadow.d) > Math.max(2, d * 0.055)))
     ) {
       const span = clamp(d * 1.26, 120, 940)
-      sun.position.set(x - 660, 610 + terrainHeight, z + 430)
+      const solar = state.climate.sun
+      const dir = solar.up > 0 ? [solar.east, Math.max(0.09, solar.up), solar.south] : [-0.65, 0.62, 0.44]
+      sun.position.set(x + dir[0] * 960, terrainHeight + dir[1] * 960, z + dir[2] * 960)
       sun.target.position.set(x, terrainHeight, z)
       Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span })
       sun.shadow.camera.updateProjectionMatrix()
       renderer.shadowMap.needsUpdate = true
-      lastShadow = { time: now, x, z, d, terrainHeight }
+      shadowPending = rebuilt
+      lastShadow = {
+        time: now,
+        x,
+        z,
+        d,
+        terrainHeight,
+        season: state.season,
+        date: state.climate.date,
+        hour: state.climate.hour,
+      }
     }
-    sun.castShadow = !far && d < 2400
-    ice(view, now / 1000, state.iceHistory, state.people)
+    sun.castShadow = renderer.shadowMap.enabled && !far && d < 2400
+    ice(view, now / 1000, state.iceHistory, state.people, state.season === 'winter', state)
     renderer.render(scene, camera)
     labels(moving.targets, camera, selected)
     el('loading').hidden = true

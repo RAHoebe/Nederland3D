@@ -1,7 +1,8 @@
+import { motorwayDiversions } from './omleiding.js'
 import { planJunctions, selectTurn, roadPoint, turnArc, arcPoint } from './vertakkingen.js'
 import { centre, shift, lanePosition, throughLane } from './lanes.js'
 import { clamp, generator } from './geometry.js'
-import { motorHeight } from './highways.js'
+import { heavyCruise, motorHeight } from './highways.js'
 const bucket = (x, z) => Math.floor(x / 1000) * 1000 + Math.floor(z / 1000)
 const endpoint = (p) => p[0] + ',' + p[1]
 const direction = (p, bearing) => Math.cos(p.angle - ((bearing - 90) * Math.PI) / 180)
@@ -69,7 +70,7 @@ export function motorwayGraph(items) {
   const junctions = planJunctions(roads)
   return { roads, index, junctions }
 }
-export function proceed(car, meters) {
+export function proceed(car, meters, detour) {
   car.d += meters
   // Joining drivers first cross the seam on their assigned lane. Only
   // then move left on the weaving section, clear of the next loop exit.
@@ -79,7 +80,8 @@ export function proceed(car, meters) {
   }
   for (let hops = 0; car.d >= car.road.path.length && hops < 12; hops++) {
     const r = car.road
-    const turn = selectTurn(r, car.lane, car.id)
+    const normal = selectTurn(r, car.lane, car.id)
+    const turn = detour?.turn(r, car.lane, normal) ?? normal
     const next = turn?.road || r.next[0]
     if (!next) return false
     car.d -= r.path.length
@@ -104,12 +106,13 @@ export function proceed(car, meters) {
   }
   return true
 }
-export function vehiclePoint(car) {
+export function vehiclePoint(car, detour) {
   const { road: r, d, lane, offset, arc } = car
   if (arc && d < arc.radius) return arcPoint(arc, d)
   const left = r.path.length - d
   if (r.exitSeam?.cross && left < r.exitSeam.cross.radius) {
-    const turn = selectTurn(r, lane, car.id)
+    const normal = selectTurn(r, lane, car.id)
+    const turn = detour?.turn(r, lane, normal) ?? normal
     const curve = turnArc(
       r,
       lanePosition(r, lane, r.path.length),
@@ -156,6 +159,8 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
     active = new Set(),
     cars = []
   let last,
+    lastSites,
+    detour,
     find = observations(),
     id = 0,
     anchor,
@@ -205,6 +210,11 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
       find = observations(last)
     }
     if (!state.car || d > 3800) return
+    const sites = state.roadAlerts?.sites
+    if (sites !== lastSites) {
+      lastSites = sites
+      detour = sites?.some((s) => s.motorway) ? motorwayDiversions(sites) : null
+    }
     if (!anchor || Math.hypot(anchor.x - x, anchor.z - z) > 410) {
       anchor = { x, z }
       const needed = new Set(),
@@ -263,6 +273,29 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
         lanes.set(key, left)
       }
     }
+    // Reserve the gap in the new lane before steering. The existing lateral
+    // interpolation keeps the car on a continuous path through the merge.
+    for (const c of cars) {
+      c.barrier = Infinity
+      const plan = detour?.advice(c)
+      if (!plan) continue
+      const { gap, target } = plan
+      if (target >= 0 && target !== c.lane) {
+        const lane = c.lane + Math.sign(target - c.lane)
+        const key = c.road.seed + ':' + lane
+        const adjacent = lanes.get(key) || []
+        if (!adjacent.some((other) => Math.abs(other.d - c.d) < Math.max(14, other.speed * 0.86))) {
+          const source = lanes.get(c.road.seed + ':' + c.lane)
+          source.splice(source.indexOf(c), 1)
+          adjacent.push(c)
+          lanes.set(key, adjacent)
+          c.lane = lane
+          c.weaveTo = null
+          if (gap > 65) continue
+        }
+      }
+      c.barrier = Math.max(0, gap - (c.color === 8 ? 21 : 17))
+    }
     for (const lane of lanes.values()) {
       lane.sort((a, b) => a.d - b.d)
       for (let j = 0; j < lane.length; j++) {
@@ -282,7 +315,7 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
       const weave = c.road.aux === 'M' && c.road.next.length === 1 && c.road.next[0].lanes < c.road.lanes
       if (left > (weave ? 200 : 72) || !c.road.next.length) continue
       const dest = { road: c.road, d: c.d, lane: c.lane, id: c.id, weaveTo: c.weaveTo }
-      if (!proceed(dest, left + 0.001)) continue
+      if (!proceed(dest, left + 0.001, detour)) continue
       const k = dest.road.seed + ':' + dest.lane
       if (!merges.has(k)) merges.set(k, [])
       merges.get(k).push({ c, left })
@@ -312,7 +345,11 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
         previousWeave = car.weaveTo,
         previousArc = car.arc,
         lateral = car.offset
-      if (!active.has(car.road) || !proceed(car, Math.max(0, Math.min(car.clearance, car.speed * dt)))) {
+      car.clearance = Math.min(car.clearance, car.barrier)
+      if (
+        !active.has(car.road) ||
+        !proceed(car, Math.max(0, Math.min(car.clearance, car.speed * dt)), detour)
+      ) {
         cars[i] = cars.at(-1)
         cars.pop()
         continue
@@ -324,6 +361,7 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
         car.anchorD = car.d
         car.anchorTime = elapsed
       } else if (
+        car.barrier !== 0 &&
         elapsed - car.anchorTime > 12 + (car.id % 7) &&
         (!car.reading || car.reading.speed > 5 || car.road.kind === 21)
       ) {
@@ -337,7 +375,10 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
         car.check = elapsed + 2 + rng() * 2
       }
       const reading = car.reading
-      const desired = (reading ? reading.speed / 3.6 : 27) * (1 - centre(r.lanes, car.lane) * 0.015)
+      const desired =
+        car.color === 8
+          ? Math.min(heavyCruise, reading ? reading.speed / 3.6 : heavyCruise)
+          : (reading ? reading.speed / 3.6 : 27) * (1 - centre(r.lanes, car.lane) * 0.015)
       const busy = car.clearance < Math.max(0.25, car.speed * 0.63)
       // A blockage caused by a previous reservation should not persist once
       // the space opens up. Adapt to the vehicle ahead without braking to zero.
@@ -353,7 +394,7 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
       const offset = lanePosition(r, car.lane, car.d)
       car.offset += clamp(offset - car.offset, -dt * 2, dt * 2)
       car.offset = clamp(car.offset, lanePosition(r, 0, car.d), lanePosition(r, r.lanes - 1, car.d))
-      let p = vehiclePoint(car)
+      let p = vehiclePoint(car, detour)
       if (Math.hypot(x - p.x, z - p.z) > Math.max(1450, Math.min(2300, d * 1.65))) {
         car.last = null
         continue

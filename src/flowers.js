@@ -15,14 +15,21 @@ export function flowerDisplay(scene) {
     const X = Math.round(x / 12) * 12,
       Z = Math.round(z / 12) * 12
     const fields = tiles.filter((t) => t.bulbs?.length)
-    const key = X + ',' + Z + ':' + fields.map((t) => t.tx + ',' + t.tz).join('|') + ':' + elevationAt(X, Z)
+    const key =
+      X +
+      ',' +
+      Z +
+      ':' +
+      fields.map((t) => t.tx + ',' + t.tz + ':' + t.season + ':' + t.bloom).join('|') +
+      ':' +
+      elevationAt(X, Z)
     if (previous === key) return
     previous = key
     const beds = fields.flatMap((t) => t.bulbs)
     for (const child of group.children) child.dispose()
     group.clear()
     const batch = new Batch()
-    for (const { u, v, l, width, a, color, rings } of beds) {
+    for (const { u, v, l, width, a, color, rings, sunflower } of beds) {
       const c = Math.cos(a),
         s = Math.sin(a)
       const center = (X - u) * c + (Z - v) * s
@@ -45,6 +52,38 @@ export function flowerDisplay(scene) {
             continue
           const y = elevationAt(px, pz) + 0.09,
             h = 0.46 + rand() * 0.22
+          if (sunflower) {
+            const size = 1.55 + rand() * 0.63,
+              lean = (rand() - 0.5) * 0.51
+            batch.box(0x407130, px, y + size * 0.5, pz, 0.068, size, 0.062)
+            for (const sign of [-1, 1])
+              batch.add(
+                'petal',
+                0x69a12a,
+                px + sign * 0.16,
+                y + size * (0.6 + 0.1 * sign),
+                pz,
+                0.56,
+                0.146,
+                0.27,
+                lean,
+                undefined,
+                0.47 * sign,
+              )
+            batch.add('petal', rand() > 0.43 ? 0xffba12 : 0xffdd24, px, y + size, pz, 0.56, 0.58, 0.21, lean)
+            batch.add(
+              'petal',
+              0x6c3e17,
+              px - Math.sin(lean) * 0.089,
+              y + size,
+              pz + Math.cos(lean) * 0.089,
+              0.32,
+              0.33,
+              0.119,
+              lean,
+            )
+            continue
+          }
           const angle = rand() * 6.28
           batch.box(0x397033, px, y + h / 2, pz, 0.032, h, 0.032)
           for (const k of [-1, 1])

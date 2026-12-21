@@ -1,3 +1,4 @@
+import { railMotion, railPose } from './ovbeweging.js'
 import { motorwayGraph } from './motorways.js'
 import { registerMotorways } from './lanes.js'
 import { overviewPainter, paint, timing } from './overview.js'
@@ -6,7 +7,7 @@ const sandbank = ([ring]) => ring.every(([x, z]) => shoalPoint(x, z))
 import { overviewWater } from './water.js'
 import { OVERVIEW_DISTANCE, BACKDROP_DISTANCE, atlasSpan } from './mapScale.js'
 import * as T from 'three'
-import { landscapeMaterial } from './seasons.js'
+import { landscapeMaterial, overviewMaterial } from './seasons.js'
 import { networkLines } from './networkLines.js'
 import { skyline } from './horizon.js'
 import { Path, clamp } from './geometry.js'
@@ -80,7 +81,10 @@ function overview(c, x0, z0, span) {
   map.colorSpace = T.SRGBColorSpace
   map.generateMipmaps = false
   map.minFilter = T.LinearFilter
-  const mesh = new T.Mesh(new T.PlaneGeometry(span, span), new T.MeshBasicMaterial({ map, fog: false }))
+  const mesh = new T.Mesh(
+    new T.PlaneGeometry(span, span),
+    overviewMaterial(new T.MeshBasicMaterial({ map, fog: false })),
+  )
   mesh.rotation.x = -Math.PI * 0.5
   mesh.position.set(x0, -0.8, z0)
   mesh.userData.span = span
@@ -239,7 +243,7 @@ export function national(scene, data, places, state, onLocation) {
   base.renderOrder = -80
   const sand = new T.Mesh(
     new T.ShapeGeometry(land.filter((_, i) => sandbank(data.coast[i]))),
-    new T.MeshLambertMaterial({ color: 0xe4cc94, side: T.DoubleSide, depthWrite: false }),
+    landscapeMaterial(new T.MeshLambertMaterial({ color: 0xe4cc94, side: T.DoubleSide, depthWrite: false })),
   )
   sand.rotation.x = base.rotation.x
   sand.position.y = -0.11
@@ -452,6 +456,7 @@ export function national(scene, data, places, state, onLocation) {
     for (const item of previousLabels) item.btn.hidden = true
     return far
   }
+  const followRail = railMotion()
   let priorBoard,
     lastBoardSample = 0
   function traffic(draw, view, clock, targets) {
@@ -512,9 +517,9 @@ export function national(scene, data, places, state, onLocation) {
         })
       }
     }
-    function train(path, id, title, d, sign, type, stop, mark) {
+    function train(path, id, title, d, sign, type, stop, mark, speed = 20) {
       if (targets.has(id) || (prior && targets.has('rs' + id.slice(2)))) return
-      const p = path.at(d)
+      const p = railPose(path, d)
       if (
         (!prior && !far && inCore(p.x, p.z) && mark == null && !(p.z < -1180 && p.x < 3300)) ||
         distance(p.x, p.z, view.x, view.z) > view.d * 2.7 + 1250
@@ -525,7 +530,7 @@ export function national(scene, data, places, state, onLocation) {
         for (let i = -1; i <= 1; i++) {
           const s = d + i * 20.25
           if (s < 0 || s > path.length) continue
-          const car = path.at(s)
+          const car = railPose(path, s)
           car.y = 0.31
           draw.place(type + (i ? 'Front' : ''), car, car.angle + (i < 0 ? Math.PI : 0))
           coaches.push(car)
@@ -538,6 +543,7 @@ export function national(scene, data, places, state, onLocation) {
         angle: p.angle + (sign < 0 ? Math.PI : 0),
         title,
         short: title,
+        speed,
         source: prior
           ? title.startsWith('Geschat')
             ? 'Stationsbord · positie geschat'
@@ -558,7 +564,16 @@ export function national(scene, data, places, state, onLocation) {
           )
             d = t.mark
         }
-        train(t.path, t.id, t.title, d, t.sign, t.type, t.stop, t.mark)
+        const next = followRail(
+          t.id,
+          t.path,
+          clamp(d, 0, t.path.length),
+          t.sign,
+          t.speed,
+          clock,
+          t.stop?.dwell || t.speed === 0 || clock - sampleTime > 20,
+        )
+        train(t.path, t.id, t.title, next.draw, t.sign, t.type, t.stop, t.mark, next.velocity)
       }
     if (prior || state.expectNS || !state.train) return
     if (far) {

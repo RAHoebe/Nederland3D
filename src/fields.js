@@ -54,7 +54,14 @@ export function strips(rings, step, emit) {
     }
   }
 }
-export function crops(extra, features, distant) {
+// Illustrative summer flower strips, stable across tile boundaries.
+export function sunflowerField(k, x, z) {
+  return (
+    [1, 5, 7].includes(k) &&
+    Math.abs(Math.imul(Math.round(x * 11), 277) ^ Math.imul(Math.round(z * 13), 2539)) % 15 === 6
+  )
+}
+export function crops(extra, features, distant, season = 'summer', bloom = true) {
   extra.fields = []
   extra.bulbs = []
   for (const [k, x, z, ...coords] of extra.plot || []) {
@@ -65,7 +72,11 @@ export function crops(extra, features, distant) {
       return p
     })
     const [r, ...holes] = rings
-    features.push([18, r, holes, palette[k], 8.25])
+    const sunflower = season === 'summer' && sunflowerField(k, x, z)
+    const tilled = k !== 0 && (season === 'autumn' || season === 'winter' || (season === 'spring' && k !== 6))
+    const fallow = k === 6 && !bloom
+    const base = tilled ? (k === 4 ? 0x987045 : 0xb38a5f) : fallow ? 0x8eab57 : palette[k]
+    features.push([18, r, holes, base, 8.25])
     extra.fields.push([k, r, x, z, holes])
     if (!k || distant) continue
     const shade = [0, 0x5c843a, 0xd5a958, 0x718639, 0x5f8744, 0x959957, 0xe29d6f, 0xbfa379][k]
@@ -78,9 +89,17 @@ export function crops(extra, features, distant) {
       if (l < 6) return
       const c = Math.cos(a),
         s = Math.sin(a)
-      const width = w * (k === 6 ? 0.41 : 0.085)
-      const color = k === 6 ? colors[i < split ? primary : second] : shade
-      if (k === 6 && !distant) extra.bulbs.push({ u, v, l, width, a, color, rings })
+      const width = w * (sunflower ? 0.32 : k === 6 ? 0.41 : 0.085)
+      const color = sunflower
+        ? 0xe8b330
+        : tilled
+          ? 0x906345
+          : fallow
+            ? 0x669145
+            : k === 6
+              ? colors[i < split ? primary : second]
+              : shade
+      if (sunflower || (k === 6 && bloom)) extra.bulbs.push({ u, v, l, width, a, color, rings, sunflower })
       const quad = [
         [-1, -1],
         [1, -1],

@@ -1,6 +1,13 @@
 // One last good, parsed snapshot per public feed. No raw requests, keys or settings.
 // A browser can disallow IndexedDB for file:// documents. Memory still works then.
-export const maxAge = { trains: 120000, ov: 210000, ndw: 360000, flights: 65000, boats: 900000 }
+export const maxAge = {
+  alerts: 240000,
+  trains: 120000,
+  ov: 210000,
+  ndw: 360000,
+  flights: 65000,
+  boats: 900000,
+}
 let database
 async function storage(feed, value) {
   try {
@@ -30,7 +37,7 @@ export function fresh(feed, sample, now = Date.now()) {
     sample.time <= now + 10000 &&
     now - sample.time < maxAge[feed] &&
     Array.isArray(sample.rows) &&
-    sample.rows.length > 0 &&
+    (sample.rows.length > 0 || (feed === 'alerts' && sample.complete === true)) &&
     sample.rows.length <= 50000
   )
 }
@@ -69,8 +76,9 @@ export function reserve(state, feed, notify, save = storage) {
       if (fresh(feed, sample)) apply(sample, true)
       else purge()
     },
-    success(rows, time, credit) {
+    success(rows, time, credit, complete = false) {
       const sample = { rows, time, credit }
+      if (complete) sample.complete = true
       if (!fresh(feed, sample) || time < (current?.time || 0)) return false
       version++
       apply(sample, false)

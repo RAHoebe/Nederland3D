@@ -1,4 +1,5 @@
 import { centraal, lieveVrouw } from './amersfoort.js'
+import {squareSurface} from './sneeuwpad.js'
 import * as T from 'three'
 import { Batch, light, generator, painted, windowGlass } from './geometry.js'
 
@@ -28,8 +29,8 @@ export function landmarks(scene) {
   station.rotation.y = 0.058
   scene.add(station)
   const b = new Batch()
-  b.box(0xcbb9a5, 21, 0.03, 117, 322, 0.115, 80)
-  b.box(0xd0b398, 97, 0.064, 104, 161, 0.064, 53)
+  b.box(0xcbb9a5, 21, 0.03, 117, 322, 0.115, 80,0,squareSurface)
+  b.box(0xd0b398, 97, 0.064, 104, 161, 0.064, 53,0,squareSurface)
   for (let i = -12; i <= 12; i++) b.box(0xe4c799, 103 + i * 3.1, 0.105, 103, 0.13, 0.021, 25)
   for (let i = 0; i < 5; i++) {
     b.box(0x877363, -100 + i * 9, 0.11, 97, 8, 0.13, 25, 0.45)
@@ -186,7 +187,7 @@ export function landmarks(scene) {
       b.box(j % 5 === 0 ? 0xb54b35 : steel, 123 + j * 1.08, 1.04, z, 0.36, 1.12, 1.82, 0.22)
     }
   }
-  b.box(0xe7d8bd, 33, 0.045, 121, 139, 0.1, 41, -0.04)
+  b.box(0xe7d8bd, 33, 0.045, 121, 139, 0.1, 41, -0.04,squareSurface)
   for (let i = 0; i < 5; i++) {
     const x = 9 + i * 8
     b.box(cream, x, 0.22, 117, 1.65, 0.25, 17, 0.42)
@@ -202,7 +203,7 @@ export function landmarks(scene) {
   const city = new Batch()
   lieveVrouw(scene)
   // Lieve Vrouwekerkhof, terraces and the edge of the canal.
-  city.box(0xd0ae90, 42, 0.038, -150, 91, 0.092, 40, -0.42)
+  city.box(0xd0ae90, 42, 0.038, -150, 91, 0.092, 40, -0.42,squareSurface)
   for (let i = 0; i < 8; i++) {
     const x = 27 + i * 5,
       z = -115 - i * 2.35
@@ -352,7 +353,7 @@ function dressStation(b, station, board) {
     }
   }
   for (let i = 0; i < 65; i++) tree(-164 + rand() * 290, -98 - rand() * 18, 6 + rand() * 10)
-  b.box(0xdac6a0, 13, 0.08, 88, 157, 0.085, 6)
+  b.box(0xdac6a0, 13, 0.08, 88, 157, 0.085, 6,0,squareSurface)
   for (let x = -59; x < 86; x += 15) {
     b.box(0x375369, x, 3.55, 85, 0.23, 7, 0.23)
     b.add('ball', 0xffefb4, x, 7.15, 85, 1.13, 0.97, 1.13, 0, light)

@@ -291,8 +291,10 @@ function shepherd(x, z, wildlife, part) {
     }),
   )
 }
-export function recreation(data, part, rings, wildlife, blocks, features, obstructs) {
+export function recreation(data, part, rings, wildlife, blocks, features, obstructs, fields = [], season) {
   for (const [x, z, len, a] of data.tr || []) {
+    if (season === 'winter' || fields.some(([k, , u, v]) => k > 0 && Math.hypot(u - x, v - z) < len + 35))
+      continue
     const p = []
     for (let i = 0; i <= 58; i++) {
       const q = (TAU * i) / 58
@@ -318,7 +320,7 @@ export function recreation(data, part, rings, wildlife, blocks, features, obstru
     wildlife.push(fisher(x, z, a))
   }
   for (const row of data.boat || []) {
-    if(leisureSlot(row[1],row[2])) continue
+    if (leisureSlot(row[1], row[2])) continue
     const craft = boat(row)
     craft.leisure = true
     wildlife.push(craft)

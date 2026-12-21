@@ -6,7 +6,7 @@ s=requests.Session()
 s.headers['User-Agent']='Nederland3D/1.9.0 (github.com/RAHoebe/Nederland3D)'
 cache=Path(sys.argv[1])
 accepted=[]
-for x,z,u,v,k in json.loads(Path('wegcontrole.local.json').read_text())['marks']:
+for x,z,u,v,k in json.loads(Path('doc/wegcontrole.local.json').read_text())['marks']:
  if k<22:continue
  a,b=5.387+x/68430,52.154-z/111270
  name=cache/f'road{x}_{z}.json'
@@ -25,5 +25,5 @@ for x,z,u,v,k in json.loads(Path('wegcontrole.local.json').read_text())['marks']
   line=LineString([n[i] for i in q['nodes']])
   if all(line.distance(p)<.88 and 2<line.project(p)<line.length-2 for p in (Point(x,z),Point(u,v))):
    accepted.append([x,z,u,v,k,q['id']]);break
-Path('data/doorlopendewegen.json').write_text(json.dumps(accepted))
+Path('doc/doorlopendewegen.json').write_text(json.dumps(accepted))
 print(len(accepted))

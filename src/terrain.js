@@ -152,6 +152,7 @@ export function infrastructure(key, part) {
       if (!(side < 0 ? start : end)) continue
       const q = path.at(side < 0 ? 0 : path.length)
       if (cellKey(q.x, q.z) !== key || tunnelZone(q.x, q.z, 3)) continue
+      if (key === '-18,4' && w <= 4 && Math.hypot(q.x + 17894, q.z - 4887) < 41) continue
       const b = part(q.x, q.z).basic
       b.box(0x323d46, q.x, 0.23, q.z, 2.1, 0.12, w, q.angle)
       b.box(0xb1b5ab, q.x, 0.63, q.z, 1.1, 0.82, w + 1, q.angle)
@@ -183,7 +184,7 @@ export function planting(key, part, avoid, villages) {
     const b = part(x, z).basic
     if (!hedge) b.box(0x765034, x, h * 0.26, z, 0.29, h * 0.52, 0.29)
     b.add(
-      'ball',
+      hedge ? 'ball' : 'crown',
       [0x648844, 0x598749, 0x839d45, 0x538052][Math.floor(rand() * 4)],
       x,
       h * (hedge ? 0.47 : 0.7),

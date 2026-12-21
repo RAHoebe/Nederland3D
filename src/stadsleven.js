@@ -6,6 +6,7 @@ import { daily } from './waterwerken.js'
 
 const days = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
 export function period(state, date) {
+  if (state.climate?.automatic) return { day: state.climate.day, hour: state.climate.hour }
   if (state.moment === 'now') date ??= new Date()
   if (state.moment === 'now') return { day: date.getDay(), hour: date.getHours() + date.getMinutes() / 60 }
   const hour = state.light === 'night' ? 23 : state.light === 'twilight' ? 19 : 12
@@ -34,7 +35,12 @@ export function crowd(state) {
   const dining =
     (hour >= 10 && hour < 22 ? (hour < 12 ? 0.42 : hour >= 17 ? 0.94 : 0.79) : 0.04) *
     ({ summer: 1, spring: 0.8, autumn: 0.57, winter: 0.19 }[state.season] ?? 1)
-  return { shoppers, dining }
+  const holiday = state.climate?.holiday,
+    wet = ['rain', 'storm', 'thunder'].includes(state.climate?.type)
+  return {
+    shoppers: Math.min(1, shoppers * (holiday ? 1.32 : 1)),
+    dining: Math.min(1, dining * (wet ? 0.17 : holiday ? 1.28 : 1)),
+  }
 }
 export function seatsAt(tables, models) {
   if (!tables.length) return
@@ -116,6 +122,9 @@ function market([, x, z, l, w, a, name, rule], blocked) {
         ])
       }
     }
+  // New tiles are added after the frame's activity update. Only cast shadows
+  // once the market schedule has been evaluated.
+  group.visible = false
   stalls.finish(group)
   const buyers = new Batch(),
     people = new T.Group()
@@ -126,7 +135,17 @@ function market([, x, z, l, w, a, name, rule], blocked) {
     group,
     update(view, t, state) {
       const { day, hour } = period(state)
-      group.visible = view.d < 1600 && marketOpen(rule, day, hour)
+      group.visible =
+        view.d < 1600 &&
+        marketOpen(rule, day, hour) &&
+        !(
+          l > 13 &&
+          w > 9 &&
+          state.people &&
+          ['Kerstmarkt', 'Bevrijdingsdag', 'Sinterklaas', 'Zomerfestival', 'Koningsdag'].includes(
+            state.climate?.event,
+          )
+        )
       people.visible = state.people
     },
   }

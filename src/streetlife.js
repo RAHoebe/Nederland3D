@@ -13,6 +13,7 @@ import { along } from './buses.js'
 const wrap = (x, n) => x - n * Math.floor(x / n)
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const onMap = (p) => p.x > -2180 && p.x < 5320 && p.z > -3840 && p.z < 1670
+import { outAtNight } from './sportkalender.js'
 const margin = { auto: 2.55, fiets: 1.04, voet: 0.41, winkel: 0.42 }
 
 export function streetLife(data, state, draw, camera, targets, local) {
@@ -108,7 +109,7 @@ export function streetLife(data, state, draw, camera, targets, local) {
   function crowd(dt, clock) {
     const view = camera()
     if (view.d > 3050 || view.x < -5000 || view.x > 8200 || view.z < -6800 || view.z > 4500) return
-    network.begin(dt)
+    network.begin(dt, state.roadAlerts?.sites)
     busPositions.length = 0
     for (const t of targets.values())
       if (t.kind === 'bus' && Math.abs(t.x - view.x) < 2700 && Math.abs(t.z - view.z) < 2700)
@@ -117,6 +118,7 @@ export function streetLife(data, state, draw, camera, targets, local) {
     const own = (x, z) => Math.floor(x / 9) * 65536 + Math.floor(z / 9)
     const { shoppers } = bustle(state)
     for (const item of people) {
+      if (item.type !== 'auto' && !outAtNight(item.seed, state)) continue
       if (item.type === 'winkel' && Math.abs(item.seed % 1000) / 1000 > shoppers) continue
       const car = item.type === 'auto',
         cycle = item.type === 'fiets'
@@ -127,16 +129,25 @@ export function streetLife(data, state, draw, camera, targets, local) {
       }
       const radius = margin[item.type]
       const strolling = item.type === 'winkel' || item.type === 'voet'
-      const paused = strolling && Math.sin(clock * 0.31 + item.speed * 168) > 0.96
-      const step = paused ? 0 : item.speed * dt
+      const travel = item.speed * dt
+      let permitted =
+        state.signals?.limit(item.last, travel, car ? 'car' : cycle ? 'bike' : 'walk', item, dt) ?? travel
+      if (car) permitted = network.limit(item, permitted)
+      const paused =
+        (strolling && Math.sin(clock * 0.31 + item.speed * 168) > 0.96) ||
+        (permitted < travel && permitted < 0.0001)
+      const step = paused ? 0 : permitted
       const next = network.advance(item, step)
       if (next.ended) {
         restart(item)
         continue
       }
-      let p = car
-        ? drivingPose(network, next, item.side, item.last, step)
-        : position(next, item.side, item.last, step)
+      let p =
+        paused && item.last
+          ? { ...item.last }
+          : car
+            ? drivingPose(network, next, item.side, item.last, step)
+            : position(next, item.side, item.last, step)
       p.y = 0.18
       if (Math.hypot(view.x - p.x, view.z - p.z) > (car ? Math.max(860, view.d * 1.6) : 620)) {
         Object.assign(item, next)

@@ -14,3 +14,10 @@
 - Houd `sim-kaart/` en de twee grote zelfstandige HTML-bestanden buiten Git. Lever ze bij een release als download aan.
 - Publiceer op GitHub Pages uitsluitend `Nederland3D-sim.html` als `index.html` met de map `sim-kaart`. Gebruik hiervoor na publicatie van de release de workflow `pages.yml` vanaf `main`.
 - Maak voor nieuwe versies een conceptrelease met de versie-tag. Start `release.yml` op die tag om de vier downloads te bouwen, testen en uploaden. Controleer de bestanden voordat je de release publiceert.
+
+## Bestandsindeling
+
+- Zet extra documentatie, gegenereerde rapporten en voorbeeldpagina’s in `doc/`. Gebruik daar voor lokale voorbeelden de extensie `.local.html` en voor lokale controlegegevens `.local.json`.
+- Bewaar ook JSON-bestanden die alleen voor documentatie of controles dienen in `doc/`. Laat appgegevens, buildinvoer en vereiste configuratiebestanden bij hun programma staan.
+- Bewaar screenshots in `screenshots/`. Verwijs vanuit `doc/` naar de kaart en afbeeldingen met relatieve paden, bijvoorbeeld `../Nederland3D.html` en `../screenshots/`.
+- Houd de hoofd-README, AGENTS.md en de vier startbestanden in de hoofdmap. Pas bij verplaatsingen ook de generators, links en release-archieven aan.

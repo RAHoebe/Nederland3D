@@ -92,6 +92,7 @@ export function corso(key, wildlife) {
       path.length / 2 + 110,
     )
     train.visitor = true
+    train.corso=true
     wildlife.push(train)
   }
 }

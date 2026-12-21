@@ -1,3 +1,4 @@
+import { parkingDeck, garageSites, pointSigns, onDeck } from './parkeerdek.js'
 import shelters from '../data/kazematten.json' with { type: 'json' }
 import { landmark } from './heritage.js'
 import { local } from './figures.js'
@@ -10,41 +11,6 @@ const cream = 0xf6e1ba,
   gold = 0xe6a638,
   stone = 0xadafac
 const Q = Math.PI / 2
-function parking(f, L, W, H) {
-  const levels = clamp(Math.round((H || 12) / 3), 2, 9)
-  for (let i = 0; i < levels; i++) {
-    const y = i * 3 + 0.4
-    f(i === levels - 1 ? 0x717e82 : 0x41494b, 0, y, 0, L, 0.38, W)
-    for (const s of [-1, 1]) {
-      f(0xd0cec1, 0, y + 0.42, (s * W) / 2, L, 0.87, 0.38)
-      f(0xd0cec1, (s * L) / 2, y + 0.42, 0, 0.32, 0.87, W)
-      if (i === levels - 1 || i % 2 === 0)
-        for (let k = -L / 2 + 3; k < L / 2 - 4; k += 4.5) {
-          if ((k * 13 + i * 11 + s * 17) % 7 > 4) continue
-          const hue = [0x304758, 0x9ab3bb, 0xbc513c, 0xe6e1d6, 0x3b7690][
-            Math.abs(Math.floor(k * 3 + i * 7 + s)) % 5
-          ]
-          f(hue, k, y + 0.74, s * (W / 2 - 3), 1.85, 0.88, 4.2)
-          f(0x263e50, k, y + 1.32, s * (W / 2 - 3), 1.69, 0.55, 2.52)
-          f(hue, k, y + 1.61, s * (W / 2 - 3), 1.64, 0.1, 2.09)
-        }
-    }
-  }
-  const h = levels * 3
-  for (const s of [-1, 1]) {
-    for (let u = -L / 2; u <= L / 2; u += 6) f(stone, u, h / 2 - 1, (s * W) / 2, 0.67, h - 1.6, 0.68)
-    for (let v = -W / 2; v <= W / 2; v += 5) f(stone, (s * L) / 2, h / 2 - 1, v, 0.67, h - 1.6, 0.65)
-  }
-  f(0x987861, L * 0.34, h / 2 - 1, W * 0.45, Math.min(5, L * 0.21), h + 3, Math.min(5, W * 0.36))
-  f(0x154e98, -L * 0.2, 3.8, W * 0.5 + 0.27, 3, 3, 0.18)
-  for (const [x, y, w, d] of [
-    [-0.5, 0, 0.25, 2],
-    [0, 0.86, 1, 0.26],
-    [0, 0, 1, 0.23],
-    [0.5, 0.45, 0.25, 0.97],
-  ])
-    f(0xffffff, -L * 0.2 + x, 3.8 + y, W * 0.5 + 0.39, w, d, 0.1)
-}
 function worship(f, L, W, temple, H) {
   const h = clamp(H || W * 0.43, 5, 16),
     r = Math.min(W, L)
@@ -173,10 +139,10 @@ export function coreReplacements(data) {
   for (let a = -3; a <= 5; a++)
     for (let b = -4; b <= 1; b++)
       for (const r of objectsAt(a + ',' + b).sites || [])
-        if (['garage', 'temple', 'mosque'].includes(r[0]) && r[4] > 8) rows.push(r)
+        if (['temple', 'mosque'].includes(r[0]) && r[4] > 8) rows.push(r)
   const ids = new Set()
   data.blocks.forEach(([x, z], id) => {
-    if (rows.some((r) => inside(x, z, r[7]))) ids.add(id)
+    if (onDeck(x, z) || rows.some((r) => inside(x, z, r[7]))) ids.add(id)
   })
   return ids
 }
@@ -217,6 +183,13 @@ export function buildingObjects(
   complexes = [],
 ) {
   const barracks = new Map()
+  // Keep the wings of a courtyard open, even if a different building
+  // occupies the centre of the old oriented bounding box.
+  for (const row of garageSites(key)) {
+    if (complexes.some(([id]) => inside(blocks[id][0], blocks[id][1], row[7]))) continue
+    parkingDeck(row, part)
+  }
+  pointSigns(key, part)
   for (const [x, z, ring] of shelters[key] || []) {
     const id = blocks.findIndex(([u, v]) => Math.hypot(u - x, v - z) < 2)
     if (id < 0) continue
@@ -261,6 +234,7 @@ export function buildingObjects(
   const used = []
   for (const row of [...(t.sites || []), ...(t.outworks || [])]) {
     const [kind, name, x, z, L, W, a, r, H] = row
+    if (kind === 'garage') continue
     if (kind === 'fort' || kind === 'bunker') {
       if ([...barracks.keys()].some((i) => Math.hypot(blocks[i][0] - x, blocks[i][1] - z) < 3)) continue
       if (name === 'Fort Pampus') {
@@ -345,17 +319,7 @@ export function buildingObjects(
         Math.abs((x - u) * Math.cos(b) + (z - v) * Math.sin(b)) <= l / 2 + 1 &&
         Math.abs((z - v) * Math.cos(b) - (x - u) * Math.sin(b)) <= w / 2 + 1,
     )
-    if (
-      kind === 'garage' &&
-      complexes.some(([id]) => id === index || inside(blocks[id][0], blocks[id][1], r))
-    )
-      continue
-    // A parking entrance can be mapped inside a shopping centre or over an underground garage.
-    if (
-      !L &&
-      (index < 0 || skip.has(index) || (kind === 'garage' && blocks[index][2] * blocks[index][3] > 3200))
-    )
-      continue
+    if (!L && (index < 0 || skip.has(index))) continue
     let [u, v, l, w, b, h] = L ? [x, z, L, W, a, H] : blocks[index]
     if (w > l) {
       ;[l, w] = [w, l]
@@ -366,8 +330,7 @@ export function buildingObjects(
     if (index >= 0) skip.add(index)
     for (const [i, [X, Z]] of blocks.entries()) if (inside(X, Z, r)) skip.add(i)
     const f = local(part(u, v).basic, u, 0, v, b)
-    if (kind === 'garage') parking(f, l, w, H || h)
-    else worship(f, l, w, kind === 'temple', H || h)
+    worship(f, l, w, kind === 'temple', H || h)
   }
   for (const [x, z, L, W, a, n] of t.arena || []) {
     for (const [i, [u, v]] of blocks.entries()) {

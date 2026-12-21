@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Batch, clamp, TAU } from './geometry.js'
-import { object, local, person, queue } from './figures.js'
+import { object, local, person, queue, movingFigure } from './figures.js'
 import { elevationAt } from './relief.js'
 
 export function coasterSpec([, x, z, name], length) {
@@ -247,9 +247,7 @@ export function coaster(root, row, route) {
       const seated = [0, 1].map((k) =>
         object(body, (b) => person(b, -0.17, 0.92, v, i * 4 + j + k * 3, 0, true, 0.93, i % 3 === 0)),
       )
-      const foot = [0, 1].map((k) =>
-        object(body, (b) => person(b, 0, 0, 0, i * 4 + j + k * 3, 0, false, 0.93)),
-      )
+      const foot = [0, 1].map((k) => movingFigure(body, i * 4 + j + k * 3, 0.93))
       const bar = object(body, (b) => b.box(0xf7b02b, 0.31, 0, 0, 0.13, 0.115, 0.66))
       bar.position.set(0, 1.41, v)
       return { v, seated, foot, bar }
@@ -277,6 +275,7 @@ export function coaster(root, row, route) {
           p.visible = leaving ? k !== odd : entering && k === odd
           if (!p.visible) continue
           const f = leaving ? (phase - 1) / 4 : 1 - (phase - 6) / 5
+          p.pose(f * 37 + i + j)
           p.position.set(
             (j - (seats.length - 1) / 2) * 0.49,
             0.4 + 0.53 * Math.max(0, 1 - f * 3) + 0.052 * Math.sin(37 * f),

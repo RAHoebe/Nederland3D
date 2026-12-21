@@ -1,3 +1,4 @@
+import { landscapeMaterial } from './seasons.js'
 import { roadAngle, roadPoint } from './vertakkingen.js'
 import { local } from './figures.js'
 import * as T from 'three'
@@ -61,18 +62,35 @@ export function installHighways(roads) {
 }
 // GTFS is a route centreline, not a lane. Project onto the same directed
 // network and deck used for the asphalt, excluding entry and exit lanes.
-export function highwayBus(p) {
+export const heavyCruise = 88 / 3.6
+// GTFS does not consistently label city routes. Require a regional length
+// and real gaps between stops. Keep one departure per direction on the motorway.
+export function motorwayService(length, calls, departure) {
+  if (departure !== 0 || length < 15000 || !calls?.length) return false
+  let longest = 0
+  for (let i = 1; i < calls.length; i++) longest = Math.max(longest, calls[i][0] - calls[i - 1][0])
+  return length / Math.max(1, calls.length - 1) >= 650 && longest >= 2200
+}
+export function highwayBus(p, sites) {
   const match = closestMotorway(p, 20)
   if (!match) return
   const { distance: d, error } = match.path.project(p.x, p.z)
   const angle = match.path.at(d).angle
   if (Math.cos(angle - p.angle) < 0.89 || error > Math.min(8, pavementWidth(match.lanes) / 2)) return
   const lane = Math.max(0, match.lanes - 1 - (match.aux ? 1 : 0))
-  const pos = roadPoint(match, d, lanePosition(match, lane, d))
+  let offset = lanePosition(match, lane, d)
+  if (lane > 0 && sites)
+    for (const site of sites) {
+      if (site.motorway !== match || site.row.kind === 'closed' || lane !== match.lanes - 1) continue
+      const t = clamp((115 - Math.abs(site.distance - d)) / 88, 0, 1)
+      offset += (lanePosition(match, lane - 1, d) - offset) * t * t * (3 - 2 * t)
+    }
+  const pos = roadPoint(match, d, offset)
   return {
     ...pos,
     express: true,
     onMotorway: true,
+    motorwayNumber: match.number,
     y: 0.29 + motorHeight(match, d),
     pitch: Math.atan2(motorHeight(match, d + 1) - motorHeight(match, d - 1), 2),
   }
@@ -215,7 +233,10 @@ export function drawHighways(key, group, distant) {
   geometry.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
-  const mesh = new T.Mesh(geometry, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
+  const mesh = new T.Mesh(
+    geometry,
+    landscapeMaterial(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), false, 'route'),
+  )
   mesh.receiveShadow = true
   mesh.castShadow = sections.some(([r]) => r.deck)
   group.add(mesh)

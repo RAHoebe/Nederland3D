@@ -14,7 +14,7 @@ if (document.querySelector('meta[name="application-name"][content="Nederland3D"]
     active = false
     allowed.clear()
     ++epoch
-    for (const key of ['garmin', 'stations', 'luchtWater', 'verkeer']) delete markers[key]
+    for (const key of ['garmin', 'stations', 'luchtWater', 'verkeer', 'meldingen']) delete markers[key]
     if (document.getElementById('nl3d-extension-refresh')) return
     const refresh = document.createElement('button')
     refresh.id = 'nl3d-extension-refresh'
@@ -122,7 +122,7 @@ if (document.querySelector('meta[name="application-name"][content="Nederland3D"]
     if (e.data?.type === 'nl3d-check-ns') inform()
     if (e.data?.type === 'nl3d-catalogue') routes(true)
   })
-  const last = { ndw: 0, ov: 0, boats: 0, flights: 0 }
+  const last = { alerts: 0, ndw: 0, ov: 0, boats: 0, flights: 0 }
   listen(window, 'message', async (event) => {
     if (event.source !== window || event.data?.type !== 'nederland3d-request') return
     const feed = event.data.feed
@@ -149,6 +149,7 @@ if (document.querySelector('meta[name="application-name"][content="Nederland3D"]
       stations: 'nl',
       luchtWater: 'nederland',
       verkeer: 'beschikbaar',
+      meldingen: 'ndw',
     })
     api.onMessage.addListener((data) => {
       if (data?.type === 'ns-changed') inform(true)

@@ -1,4 +1,5 @@
 import { gunzipSync, strFromU8 } from 'fflate'
+import measured from '../data/atletiek.json' with { type: 'json' }
 import { detailData } from './detailData.js'
 const tiles = new Map()
 let supplements = {}
@@ -8,7 +9,7 @@ export function loadParkDetails(data) {
   lastKey = lastGrid = undefined
 }
 export function hasDetails(key) {
-  return !!supplements[key]
+  return !!supplements[key] || !!measured[key]
 }
 export function objectsAt(key) {
   if (tiles.has(key)) return tiles.get(key)
@@ -22,6 +23,10 @@ export function objectsAt(key) {
   if (extra) {
     if (key === 'names') data.push(...extra)
     else for (const [k, rows] of Object.entries(extra)) data[k] = data[k] ? data[k].concat(rows) : rows
+  }
+  if (key !== 'names') {
+    delete data.running
+    if (measured[key]) data.running = measured[key]
   }
   const ramparts = detailData(key).rampart
   if (ramparts) data.dyke = [...(data.dyke || []), ...ramparts]

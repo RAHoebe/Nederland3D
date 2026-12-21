@@ -1,3 +1,4 @@
+import {mappedMarket} from './schoolplein.js'
 import { gunzipSync, strFromU8 } from 'fflate'
 import { painted } from './geometry.js'
 import { local } from './figures.js'
@@ -336,6 +337,7 @@ export function facilities(key, extra, blocks, part, skip, roofs, paths, traits 
       if (extra.bedrijf?.some(([u, v]) => x === u && z === v)) info.style = 'company'
       else if (!extra.visitor?.some(([u, v]) => x === u && z === v)) info.style = 'retail'
     }
+    if(mappedMarket(x,z,name))continue
     const e = edgeAt(b, roof.get(i), x, z)
     if (e) {
       const t = part(b[0], b[1])

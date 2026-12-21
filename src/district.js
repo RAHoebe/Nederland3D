@@ -1,6 +1,11 @@
+import { padelCourt } from './padel.js'
+import { landscapeMaterial } from './seasons.js'
+import { schoolGround } from './schoolplein.js'
+import { legacyPlay } from './tuinspel.js'
+import { decorated, gardenTree } from './kerst.js'
 import { facadeLevels } from './facades.js'
 import { loadingBays } from './industry.js'
-import { finishPitch, handGoal, rugbyGoal, goalNet } from './sport.js'
+import { turf, finishPitch, handGoal, rugbyGoal, goalNet } from './sport.js'
 import { local } from './figures.js'
 import * as T from 'three'
 import { Batch, generator, painted, Path, windowGlass } from './geometry.js'
@@ -234,7 +239,11 @@ export function cityBlocks(scene, data, getTile) {
     }
     tile.far.box(wall, x, h * 0.5, z, data.blocks[id][2], h, data.blocks[id][3], data.blocks[id][4])
   }
-  const roofMaterial = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+  const roofMaterial = landscapeMaterial(
+    new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+    false,
+    'roof',
+  )
   for (const [tile, { vertices, colors }] of roofs) {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
@@ -249,7 +258,14 @@ export function cityBlocks(scene, data, getTile) {
 
 export function gardens(tile, b, simple = false) {
   for (const [[x, z, w, d, a], id, sign, depth = 6] of tile.gardens) {
-    if (depth < 2.6) continue
+    if (
+      depth < 2.6 ||
+      schoolGround(
+        x - sign * Math.sin(a) * (d * 0.5 + depth * 0.55),
+        z + sign * Math.cos(a) * (d * 0.5 + depth * 0.55),
+      )
+    )
+      continue
     const c = Math.cos(a),
       s = Math.sin(a)
     function add(type, col, i, j, y, W, H, D) {
@@ -260,14 +276,21 @@ export function gardens(tile, b, simple = false) {
       j = sign * (d * 0.5 + j * ratio)
       b.add(type, col, x + i * c - j * s, y, z + i * s + j * c, W, H, D, a)
     }
+    const game = legacyPlay(x, z, w, d, a, sign, depth)
+    if (simple && game) (tile.playGardens ??= []).push(game)
+    if (simple && decorated(x + sign, z)) {
+      const u = -w * 0.24,
+        v = sign * (d * 0.5 + depth * 0.66)
+      gardenTree(tile, x + u * c - v * s, z + v * c + u * s)
+    }
     const random = generator(623 * id)
     const lawn = [0x76ad46, 0x8dbf5e, 0x75b653, 0x99bf59, 0x71a44a][id % 5],
       hedge = 0x41733d
     add('box', lawn, 0, 3.24, 0.087 + 0.002 * (id % 7), w * 0.98, 0.08, 5.37)
     if (simple) {
       add('box', hedge, 0, 5.57, 0.58, w * 0.96, 1.04, 0.4)
-      if (depth > 4 && id % 3)
-        add('ball', id % 8 ? 0x508c40 : 0xf7a5a9, w * 0.19, 4.14, 1.95, 2.15, 3.42, 2.1)
+      if (!game && depth > 4 && id % 3)
+        add('crown', id % 8 ? 0x508c40 : 0xf7a5a9, w * 0.19, 4.14, 1.95, 2.15, 3.42, 2.1)
       continue
     }
     add('box', 0xd1b490, -w * 0.16, 1.76, 0.165, w * 0.59, 0.09, 2.1)
@@ -288,12 +311,13 @@ export function gardens(tile, b, simple = false) {
         )
       }
     }
+    if (game) continue
     if (id % 4 === 0 && depth > 4) {
       add('box', 0x8a6243, w * 0.22, 4.26, 1.03, 1.92, 1.89, 1.83)
       add('box', 0x344c56, w * 0.22, 4.26, 2.03, 2.08, 0.22, 1.98)
     } else {
       add('box', 0x76513a, w * 0.29, 4.14, 1.07, 0.15, 1.85, 0.15)
-      add('ball', id % 5 ? 0x598e40 : 0xf7a5a9, w * 0.29, 4.14, 2.26, 1.69, 2.32, 1.83)
+      add('crown', id % 5 ? 0x598e40 : 0xf7a5a9, w * 0.29, 4.14, 2.26, 1.69, 2.32, 1.83)
     }
     for (let i = 0; i < 3; i++)
       add(
@@ -332,12 +356,16 @@ export function pitches(scene, data) {
         : hockey
           ? 0x309399
           : 0x55a351
-    box(base, 0, 0, L, W, 0.148, 0.108)
+    if (tennis || ball || hockey) box(base, 0, 0, L, W, 0.148, 0.108)
+    else b.box(base, x, 0.148, z, L, 0.108, W, a, turf)
+    if (sport === 'padel') {
+      padelCourt(b, box, x, z, a, L, W)
+      finishPitch(b, scene, x, z)
+      continue
+    }
     const l = L * 0.47,
       w = W * 0.46,
       stripe = Math.max(0.139, L * 0.0029)
-    if (!tennis && !ball && !hockey)
-      for (let i = 0; i < 12; i += 2) box(0x66af56, ((i - 5.5) * L) / 12, 0, L / 12, W, 0.211, 0.009)
     function line(u, v, len, width) {
       box(white, u, v, len, width)
     }

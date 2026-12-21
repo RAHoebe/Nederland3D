@@ -1,3 +1,7 @@
+import { padelRally } from './padel.js'
+import { baseballPlay } from './honkbal.js'
+import { bone, stepLeg, face } from './mens.js'
+import { sporting } from './sportkalender.js'
 import { skaters } from './skate.js'
 import { kits, teamGame, referee, attack, rally } from './teamPlay.js'
 import { korfbal } from './korfbal.js'
@@ -56,9 +60,11 @@ export function rugbyPlay(L, W, t, team = 15) {
 }
 
 export function play([sport, x, z, L, W, a], clock) {
+  if (sport === 'padel') return padelRally(x, z, L, W, clock)
   if (sport === 'korfball') return korfbal(L, W, clock)
   if (sport.startsWith('rugby')) return rugbyPlay(L, W, clock, sport === 'rugby_league' ? 13 : 15)
-  if (/^(baseball|softball|cricket)$/.test(sport)) return batGame(sport, L, W, clock)
+  if (sport === 'baseball' || sport === 'softball') return baseballPlay(sport, L, W, clock)
+  if (sport === 'cricket') return batGame(sport, L, W, clock)
   if (sport === 'athletics') {
     const players = Array.from({ length: 6 }, (_, i) => {
       const t = (clock * 12) / (L + W) + i * 0.09 + Math.sin(clock * 0.39 + i) * 0.047,
@@ -92,7 +98,7 @@ export function play([sport, x, z, L, W, a], clock) {
     L = 5.1
     W = 2.3
   }
-  const racquet = sport === 'table_tennis' || sport === 'tennis' || sport === 'padel',
+  const racquet = sport === 'table_tennis' || sport === 'tennis',
     volley = sport.includes('volleyball'),
     net = racquet || volley
   const basket = sport === 'basketball',
@@ -231,7 +237,8 @@ function batGame(k, L, W, t) {
 }
 export function match(field) {
   const [, x, z, , , a] = field
-  return animated(
+  let close = true
+  const model = animated(
     x,
     z,
     (root) => {
@@ -249,11 +256,16 @@ export function match(field) {
       })
       const phase = (Math.abs(x * 29 + z * 13) % 157) / 9
       const mat = new T.MeshLambertMaterial()
-      const mesh = new T.InstancedMesh(geometries.box, mat, field[0].startsWith('rugby') ? 480 : 448),
+      const mesh = new T.InstancedMesh(geometries.body, mat, 1280),
         ball = new T.Mesh(
           geometries.ball.clone(),
           new T.MeshLambertMaterial({
-            color: field[0] === 'basketball' ? 0xff8a30 : field[0] === 'tennis' ? 0xeafa32 : 0xfffaeb,
+            color:
+              field[0] === 'basketball'
+                ? 0xff8a30
+                : ['tennis', 'padel'].includes(field[0])
+                  ? 0xeafa32
+                  : 0xfffaeb,
           }),
         )
       mesh.addEventListener('dispose', () => mat.dispose())
@@ -261,9 +273,13 @@ export function match(field) {
       const tmp = new T.Object3D(),
         col = new T.Color()
       root.add(mesh, ball)
+      let prev, previousTime
       return (t) => {
+        mesh.geometry = close ? geometries.body : geometries.box
         const p = play(field, t + phase)
-        if (teamGame(field[0])) p.players.push(referee(p, field[3], field[4]))
+        if (!model.informal && p.diamond)
+          p.players.push({ u: -field[3] * 0.5 - 2.56, v: 0, side: 0, yaw: 0, catcher: true })
+        else if (!model.informal && teamGame(field[0])) p.players.push(referee(p, field[3], field[4]))
         mesh.count = 0
         const [bu, , bv] = p.ball
         ball.position.set(...p.ball)
@@ -276,7 +292,7 @@ export function match(field) {
           ball.rotation.y = t * 3
         }
         const size =
-          p.korf || p.basket
+          p.korf || p.basket || p.padel
             ? 1
             : Math.min(cartoon, field[0] === 'table_tennis' ? 1.31 : p.board || p.boules ? 1.67 : 4)
         if (!p.noBall && !p.hockey && !p.boules) ball.position.y *= Math.min(2, size)
@@ -295,10 +311,12 @@ export function match(field) {
           const yaw = p.players[i].yaw ?? Math.atan2(bv - v, bu - u),
             c = Math.cos(yaw),
             s = Math.sin(yaw)
-          const sw =
-            p.boules || p.board || p.players[i].carrying
-              ? 0
-              : Math.sin(i * 3 + (t + phase) * (p.racquet ? 6.1 + i * 0.7 : 7)) * 0.51
+          const other = prev?.[i],
+            dt = t - previousTime
+          const speed = other && dt > 0.001 && dt < 1 ? Math.hypot(u - other.u, v - other.v) / dt : 1
+          const cadence = i * 3 + (t + phase) * (6.41 + (i % 4) * 0.29)
+          const moving = p.boules || p.board || p.players[i].carrying ? 0 : Math.min(1, speed * 0.48)
+          const sw = Math.sin(cadence) * moving * 0.53
           const reach =
             p.korf && p.players[i].defending ? 0.86 : Math.max(0, 1 - Math.hypot(u - bu, v - bv) / 2.8)
           const skin = [0x9b5632, 0xf1b388, 0xc58254][i % 3],
@@ -311,24 +329,29 @@ export function match(field) {
             mesh.setMatrixAt(mesh.count, tmp.matrix)
             mesh.setColorAt(mesh.count++, col.setHex(color))
           }
-          limb(top, 0, 1.15, 0, 0.32, 0.61, 0.475, -0.12)
+          const lean = p.board ? 0.41 : p.hockey ? 0.28 : keeper ? 0.14 : 0.062 + moving * 0.12
+          const hip =
+            (p.players[i].catcher ? 0.588 : 0.828) -
+            0.06 * Math.abs(sw) -
+            (p.board ? 0.12 : keeper ? 0.061 : 0)
+          const shorts = side === 0 ? 0x101419 : uniforms[side > 0 ? 2 : 3]
+          limb(top, lean * 0.29, hip + 0.315, 0, 0.323, 0.654, 0.456, -lean)
+          limb(top, lean * 0.49, hip + 0.51, 0, 0.295, 0.212, 0.48, -lean)
           if (!keeper && side > 0 && uniforms[4] != null)
-            limb(uniforms[4], 0, 1.15, 0, 0.341, 0.61, 0.16, -0.12)
-          limb(side === 0 ? 0x101419 : uniforms[side > 0 ? 2 : 3], 0, 0.784, 0, 0.31, 0.243, 0.438)
-          limb(skin, 0.065, 1.636, 0, 0.259, 0.312, 0.27)
-          if (p.players[i].female) {
-            limb(0x483427, -0.15, 1.65, 0, 0.14, 0.32, 0.17, -0.52)
-            limb(top, -0.11, 1.75, 0, 0.08, 0.07, 0.18)
-          }
-          limb(0x483427, 0.035, 1.78, 0, 0.275, 0.093, 0.29)
+            limb(uniforms[4], lean * 0.28 + 0.034, hip + 0.33, 0, 0.32, 0.6, 0.158, -lean)
+          limb(shorts, 0, hip, 0, 0.317, 0.23, 0.417)
+          const head = (color, dx, y, ...args) => limb(color, dx + lean * 0.53, y, ...args)
+          face(head, i + 1, skin, hip - 0.025, p.players[i].female ?? i % 5 === 1, close, cadence)
           for (const k of [-1, 1]) {
             const r = sw * k
-            limb(0x253442, r * 0.61 + 0.052, 0.066, k * 0.132, 0.273, 0.125, 0.146)
-            limb(keeper ? 0x20273a : skin, r * 0.31, 0.423, k * 0.125, 0.155, 0.726, 0.147, r)
+            const stride = p.board ? 0.31 * k : r * 0.58
+            const rise = Math.max(0, k * Math.cos(cadence)) * moving * 0.18
+            stepLeg(limb, keeper ? 0x20273a : skin, 0x263344, k, hip, stride, rise, keeper ? 0x20273a : top)
+            bone(limb, shorts, 0, hip, stride * 0.43 + 0.038, hip - 0.21, k * 0.11, 0.196)
             const arm = p.players[i].signal
               ? 2.82
               : p.racquet
-                ? 0.48 + reach * 1.14
+                ? 0.48 + reach * 1.14 + (p.players[i].swing || 0) * 0.62
                 : p.players[i].throwing != null
                   ? 1.5 * Math.exp(-((p.players[i].throwing - 0.12) ** 2) * 37)
                   : p.rugby && reach > 0.26
@@ -338,31 +361,56 @@ export function match(field) {
                       : p.racquet || p.hockey
                         ? 0.64
                         : 0.29 - r
-            if (keeper && keeper !== 'handball')
-              limb(
-                p.hockey ? 0x284875 : 0xfffce1,
-                0.63 * Math.sin(arm),
-                1.365 - 0.63 * Math.cos(arm),
-                k * 0.31,
-                0.22,
-                0.24,
-                0.22,
-              )
+            const defense = p.players[i].defending || keeper === 'handball'
+            const alpha = defense ? 1.88 + reach * 0.56 : arm - 0.34
+            const beta = defense ? 2.36 + reach * 0.45 : arm + 0.3 + moving * 0.31
+            const ax = lean * 0.49,
+              ay = hip + 0.52,
+              z = k * 0.284
+            const ex = ax + Math.sin(alpha) * 0.316,
+              ey = ay - Math.cos(alpha) * 0.316
+            const wx = ex + Math.sin(beta) * 0.31,
+              wy = ey - Math.cos(beta) * 0.31
+            bone(limb, top, ax, ay, ex, ey, z, 0.155)
+            bone(limb, keeper ? top : skin, ex, ey, wx, wy, z, 0.122)
+            const glove = keeper && keeper !== 'handball'
+            limb(
+              glove ? (p.hockey ? 0x284875 : 0xfffce1) : skin,
+              wx,
+              wy,
+              z,
+              glove ? 0.22 : 0.134,
+              glove ? 0.25 : 0.156,
+              glove ? 0.225 : 0.125,
+              beta,
+            )
             if (keeper && p.hockey) {
               limb(0x194783, 0.105, 0.43, k * 0.177, 0.28, 0.69, 0.32)
               limb(0xf19c32, 0.19, 0.14, k * 0.177, 0.43, 0.21, 0.33)
             }
-            limb(
-              keeper ? top : skin,
-              0.32 * Math.sin(arm),
-              1.365 - 0.32 * Math.cos(arm),
-              k * 0.303,
-              0.126,
-              0.69,
-              0.14,
-              arm,
-            )
-            limb(top, 0.1 * Math.sin(arm), 1.36 - 0.106 * Math.cos(arm), k * 0.298, 0.174, 0.26, 0.18, arm)
+            if (p.racquet && k > 0) {
+              const stroke = 1.1 * (1 - reach) - 0.21 + (p.players[i].swing || 0) * 0.63
+              bone(
+                limb,
+                0x385060,
+                wx,
+                wy,
+                wx + 0.44 * Math.cos(stroke),
+                wy + 0.44 * Math.sin(stroke),
+                z,
+                0.061,
+              )
+              limb(
+                p.padel ? 0x125f65 : 0xecdfba,
+                wx + 0.57 * Math.cos(stroke),
+                wy + 0.57 * Math.sin(stroke),
+                z,
+                0.42,
+                0.53,
+                0.052,
+                stroke,
+              )
+            }
           }
           if (keeper && p.hockey) {
             limb(top, 0.02, 1.15, 0, 0.48, 0.68, 0.68)
@@ -370,7 +418,23 @@ export function match(field) {
             for (const h of [1.52, 1.61, 1.7]) limb(0x506273, 0.24, h, 0, 0.035, 0.035, 0.37)
             for (const s of [-1, 1]) limb(0x16385f, 0.055, 1.61, 0.189 * s, 0.33, 0.31, 0.06)
           }
-          if (p.bat && i === 0) limb(0xd69b5a, 0.64, 0.83, -0.21, 0.11, 1.07, 0.119, 1 + reach * 0.86)
+          if (p.diamond) {
+            if (i === 0 && p.swing < 1)
+              limb(
+                0xd69552,
+                0.28 + 0.21 * p.swing,
+                1.48 - 0.48 * p.swing,
+                -0.25,
+                0.098,
+                1.12,
+                0.1,
+                -0.38 + p.swing * 2.7,
+              )
+            limb(top, 0.085, 1.86, 0, 0.39, 0.136, 0.395)
+            limb(top, 0.27, 1.81, 0, 0.26, 0.055, 0.34)
+            if (side < 0) limb(0x714225, 0.44, 1.11, 0.29, 0.26, 0.29, 0.23)
+            if (p.players[i].catcher) limb(0x192f3b, 0.139, 1.15, 0, 0.28, 0.59, 0.56)
+          } else if (p.bat && i === 0) limb(0xd69b5a, 0.64, 0.83, -0.21, 0.11, 1.07, 0.119, 1 + reach * 0.86)
           if (p.board) {
             const angle = p.players[i].pitch || 0
             limb(0x273b4d, 0, -0.061, 0, 0.92, 0.09, 0.324, angle)
@@ -390,15 +454,21 @@ export function match(field) {
             limb(0xe4c28a, 0.64, 0.477, 0.31, 0.06, 1.06, 0.06, 0.47)
             limb(0x313d49, 0.89, 0.081, 0.235, 0.087, 0.085, 0.29)
           }
-          if (p.racquet) {
-            limb(0x385060, 0.611, 0.89, 0.314, 0.56, 0.056, 0.06, 0.12)
-            limb(0xecdfba, 1, 1, 0.331, 0.422, 0.53, 0.053, 0.16)
-          }
         }
+        prev = p.players
+        previousTime = t
         mesh.instanceMatrix.needsUpdate = true
         mesh.instanceColor.needsUpdate = true
       }
     },
     660,
   )
+  const run = model.update
+  model.field = field
+  model.update = (view, t, state) => {
+    close = view.d < 235
+    if (!sporting(field[0], state)) model.group.visible = false
+    else run(view, t, state)
+  }
+  return model
 }

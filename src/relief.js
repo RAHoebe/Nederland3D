@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { playHeight } from './winterterrein.js'
 import { gunzipSync } from 'fflate'
 import { objectsAt, leveeHeight } from './objectData.js'
 let shore = []
@@ -109,6 +110,7 @@ export function setReliefScale(n) {
   return reliefScale
 }
 export function elevationAt(x, z) {
+  if (x >= 982 && x <= 1064 && z >= 906 && z <= 982) return playHeight(x, z) * reliefScale
   return (baseElevation(x, z) + leveeHeight(x, z)) * reliefScale
 }
 function baseElevation(x, z) {
@@ -155,7 +157,7 @@ export function groundRelief(tx, tz, distant) {
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) + tx * 1000 + 500,
       z = p.getZ(i) + tz * 1000 + 500,
-      y = elevationAt(x, z)
+      y = x >= 982 && x <= 1064 && z >= 906 && z <= 982 ? 0 : elevationAt(x, z)
     if (i % (n + 1) === 0)
       row = (shore[Math.floor(z / 1000)] || [])
         .filter(([, a, , b]) => a > z !== b > z)
@@ -224,7 +226,8 @@ function hillshade(x, z, y) {
   )
 }
 // Divide only long edges on sloping terrain. Reuse shared midpoints to prevent cracks.
-export function terrainGeometry(positions, colors, index, distant, coast, dyke = false) {
+export function terrainGeometry(positions, colors, index, distant, coast, dyke = false,walk=null) {
+  const uv=[]
   const geo = new T.BufferGeometry(),
     verts = [],
     rgb = [],
@@ -238,6 +241,7 @@ export function terrainGeometry(positions, colors, index, distant, coast, dyke =
       z = positions[k + 2],
       i = verts.length / 3
     seen.set(id, i)
+    if(walk)uv.push(walk[2*id]||0,walk[2*id+1]||0)
     verts.push(x, positions[k + 1], z)
     rgb.push(colors[k], colors[k + 1], colors[k + 2])
     return i
@@ -258,6 +262,7 @@ export function terrainGeometry(positions, colors, index, distant, coast, dyke =
     if (m == null) {
       m = verts.length / 3
       seen.set(key, m)
+      if(walk)uv.push((uv[2*a]+uv[2*b])/2,(uv[2*a+1]+uv[2*b+1])/2)
       for (let k = 0; k < 3; k++) {
         verts.push((verts[3 * a + k] + verts[3 * b + k]) * 0.5)
         rgb.push(rgb[3 * a + k])
@@ -286,6 +291,7 @@ export function terrainGeometry(positions, colors, index, distant, coast, dyke =
       rgb[i + 2] *= shade
     }
   }
+  if(walk)geo.setAttribute('walkUV',new T.Float32BufferAttribute(uv,2))
   geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
   geo.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
   geo.setIndex(faces)

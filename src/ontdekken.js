@@ -167,6 +167,7 @@ function golfer(x, z, a, reach, seed, putt) {
     180,
   )
   model.visitor = true
+  model.sport = 'golf'
   return model
 }
 export function golfSurfaces(rows, local, features) {

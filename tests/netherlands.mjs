@@ -126,11 +126,19 @@ test('Cartoon and terrain have independent scales and route labels are off by de
     controls.find((s) => s.includes('id="gProgress"')),
     /aria-label="Positie op de Garmin-track"/,
   )
-  const sliders = controls.filter((s) => !s.includes('id="gProgress"'))
+  assert.match(
+    controls.find((s) => s.includes('id="yearSlider"')),
+    /min="0" max="10000".*aria-label="Door het jaar bladeren"/,
+  )
+  const sliders = controls.filter((s) => !/id="(gProgress|yearSlider)"/.test(s))
   assert.equal(sliders.length, 2)
   assert.match(sliders[0], /id="cartoon".*min="1" max="4".*value="1"/)
   assert.match(sliders[1], /id="heightScale".*min="1" max="4".*value="1"/)
   for (const name of ['trainLabels', 'busLabels'])
     assert.match(html, new RegExp('<input type="checkbox" id="' + name + '">'))
-  assert.doesNotMatch(html, /pauze|simulatiesnelheid|volg bus|type="file"/i)
+  assert.match(html, /id="playYear" aria-label="Pauzeren"/)
+  assert.doesNotMatch(
+    html.replace('id="playYear" aria-label="Pauzeren"', ''),
+    /pauze|simulatiesnelheid|volg bus|type="file"/i,
+  )
 })

@@ -11,8 +11,44 @@ button{color:white;background:#08726c;cursor:pointer;font-weight:650}#forget{bac
 hr{border:none;border-top:1px solid #d5e6e3;margin:32px 0} select{font:inherit;width:100%;padding:10px;border:1px solid #add0c5;border-radius:12px;margin:6px 0 12px;color:#143934}
 input[type=checkbox]{width:auto}input[type=color]{height:42px;padding:4px}#gForget{background:#ffebe7;color:#9e3624}#gStatus{color:#05746c;font-weight:bold}button:disabled{opacity:.55}
 body{background:#fffef6;color:#153e41}main{margin:0 auto;padding:10px 16px;box-shadow:none;background:transparent}h1{font-size:21px}article{gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr))}section h2{margin:6px 0}p{margin:6px 0 12px}hr{margin:18px 0}input,button,select{padding:9px}button{margin:3px 0}#gStatus{min-height:22px}#gPause{background:#70412c}
+
+:root{color-scheme:light dark}
+[hidden]{display:none!important}
+nav{display:flex;gap:6px;margin:0 0 12px}
+nav button[aria-pressed=false]{background:#e8f4ef;color:#143934}
+main{width:100%;padding:4px 8px;max-width:920px}
+label{font-size:14px}
+h1{font-size:18px}
+p{font-size:13px}
+input,select{margin-bottom:5px;padding:7px}
+:root.dark {color-scheme:dark}
+.dark body{background:#142938;color:#edf6f5}
+.dark input,.dark select{color:#f4fffc;background:#233f4d;border-color:#487284}
+.dark #status,.dark #gStatus{color:#7fe9d2}
+.dark #forget,.dark nav button[aria-pressed=false]{background:#294956;color:#f0fffa}
+.dark button{background:#086f69;border-color:#509d96}
+.dark #gForget{background:#542e3b;color:#ffdddc}
+
+@media(min-width:620px){
+#garminForm article{grid-template-columns:1fr 1fr;align-items:start}
+#garminForm article section:first-child{display:grid;grid-template-columns:1fr 1fr;gap:3px 9px}
+#garminForm article section:first-child>:not(label){grid-column:1/-1}
+#garminForm article section:first-child label{min-width:0;font-size:13px}
+#garminForm :is(#gSince,#gLimit){display:block;height:35px;margin:2px 0 6px}
+#garminForm p{line-height:1.35;margin:5px 0 7px}
+#garminForm #gFile{margin:2px 0 6px}
+}
+summary{font-size:14px;cursor:pointer;font-weight:650}
+nav{margin-bottom:3px}
+#garminForm article section:first-child{align-content:start}
+#garminForm input[type=file]{font-size:13px}
+#garminForm article section h2{margin:4px 0}
+#garminForm article section:first-child p{margin:2px 0}
+#garminForm label:has(input[type=checkbox]){display:flex;align-items:center;gap:4px}
+#garminForm input[type=checkbox]{margin:0}
+#garminForm article{margin-bottom:9px}
 </style>
-<main hidden><h1>Garmin Connect</h1>
+<main hidden><nav aria-label="Koppelingen"><button id="garminPane" aria-pressed="true">Garmin Connect</button><button id="nsPane" aria-pressed="false">NS</button></nav><div id="garminForm">
 <p id="gStatus" role="status">Geen Garmin-account verbonden.</p>
 <form id="gForm" autocomplete="off">
 <label>Alleen deze lokale kaart mag tracks opvragen<select id="gFile" required></select></label>
@@ -32,10 +68,10 @@ body{background:#fffef6;color:#153e41}main{margin:0 auto;padding:10px 16px;box-s
 <label>Kleur<select id="gPreset"><option value="#ff7a18">Glow orange</option><option value="#00d5ff">Helderblauw</option><option value="#b5ee71">Limoengroen</option><option value="#f45de5">Roze</option><option value="">Eigen kleur</option></select></label>
 <label>Eigen kleur<input type="color" id="gColor" value="#ff7a18"></label>
 <label>Breedte van de lijnen<input type="range" min="0.25" max="1" step="0.005" value="0.35" id="gWidth"></label>
-<p>De extensie bewaart uitsluitend de sleutel, de instellingen en titels en vereenvoudigde routegegevens in dit browserprofiel. Ook buitenlandse tracks worden bewaard. De gedetailleerde kaart beslaat Nederland. De sleutel en routes zijn lokaal versleuteld. Iemand met toegang tot dit profiel kan ze wel gebruiken.</p>
+<details><summary>Opslag en privacy</summary><p>De extensie bewaart uitsluitend de sleutel, de instellingen en titels en vereenvoudigde routegegevens in dit browserprofiel. Ook buitenlandse tracks worden bewaard. De gedetailleerde kaart beslaat Nederland. De sleutel en routes zijn lokaal versleuteld. Iemand met toegang tot dit profiel kan ze wel gebruiken.</p></details>
 </section></article>
 <button id="gSave">Bewaren en bijwerken</button> <button type="button" id="gPause" hidden>Ophalen stoppen</button> <button type="button" id="gForget" hidden>Garmin ontkoppelen en tracks wissen</button>
-</form><hr><h1>Treinen</h1>
+</form></div><div id="nsForm" hidden>
 <p id="status" role="status">Status controleren…</p>
 <article><section><h2>NS-sleutel bewaren</h2>
 <p>Kies je lokale bestand of voer alleen je eigen NS-sleutel in. De extensie controleert de sleutel bij NS voordat ze deze bewaart.</p>
@@ -45,5 +81,5 @@ body{background:#fffef6;color:#153e41}main{margin:0 auto;padding:10px 16px;box-s
 <p>Bij het openen van Nederland3D.html maakt de extensie voortaan automatisch verbinding. De kaart krijgt de beschikbare landelijke posities en stationsinformatie. Bij het aanklikken van een trein vraagt de extensie ook de ritgegevens op voor de volgende stations, tijden en sporen.</p>
 <p>De extensie bewaart de NS-sleutel in lokale extensieopslag, zonder synchronisatie of extra versleuteling. Gebruik dit op een vertrouwd apparaat.</p>
 <button id="forget" hidden>Sleutel wissen</button></section></article>
-</main>
+</div></main>
 <script type="module" src="ns.js"></script></html>

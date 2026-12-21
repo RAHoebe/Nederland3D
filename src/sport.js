@@ -1,3 +1,6 @@
+import reserve from '../data/speelruimte.json' with { type: 'json' }
+import { ballpark } from './honkbal.js'
+import { climateUniforms } from './weer.js'
 import { skatePark } from './skate.js'
 import * as T from 'three'
 import { Batch, TAU } from './geometry.js'
@@ -5,7 +8,46 @@ import { elevationAt } from './relief.js'
 import { local } from './figures.js'
 import { match } from './matches.js'
 
+// Uniform turf. Avoid the tree shader that gives grass pink blossom or mottled autumn foliage.
+export const turf = new T.MeshLambertMaterial()
+turf.onBeforeCompile = (shader) => {
+  Object.assign(shader.uniforms, climateUniforms)
+  shader.fragmentShader =
+    'uniform vec4 jaar,airState;\n' +
+    shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `
+ #include <color_fragment>
+ diffuseColor.rgb=mix(vec3(.067,.325,.075),vec3(.155,.46,.085),jaar.y);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.142,.313,.066),jaar.w);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.79,.88,.95),.945*airState.x);
+ `,
+    )
+}
 // Pitch, markings and goalposts share one level even on a sloping terrain tile.
+const masks = new Map()
+export function keepClear(x, z) {
+  const key = Math.floor(x / 1000) + ',' + Math.floor(z / 1000)
+  if (!reserve[key]) return false
+  if (!masks.has(key)) {
+    const rows = reserve[key]
+    const pitches = pitchMask(rows.filter((r) => r[3] > 0).map((r) => [null, ...r]))
+    const play = rows.filter((r) => !r[3])
+    masks.set(
+      key,
+      (u, v) => pitches(u, v, 4) || play.some(([a, b, d]) => (u - a) ** 2 + (v - b) ** 2 < (d / 2 + 6) ** 2),
+    )
+  }
+  return masks.get(key)(x, z)
+}
+export function playground(x, z, areas) {
+  return areas.some(
+    ([, u, v, , r]) =>
+      Math.abs(x - u) < 32 &&
+      Math.abs(z - v) < 32 &&
+      Math.hypot(u - x, v - z) < Math.max(7.5, Math.min(17, r || 5) + 8.8),
+  )
+}
 export function pitchMask(fields) {
   const boxes = fields.map(([, x, z, l, w, a]) => [x, z, l / 2 + 2, w / 2 + 2, Math.cos(a), Math.sin(a)])
   return (x, z, margin = 0) =>
@@ -41,41 +83,10 @@ export function specialField(field, part, wildlife) {
       width,
       Math.atan2(V - v, U - u),
     )
-  const base = (col) => f(col, 0, -0.064, 0, L, 0.108, W)
+  const base = (col) =>
+    col === 0x589853 ? b.box(col, x, 0.146, z, L, 0.108, W, a, turf) : f(col, 0, -0.064, 0, L, 0.108, W)
   if (k === 'baseball' || k === 'softball') {
-    const home = -L * 0.5,
-      d = Math.min(k === 'softball' ? 12.93 : 19.4, L * 0.21)
-    const plate = (i, j) => [home + i * d, j * d]
-    const diamond = [
-      [0, 0],
-      [1, 1],
-      [2, 0],
-      [1, -1],
-    ]
-    f(clay, home + 1.24 * d, -0.027, 0, 2.1 * d, 0.065, 2.1 * d, Math.PI / 4)
-    f(0x639f45, home + d, 0.014, 0, d * 0.99, 0.03, d * 0.99, Math.PI / 4)
-    for (const [i, j] of diamond) {
-      const [u, v] = plate(i, j)
-      f(clay, u, 0.016, v, d * 0.35, 0.042, d * 0.35, 0, 0, 'pillar')
-      f(white, u, 0.078, v, 0.79, 0.09, 0.79, Math.PI / 4)
-    }
-    for (const sign of [-1, 1]) line(home, 0, home + 0.646 * L, sign * 0.646 * L, 0.26)
-    f(clay, home + d * 0.93, 0.04, 0, 4, 0.132, 4, 0, 0, 'pillar')
-    line(home + d * 0.93, -0.42, home + d * 0.93, 0.42, 0.24, white, 0.119)
-    // The mapped outline is the shared outfield. Only the infield gets a clay arc.
-    for (let i = -14; i < 14; i++) {
-      const angle = ((i + 0.5) * Math.PI) / 32
-      f(
-        clay,
-        home + d * 0.91 + Math.cos(angle) * d * 1.12,
-        -0.004,
-        Math.sin(angle) * d * 1.12,
-        d * 0.32,
-        0.025,
-        d * 0.16,
-        angle,
-      )
-    }
+    ballpark(b, f, line, field, turf)
   } else if (k === 'athletics') {
     for (let i = 0; i < 80; i++) {
       const p = (j, r) => [(L / 2 - r) * Math.cos((TAU * j) / 80), (W / 2 - r) * Math.sin((TAU * j) / 80)]

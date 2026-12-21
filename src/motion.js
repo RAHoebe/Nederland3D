@@ -1,10 +1,12 @@
+import { busMotion, railPose, stationProgress } from './ovbeweging.js'
+import { trafficLights } from './verkeerslichten.js'
 import { aboveGround } from './nature.js'
 import { position } from './services.js'
 import { stopSigns } from './busSigns.js'
 import { roadLanes, onRoad, timetable, busQueue } from './busLane.js'
 import { OVERVIEW_DISTANCE } from './mapScale.js'
-import { highwayBus } from './highways.js'
-import { motorways } from './motorways.js'
+import { highwayBus, motorwayService, heavyCruise } from './highways.js'
+import { motorways, observations } from './motorways.js'
 import { streetLevel } from './crossings.js'
 import { trainPositions, advanceTrain, stationDistance, valleyRoute, lineFor } from './rail.js'
 import { busNetwork, along } from './buses.js'
@@ -16,6 +18,7 @@ import { vehicles } from './vehicles.js'
 const wrap = (d, length) => ((d % length) + length) % length
 const names = { ic: 'Intercity', spr: 'Sprinter', valley: 'RS34 · Valleilijn' }
 export function motion(scene, data, state, cameraState, local, atlas) {
+  state.signals = trafficLights()
   const draw = vehicles(scene, cameraState, state)
   const highways = motorways(scene, atlas.items, state, atlas.highwayGraph)
 
@@ -34,11 +37,15 @@ export function motion(scene, data, state, cameraState, local, atlas) {
   const signs = stopSigns(scene, data.sites, lookup)
   const queue = busQueue()
   const lastLane = new Map()
+  const followBus = busMotion()
   const busPose = (id, path, d, sign, p) => {
     const view = cameraState()
     if (view.d >= 3800 || Math.hypot(view.x - p.x, view.z - p.z) > 2180) return p
     const axis = along(path, d, 0, 3.8, sign)
-    const highway = highwayBus(axis)
+    const highway = highwayBus(
+      axis,
+      id === 'ride' || String(id).startsWith('sim:') ? state.roadAlerts?.sites : undefined,
+    )
     if (highway) return highway
     const road = onRoad(path, d, sign, lookup)
     if (!road) {
@@ -103,18 +110,47 @@ export function motion(scene, data, state, cameraState, local, atlas) {
           to,
           name,
           middle,
+          motorway: mode === 'bus' && motorwayService(path.length, data.calls[index], i),
           offset: service.duration * (seed + i / n),
         })
     }
     return routes
   }
-  function simulateArea() {
+  let lastMeasurements, measuredSpeed
+  function simulateArea(dt) {
+    if (lastMeasurements !== state.ndw) {
+      lastMeasurements = state.ndw
+      measuredSpeed = state.ndw ? observations(state.ndw) : null
+    }
     const view = cameraState()
     planned ??= simulation()
     const range = Math.max(1300, view.d * 1.65)
-    for (const { id, index, mode, path, label, to, name, service, middle, offset } of planned) {
+    for (const route of planned) {
+      const { id, index, mode, path, label, to, name, service, middle } = route
       if (Math.hypot(middle.x - view.x, middle.z - view.z) > range + path.length / 2) continue
-      const { d, stop, speed } = service.at(offset + clock)
+      const consecutive = dt > 0 && route.pose && Math.abs(clock - route.seen - dt) < 0.001
+      let rate = 1
+      if (consecutive && route.pose.onMotorway) {
+        const reading = measuredSpeed?.(route.pose, route.pose.motorwayNumber)
+        rate = Math.min(heavyCruise, reading ? reading.speed / 3.6 : heavyCruise) / 7
+        route.offset += dt * (rate - 1)
+      }
+      let { d, stop, speed } = service.at(route.offset + clock)
+      speed *= rate
+      if (mode === 'bus' && consecutive) {
+        const step = d - route.distance
+        if (step > 0 && step < 30) {
+          const allowed = Math.min(
+            state.signals.limit(route.pose, step, 'bus', route, dt),
+            state.roadAlerts?.busLimit(route.pose, step) ?? step,
+          )
+          if (allowed < step) {
+            route.offset -= dt * rate * (1 - allowed / step)
+            d = route.distance + allowed
+            speed = allowed / dt
+          }
+        }
+      }
       let p = along(path, d, 0)
       if (Math.hypot(p.x - view.x, p.z - view.z) > range || (view.d >= OVERVIEW_DISTANCE && !atlas.onLand(p)))
         continue
@@ -128,6 +164,11 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       if (mode === 'bus') {
         p = busPose(id, path, d, 1, p)
         if (!p) continue
+        p = followBus(id, p, path, d, 1, clock)
+        route.pose = p
+        route.distance = d
+        route.seen = clock
+        if (p.onMotorway && !route.motorway) continue
       }
       if (view.d < OVERVIEW_DISTANCE) {
         if (mode !== 'bus')
@@ -176,7 +217,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
   function train(id, type, route, d, sign, source) {
     const count = type === 'ic' ? 6 : type === 'spr' ? 4 : 3
     const facing = sign < 0 ? Math.PI : 0
-    const p = route.at(d)
+    const p = railPose(route, d)
     if (d < 0 || d > route.length) return
     targets.set(id, {
       ...p,
@@ -197,7 +238,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
     for (let i = 0; i < count; i++) {
       const s = d + ((count - 1) / 2 - i) * 20.25 * sign
       if (s < 0 || s > route.length) continue
-      const car = route.at(s)
+      const car = railPose(route, s)
       targets.get(id).coaches.push(car)
       const end = i === count - 1
       draw.place(type + (!i || end ? 'Front' : ''), car, car.angle + facing + (end ? Math.PI : 0))
@@ -226,7 +267,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
           const t = wrap(clock + (central[i] + sign * offset) / v, duration)
           const stop = central[i] / v
           const delta = t - stop
-          const distance = delta < 0 ? delta : Math.max(0, delta - 16)
+          const distance = stationProgress(delta)
           d = wrap(central[i] + sign * distance * v, route.length)
         }
         train(
@@ -310,6 +351,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
           if (mode === 'bus') {
             p = busPose(id, b.path, b.draw, b.sign, p)
             if (!p || (p.onMotorway && b.missingSince != null && clock - b.missingSince > 8)) return
+            p = followBus(id, p, b.path, b.draw, b.sign, clock)
           } else
             for (let j = 0; j < (mode === 'metro' ? 3 : 2); j++) {
               const coach = along(b.path, b.draw - j * 16 * b.sign, 0, 3.8, b.sign)
@@ -344,7 +386,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       }
       regionalBuses?.step(clock, dt, visit, cameraState())
     } else {
-      simulateArea()
+      simulateArea(dt)
     }
   }
   return {
@@ -352,6 +394,8 @@ export function motion(scene, data, state, cameraState, local, atlas) {
     signs,
     step(dt, selected) {
       clock += dt
+      state.roadAlerts?.update(cameraState(), lookup)
+      state.signals.begin(cameraState(), state, clock, targets)
       if (dt > 0) wallTime = Date.now()
       for (const [id, last] of lastLane) if (clock - last.time >= 5) lastLane.delete(id)
       targets.clear()
@@ -360,12 +404,25 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       if (state.train) trains(dt)
       if (state.ride) {
         const ride = state.ride
-        ride.time += dt
+        let step = dt
+        if (ride.mode === 'bus' && ride.pose && dt > 0) {
+          const distance = position(ride, ride.time + dt) - ride.pose.d
+          if (distance > 0 && distance < 30)
+            step *=
+              Math.min(
+                state.signals.limit(ride.pose, distance, 'bus', ride, dt),
+                state.roadAlerts?.busLimit(ride.pose, distance) ?? distance,
+              ) / distance
+        }
+        ride.time += step
         if (!ride.ferry && ride.time <= ride.calls.at(-1).arrive) {
           const d = position(ride, ride.time)
           const raw = ride.path.at(d)
           const rail = ride.mode === 'metro' || ride.mode === 'tram'
-          const bus = rail ? raw : busPose('ride', ride.path, d, 1, raw)
+          const bus = rail
+            ? raw
+            : followBus('ride', busPose('ride', ride.path, d, 1, raw), ride.path, d, 1, clock)
+          if (ride.mode === 'bus') ride.pose = { ...(bus || raw), d }
           const hidden =
             ride.mode === 'metro' &&
             [0, 16, 32].some((off) => !aboveGround(ride.path.at(Math.max(0, d - off))))

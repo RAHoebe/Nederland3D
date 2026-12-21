@@ -2,7 +2,7 @@ import urban from '../data/singelbruggen.json' with { type: 'json' }
 import { inside } from './grounds.js'
 import railRamps from '../data/spoordijken.json' with { type: 'json' }
 import { riverFrame } from './rivierbruggen.js'
-import { drawHighways } from './highways.js'
+import { drawHighways, motorHeight } from './highways.js'
 import { terrain } from './terrain.js'
 import { gunzipSync, strFromU8 } from 'fflate'
 import { Batch, Path, clamp } from './geometry.js'
@@ -157,6 +157,28 @@ function neighbours(row, span, d) {
   }
   return edges
 }
+// A motorway deck sometimes starts on a provincial road that is absent
+// from the motorway graph. Keep that approach when the deck itself is
+// supplied by drawHighways, including its connection height at the seam.
+export function uncoveredRamps(span) {
+  const { path, k, n, up, down } = span
+  if ((k !== 20 && k !== 21) || (!up && !down)) return []
+  const ranges = []
+  for (const entry of [true, false]) {
+    const length = entry ? up : down
+    if (!length || length < 8) continue
+    const seam = entry ? length : n - length
+    const point = path.at(seam)
+    const deck = matchingRoad(path, k, seam + (entry ? 1 : -1))
+    if (!deck?.deck || (entry ? deck.parents : deck.next)?.length) continue
+    const d = entry ? 0 : deck.path.length
+    const edge = deck.path.at(d)
+    if (Math.hypot(point.x - edge.x, point.z - edge.z) > 2.5) continue
+    if (matchingRoad(path, k, seam + (entry ? -1 : 1) * Math.min(18, length * 0.65), 0)) continue
+    ranges.push({ lo: entry ? 0 : seam, hi: entry ? seam : n, entry, edge, h: motorHeight(deck, d) })
+  }
+  return ranges
+}
 function spans(key) {
   const row = districtData(key)
   const major = terrain(key).major
@@ -196,6 +218,18 @@ function spans(key) {
       .filter((b) => b.n > 1)
     row.bins = new Map()
     for (const b of row.spans) {
+      b.ramps = uncoveredRamps(b)
+      if (b.ramps.length) {
+        const original = b.height
+        b.height = (d) => {
+          const ramp = b.ramps.find(({ lo, hi }) => d >= lo && d <= hi)
+          if (!ramp) return original(d)
+          const { lo, hi, entry, h } = ramp
+          const t = entry ? (d - lo) / (hi - lo) : (hi - d) / (hi - lo)
+          const p = b.path.at(d)
+          return elevationAt(p.x, p.z) + (h + 0.08) * t * t * (3 - 2 * t)
+        }
+      }
       for (let i = 0; i < Math.ceil(b.n / 24); i++) {
         const p = b.path.at(i * 24 + 12)
         for (let u = Math.floor((p.x - 24) / 60); u <= Math.floor((p.x + 24) / 60); u++)
@@ -273,7 +307,7 @@ export function drawBridges(key, group, distant = false) {
     const { n, path, k, foot, width: w, height, rhine, kwekersweg, owner, up, down } = span
     if (owner !== key || (distant && n < 28)) continue
     const motor = k === 20 || k === 21 ? matchingRoad(path, k) : null
-    if (motor) continue
+    if (motor && !span.ramps.length) continue
     if (span.railway && span.railway !== 555577668) {
       const side = [493664898, 493664933].includes(span.railway) ? -1 : 1
       const west = path.points[0][0] < -21200
@@ -315,13 +349,24 @@ export function drawBridges(key, group, distant = false) {
     const beam = wood ? 0x603f2a : rhine ? 0x3f6478 : 0x687d82
     const railing = wood ? 0xf2e5c4 : rhine ? 0xc0dfdd : 0xb9c6bc
     const slices = Array.from({ length: steps + 1 }, (_, i) => (i * n) / steps)
+    if (motor) {
+      for (const { lo, hi } of span.ramps) slices.push(lo, hi)
+      slices.sort((a, b) => a - b)
+    }
     for (let i = 1; i < slices.length; i++) {
       const a = slices[i - 1],
         b = slices[i]
       if (b - a < 0.0001) continue
+      const ramp = motor && span.ramps.find(({ lo, hi }) => a >= lo && b <= hi)
+      if (motor && !ramp) continue
       function strip(col, h, width, offset = 0, y = 0) {
-        const p = path.at(a, offset),
-          q = path.at(b, offset)
+        const at = (d) => {
+          if (!ramp || d !== (ramp.entry ? ramp.hi : ramp.lo)) return path.at(d, offset)
+          const { x, z, angle } = ramp.edge
+          return { x: x - offset * Math.sin(angle), z: z + offset * Math.cos(angle) }
+        }
+        const p = at(a),
+          q = at(b)
         const dz = q.z - p.z,
           dx = q.x - p.x,
           dh = height(b) - height(a)
@@ -417,6 +462,7 @@ export function drawBridges(key, group, distant = false) {
       }
       if (rhine) for (const side of [-1, 1]) strip(beam, 1.5, 0.51, side * 4.35, -1.98)
     }
+    if (motor) continue
     const piers = rhine
       ? [0.104, 0.219, 0.329, 0.437, 0.68, 0.844, 0.933]
       : Array.from(

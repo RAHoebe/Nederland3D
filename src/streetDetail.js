@@ -33,14 +33,65 @@ export function safeRack(row, roads, blocked) {
       }
   }
 }
-export function localObstacles(blocks, rings) {
+// A tile can contain thousands of buildings and paths. Keep the final
+// geometric test exact, but reject distant candidates once per grid cell.
+function nearby(rows, bounds, padding) {
+  if (rows.length < 16) return () => rows
+  const bins = new Map(),
+    big = [],
+    step = 48
+  for (const row of rows) {
+    const [x, z, u, v] = bounds(row)
+    const left = Math.floor((x - padding) / step),
+      right = Math.floor((u + padding) / step)
+    const top = Math.floor((z - padding) / step),
+      bottom = Math.floor((v + padding) / step)
+    if ((right - left + 1) * (bottom - top + 1) > 256) {
+      big.push(row)
+      continue
+    }
+    for (let i = left; i <= right; i++)
+      for (let j = top; j <= bottom; j++) {
+        const k = i * 100000 + j
+        if (!bins.has(k)) bins.set(k, [])
+        bins.get(k).push(row)
+      }
+  }
+  if (big.length) for (const list of bins.values()) list.push(...big)
   return (x, z, r = 0) =>
-    blocks.some(
+    r > padding ? rows : bins.get(Math.floor(x / step) * 100000 + Math.floor(z / step)) || big
+}
+function bounds(points, w = 0) {
+  let left = Infinity,
+    top = Infinity,
+    right = -Infinity,
+    bottom = -Infinity
+  for (const [x, z] of points) {
+    left = Math.min(left, x)
+    right = Math.max(right, x)
+    top = Math.min(top, z)
+    bottom = Math.max(bottom, z)
+  }
+  return [left - w, top - w, right + w, bottom + w]
+}
+export const nearbyRoads = (rows, padding = 6) => nearby(rows, ([p, w]) => bounds(p.points, w), padding)
+export function localObstacles(blocks, rings) {
+  const structures = nearby(
+    blocks,
+    ([x, z, w, d]) => {
+      const span = Math.hypot(w, d) * 0.5
+      return [x - span, z - span, x + span, z + span]
+    },
+    9,
+  )
+  const waters = nearby(rings, ([ring]) => bounds(ring), 0)
+  return (x, z, r = 0) =>
+    structures(x, z, 1.42 * r).some(
       ([u, v, l, w, a]) =>
         Math.abs(u - x) + Math.abs(v - z) < l + w + r * 2 &&
         Math.abs((x - u) * Math.cos(a) + (z - v) * Math.sin(a)) < l * 0.5 + r &&
         Math.abs((z - v) * Math.cos(a) - (x - u) * Math.sin(a)) < w * 0.5 + r,
-    ) || rings.some(([ring, ...holes]) => inside(x, z, ring) && !holes.some((p) => inside(x, z, p)))
+    ) || waters(x, z).some(([ring, ...holes]) => inside(x, z, ring) && !holes.some((p) => inside(x, z, p)))
 }
 
 // Follow the most nearly aligned continuation, including T junctions where a bridge ends halfway along a quay.
@@ -132,10 +183,13 @@ export const hof = [
 export function plazas(key, t, layout, features, part, moving, blocked, allow, guests = []) {
   const rings = [...(t.squares || []), ...(layout.plein || []).map((r) => r[1])]
   if (key === '0,-1') rings.unshift(hof)
-  const roads = features.filter(([k]) => k >= 20 && k <= 35 && k !== 33).map(([k, p]) => [k, new Path(p)])
+  const roads = nearbyRoads(
+    features
+      .filter(([k]) => k >= 20 && k <= 35 && k !== 33)
+      .map(([k, p]) => [new Path(p), k === 35 ? 1.6 : k < 30 ? 4 : 2.9]),
+  )
   const free = (x, z, r) =>
-    !blocked(x, z, r) &&
-    !roads.some(([k, p]) => p.project(x, z).error < (k === 35 ? 1.6 : k < 30 ? 4 : 2.9) + r)
+    !blocked(x, z, r) && !roads(x, z, r).some(([p, w]) => p.project(x, z).error < w + r)
   const tables = []
   // Use measured terrace areas first. Reserve an aisle on broad terraces.
   for (const [x, z, l, w, a, known] of [...(t.dining || [])].sort((a, b) => Number(b[5]) - Number(a[5]))) {

@@ -12,7 +12,7 @@ export function roadLanes(roads) {
         [u, v] = pts[i]
       const length = Math.hypot(u - x, v - z)
       if (length < 0.1) continue
-      const segment = { x, z, w, c: (u - x) / length, s: (v - z) / length, length }
+      const segment = { x, z, w, pts, c: (u - x) / length, s: (v - z) / length, length }
       for (let j = Math.floor((Math.min(x, u) - 18) / 32); j <= Math.floor((Math.max(x, u) + 18) / 32); j++)
         for (
           let k = Math.floor((Math.min(z, v) - 18) / 32);
@@ -28,7 +28,7 @@ export function roadLanes(roads) {
   return (p, best = null) => {
     const dx = Math.cos(p.angle),
       dz = Math.sin(p.angle)
-    for (const { x, z, w, c, s, length } of grid.get(key(p.x, p.z)) || []) {
+    for (const { x, z, w, c, s, length, pts } of grid.get(key(p.x, p.z)) || []) {
       const dot = dx * c + dz * s
       if (Math.abs(dot) < 0.48) continue
       const t = clamp((p.x - x) * c + (p.z - z) * s, 0, length)
@@ -39,6 +39,7 @@ export function roadLanes(roads) {
       if (score >= (best?.score ?? 256)) continue
       const sign = dot > 0 ? 1 : -1
       best = { score, x: u, z: v, c: c * sign, s: s * sign, w }
+      if (p.kind === 'closed') best.line = pts
     }
     return best
   }

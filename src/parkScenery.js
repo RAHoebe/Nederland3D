@@ -218,9 +218,10 @@ export function botanicalGardens(t, part, blocked) {
               h * (0.45 - 0.088 * m) * (variety === 1 ? 0.59 : 1),
             )
         } else {
+          b.add('winterCrown', 0xffffff, x, h * 0.68, z, h * 0.67, h * 0.66, h * 0.67, x)
           for (let m = 0; m < 4; m++)
             b.add(
-              'ball',
+              'leafCluster',
               col,
               x + Math.sin(m * 2.4) * h * 0.153,
               h * (0.61 + rand() * 0.21),

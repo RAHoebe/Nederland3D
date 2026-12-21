@@ -4,6 +4,8 @@ Open de lokaal gebouwde simulatie in Chrome. Plak voor iedere vlucht het fragmen
 
 Vergelijk de daken, gevels en schaduwen tijdens beide overgangen. Herhaal met Cartoon op 2,5× en met een trage verbinding. Let op lege tegels en verspringende gebouwen. De stilstaande beelden zijn gemaakt met daglicht bij 1050 × 650 pixels.
 
+De [vaste referentiebeelden](../screenshots/referentie/) staan bij de overige screenshots. Met `python tools/kaartbeelden.py` maak je ze opnieuw vanuit een lokale simulatie met Chrome en Playwright.
+
 ## Stadsring
 
 `#view=52.1575319,5.3820606,17000,38,68,0,42&light=day&tour=8;52.1575319,5.3820606,119,38,18,0,42,0;52.1575319,5.3820606,17000,38,68,0,42,0`

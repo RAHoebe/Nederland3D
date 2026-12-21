@@ -7,6 +7,7 @@ import { gunzipSync, strFromU8 } from 'fflate'
 import { officeMaterial, historicMaterial } from './facades.js'
 import { painted, windowGlass } from './geometry.js'
 
+import { landscapeMaterial } from './seasons.js'
 export function roofData(key) {
   const bin = globalThis.nlBouw?.[key]
   const rows = bin
@@ -492,7 +493,10 @@ export function civicBuildings(rows, getTile, blocks, skip, traits = [], home = 
     geo.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
     geo.setAttribute('color', new T.Float32BufferAttribute(col, 3))
     geo.computeVertexNormals()
-    const roof = new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
+    const roof = new T.Mesh(
+      geo,
+      landscapeMaterial(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), false, 'roof'),
+    )
     roof.receiveShadow = true
     roof.castShadow = true
     tile.group.add(roof)

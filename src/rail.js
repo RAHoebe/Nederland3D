@@ -126,6 +126,10 @@ export function advanceTrain(t, dt, clock, now) {
   if (t.dwell) return (t.draw = t.mark)
   const error = desired - t.draw
   if (Math.abs(error) > 600) t.draw = desired
-  else if (error * t.sign > 0 || !t.speed) t.draw += clamp(error, -45 * dt, 45 * dt)
+  else if (error * t.sign > 0) {
+    const cruise = t.speed / 3.6
+    const limit = cruise + clamp((Math.abs(error) - cruise * dt) * 0.33, 0, 9)
+    t.draw += t.sign * Math.min(Math.abs(error), limit * dt)
+  }
   return t.draw
 }

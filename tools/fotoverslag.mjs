@@ -2,7 +2,6 @@
 // responses to include the photographs in a local, offline inspection file.
 import { readFileSync,writeFileSync,existsSync } from 'node:fs'
 import {join} from 'node:path'
-import {pathToFileURL} from 'node:url'
 import review from '../data/luchtfotocontrole.json' with {type:'json'}
 const photos=process.argv[2]
 const second=new Set([3,4,7,9,10,26,34,35,36,37,42,55,56,64,67,68,70,71,72,73,76,80,85,89,93,95,98,102,103,104,106,108,110,116,122,123,125,133,145,149,154,155,156,162,165,166,175,181,182,186,187,191,197,200,201,203,205,206])
@@ -65,10 +64,10 @@ for(const row of rows){
  if(row.id===1||row.id===152)md.push('','## '+(row.bridge?'Bruggen en gebouwen':'Fietspaden'),'','| Nr. | Kaart | Beoordeling | Actie | Luchtfoto | Gegevens |','|---:|---|---|---|---|---|')
  md.push('| '+[row.id,'['+row.coords.join(', ')+'](https://rahoebe.github.io/Nederland3D/'+row.hash+')',row.note,row.action,row.img.map(o=>'['+o.year+']('+o.url+')').join(' · '),row.ref.map(([id,url])=>'['+id+']('+url+')').join(' · ')].join(' | ')+' |')
 }
-writeFileSync('luchtfotocontrole.md',md.join('\n')+'\n')
+writeFileSync('doc/luchtfotocontrole.md',md.join('\n')+'\n')
 if(photos){
- const tpl=readFileSync(new URL('./fotoverslag.html',import.meta.url),'utf8')
- const content=JSON.stringify({rows,map:pathToFileURL('Nederland3D.html').href}).replaceAll('<','\\u003c')
- writeFileSync('luchtfotocontrole.local.html',tpl.replace('/*DATA*/',()=>content))
+ const tpl=readFileSync(new URL('../doc/fotoverslag.html',import.meta.url),'utf8')
+ const content=JSON.stringify({rows,map:'../Nederland3D.html'}).replaceAll('<','\\u003c')
+ writeFileSync('doc/luchtfotocontrole.local.html',tpl.replace('/*DATA*/',()=>content))
 }
 console.log(count)

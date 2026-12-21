@@ -1,3 +1,4 @@
+import {climateUniforms} from './weer.js'
 import { openings } from './crossings.js'
 import * as T from 'three'
 import { dusk } from './geometry.js'
@@ -22,7 +23,7 @@ export function skyDome(scene) {
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { dusk },
+      uniforms: { dusk,...climateUniforms },
       vertexShader: `
       varying vec3 ray;
       void main(){
@@ -33,7 +34,7 @@ export function skyDome(scene) {
     `,
       fragmentShader: `
       varying vec3 ray;
-      uniform float dusk;
+      uniform float dusk,clockSky,lightning; uniform vec4 airState; uniform vec2 gust;
       ${noise}
       void main(){
         vec3 dir=normalize(ray);
@@ -41,13 +42,14 @@ export function skyDome(scene) {
         horizon=mix(horizon,vec3(.99,.48,.26),1.-abs(2.*dusk-1.));
         vec3 zenith=mix(vec3(.23,.58,.96),vec3(.001,.005,.014),dusk);
         vec3 shade=mix(horizon,zenith,smoothstep(-.046,.28,dir.y));
-        vec2 uv=dir.xz/max(.06,dir.y+.08)*1.8;
+        vec2 uv=dir.xz/max(.06,dir.y+.08)*1.8-clockSky*(.008+gust*.048);
         float mist=valueNoise(uv)*.6+valueNoise(uv*2.35)*.27+valueNoise(uv*5.2)*.13;
-        float clouds=smoothstep(.52,.76,mist)*smoothstep(.008,.1,dir.y);
+        float clouds=smoothstep(.75-airState.z*.67,.98-airState.z*.66,mist)*smoothstep(.008,.1,dir.y);
         gl_FragColor=vec4(mix(shade,mix(vec3(1.,.992,.988),vec3(.018,.035,.054),dusk),clouds*.88),1.);
         vec2 stars=dir.xz/max(.01,dir.y+.21)*123.;
         float glint=smoothstep(.991,1.,hash(floor(stars)))*(1.-smoothstep(.0,.13,length(fract(stars)-.5)));
         gl_FragColor.rgb+=dusk*glint*smoothstep(.065,.21,dir.y)*(1.-clouds);
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.37,.45,.53)*(1.-.84*dusk),airState.z*.64+airState.w*.3)+vec3(.39,.46,.59)*lightning;
         #include <colorspace_fragment>
       }
     `,

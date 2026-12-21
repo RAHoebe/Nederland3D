@@ -97,8 +97,16 @@ export function waterVillage(x, z) {
     Math.hypot(x - 48130, z + 63090) < 470
   )
 }
+import {schoolGround} from './schoolplein.js'
+import {yardChoice} from './tuinspel.js'
+import { decorated, gardenTree } from './kerst.js'
 import { bird } from './birds.js'
-const lawn = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, depthWrite: false })
+import { landscapeMaterial } from './seasons.js'
+const lawn = landscapeMaterial(
+  new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, depthWrite: false }),
+  false,
+  'ground',
+)
 const inHouse = ([u, v, w, d, a], x, z, r = 0) =>
   Math.abs((x - u) * Math.cos(a) + (z - v) * Math.sin(a)) < w / 2 + r &&
   Math.abs((z - v) * Math.cos(a) - (x - u) * Math.sin(a)) < d / 2 + r
@@ -183,6 +191,35 @@ export function gardenPlans(blocks, rings = [], features = [], widths = []) {
       for (const hit of blocked.get(cell) || []) if (hit(u, v, r)) return false
       return true
     }
+    const christmas = decorated(x, z)
+    const game=(!christmas&&area-w*d>45&&w*d>=35)?yardChoice(x,z):0
+    let playSpace
+    if (christmas || game||Math.abs(x * 3 + z * 13) % 5 < 1) {
+      const boundary=game?new Path(ring.concat([ring[0]])):null
+      const sample = generator(Math.round(5447 * x - 3863 * z))
+      const left = Math.min(...ring.map((p) => p[0])),
+        right = Math.max(...ring.map((p) => p[0]))
+      const top = Math.min(...ring.map((p) => p[1])),
+        bottom = Math.max(...ring.map((p) => p[1]))
+      for (let j = 0; j < 28; j++) {
+        const X = left + sample() * (right - left),
+          Z = top + sample() * (bottom - top)
+        if (
+          clear(X, Z, game?1.98:.91) &&
+          (!game||boundary.project(X,Z).error>2.25)&&
+          inside(X, Z, ring) &&
+          inside(X + 0.61, Z + 0.61, ring) &&
+          inside(X - 0.61, Z - 0.61, ring)
+        ) {
+          if(game){
+            playSpace=[X,Z,b[4],game]
+            ;(tile.playGardens??=[]).push(playSpace)
+          }else if (christmas) gardenTree(tile, X, Z)
+          else (tile.seasonGardens ??= []).push([X, Z])
+          break
+        }
+      }
+    }
     const border = [0x427348, 0x5e8c43, 0x608343, 0x567d3e, 0x987558][key % 5]
     const shrubs = tile.basic
     for (let i = 0; i < ring.length; i++) {
@@ -199,7 +236,7 @@ export function gardenPlans(blocks, rings = [], features = [], widths = []) {
           b = v + ((n - v) * (j + 0.5)) / steps
         const X = a - 0.28 * Math.sin(angle) * sign,
           Z = b + 0.28 * Math.cos(angle) * sign
-        if (!clear(X, Z, 0.61) || !inside(X, Z, ring)) continue
+        if (!clear(X, Z, 0.61) || !inside(X, Z, ring)||schoolGround(X,Z)) continue
         if (seed() < 0.63 && Math.hypot(X - x, Z - z) > w * 0.31 + 2)
           shrubs.box(border, X, 0.1 + h / 2, Z, (L / steps) * 0.967, h, 0.34, angle)
         if (seed() < (village ? 0.48 : 0.18)) {
@@ -238,6 +275,7 @@ export function gardenPlans(blocks, rings = [], features = [], widths = []) {
       const u = Math.min(...xs) + seed() * (Math.max(...xs) - Math.min(...xs)),
         v = Math.min(...zs) + seed() * (Math.max(...zs) - Math.min(...zs))
       if (
+        schoolGround(u,v)||(playSpace&&Math.hypot(u-playSpace[0],v-playSpace[1])<3.35)||
         !clear(u, v, 1.4) ||
         !inside(u, v, ring) ||
         !inside(u + 1, v + 1, ring) ||
@@ -257,7 +295,7 @@ export function gardenPlans(blocks, rings = [], features = [], widths = []) {
       const h = 2.3 + seed() * 2.9
       shrubs.box(0x805a46, u, h * 0.31, v, 0.17, h * 0.62, 0.17)
       shrubs.add(
-        'ball',
+        'crown',
         [0x518a43, 0x6d9e36, 0x58893d, 0xf7a8a6, 0x799d37][Math.floor(seed() * 5)],
         u,
         h * 0.73,

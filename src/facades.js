@@ -90,7 +90,12 @@ officeMaterial.onBeforeCompile = (shader) => {
           float refl=smoothstep(.13,.96,fract(address.y));
           wall=mix(vec3(.026,.075,.117),vec3(.151,.291,.375),refl)*(.74+room*.44);
           if(fract(address.y)>.62+room*.29) wall=mix(wall,vec3(.51,.525,.44),.52);
-          lamp=step(.63,room)*(.21+.41*room)*smoothstep(0.,pixel,edge);
+          #ifdef HISTORIC
+            float threshold=.63;
+          #else
+            float threshold=cells.x*cells.y>10.?.93:.83;
+          #endif
+          lamp=step(threshold,room)*(.21+.41*room)*smoothstep(0.,pixel,edge);
           float bar=min(abs(fract(address.x)-.5)*unitSize.x-.045,abs(fract(address.y)-.64)*unitSize.y-.032);
           float frame=(1.-smoothstep(-pixel*.5,pixel*.5,bar))*(1.-smoothstep(.085,.45,pixel));
           #ifdef HISTORIC

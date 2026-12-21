@@ -66,7 +66,7 @@ export function valleyTrips(boards) {
 
 export function sources(state, view) {
   const check = (name) => byId(name + 'Live').checked
-  const names = ['trains', 'ov', 'ndw', 'boats', 'flights']
+  const names = ['trains', 'ov', 'ndw', 'alerts', 'boats', 'flights']
   const pref = 'Nederland3D.liveSources.2'
   let choice,
     available = false,
@@ -76,12 +76,12 @@ export function sources(state, view) {
     boardSequence = 0
   const timers = {},
     pendingFeeds = new Set()
-  const labels = { ov: 'OV', ndw: 'Snelwegen' }
+  const labels = { alerts: 'Wegmeldingen', ov: 'OV', ndw: 'Snelwegen' }
   const status = (feed, msg) => (byId(feed + 'Status').textContent = labels[feed] + ' · ' + msg)
   const setBoard = (text) => (byId('boardStatus').textContent = text)
   const ns = (text) => (byId('railStatus').textContent = text)
   const saved = {}
-  for (const feed of ['ov', 'ndw', 'trains'])
+  for (const feed of ['ov', 'ndw', 'alerts', 'trains'])
     saved[feed] = reserve(state, feed, (time, stale) => {
       const text = !time
         ? feed === 'trains' && state.expectNS
@@ -93,6 +93,15 @@ export function sources(state, view) {
             { trains: ' posities', ov: ' meldingen', ndw: ' meetpunten' }[feed] +
             ' · ' +
             stamp(time)
+      if (feed === 'alerts') {
+        status(
+          feed,
+          time
+            ? state.alerts.length + ' actief · ' + stamp(time) + (stale ? ' · laatste meting' : '')
+            : 'geen actuele gegevens',
+        )
+        return
+      }
       if (feed === 'trains') {
         ns('NS · ' + text)
         if (!time) {
@@ -250,8 +259,8 @@ export function sources(state, view) {
     positions(attempt)
   }
 
-  const serial = { ov: 0, ndw: 0 },
-    missed = { ov: 0, ndw: 0 }
+  const serial = { alerts: 0, ov: 0, ndw: 0 },
+    missed = { alerts: 0, ov: 0, ndw: 0 }
   function fail(feed, reason, until) {
     pendingFeeds.delete(feed)
     const fallback = saved[feed].fail()
@@ -276,9 +285,9 @@ export function sources(state, view) {
       fail(feed)
       return
     }
-    const time = feed === 'ov' ? result.time : Math.max(...result.map((r) => r.time))
-    const rows = feed === 'ov' ? result.rows : result.filter((r) => r.time >= time - 4 * minute)
-    if (!saved[feed].success(rows, time)) {
+    const time = feed !== 'ndw' ? result.time : Math.max(...result.map((r) => r.time))
+    const rows = feed !== 'ndw' ? result.rows : result.filter((r) => r.time >= time - 4 * minute)
+    if (!saved[feed].success(rows, time, undefined, result.complete === true)) {
       fail(feed, rows.length ? 'verouderde meting' : 'geen posities')
       return
     }
@@ -290,12 +299,13 @@ export function sources(state, view) {
     clearTimeout(timers[feed])
     clearTimeout(timers[feed + 'Timeout'])
     pendingFeeds.delete(feed)
-    if (!state.auto || !check(feed)) {
+    const unsupported = feed === 'alerts' && !document.documentElement.dataset.meldingen
+    if (!state.auto || !check(feed) || unsupported) {
       serial[feed]++
       missed[feed] = 0
       saved[feed].stop()
       if (feed === 'ndw') updateReport()
-      status(feed, 'simulatie')
+      status(feed, feed === 'alerts' ? (unsupported ? 'laad extensie 1.6.4 opnieuw' : 'uit') : 'simulatie')
       return
     }
     if (!document.hidden) {
@@ -351,7 +361,7 @@ export function sources(state, view) {
   })
   function persist() {
     try {
-      choice = { on: state.auto, selected: names.filter(check) }
+      choice = { on: state.auto, alertsConfigured: true, selected: names.filter(check) }
       localStorage.setItem(pref, JSON.stringify(choice))
     } catch {}
   }
@@ -366,7 +376,7 @@ export function sources(state, view) {
         ? 'Aangevinkte bronnen zijn actief. Ontbrekende gegevens worden waar mogelijk gesimuleerd.'
         : 'Simulatie staat aan. Kies welke bronnen je live wilt volgen.'
     syncNS()
-    for (const feed of ['ov', 'ndw']) ask(feed)
+    for (const feed of ['ov', 'ndw', 'alerts']) ask(feed)
     state.boatsRefresh()
     state.flightsRefresh()
   }
@@ -378,7 +388,7 @@ export function sources(state, view) {
     byId(name + 'Live').onchange = () => {
       persist()
       if (name === 'trains') syncNS()
-      else if (name === 'ov' || name === 'ndw') ask(name)
+      else if (name === 'ov' || name === 'ndw' || name === 'alerts') ask(name)
       else state[name + 'Refresh']()
     }
   function initialize() {
@@ -387,7 +397,10 @@ export function sources(state, view) {
       choice = JSON.parse(localStorage.getItem(pref))
     } catch {}
     if (Array.isArray(choice?.selected))
-      for (const feed of names) byId(feed + 'Live').checked = choice.selected.includes(feed)
+      for (const feed of names)
+        byId(feed + 'Live').checked =
+          choice.selected.includes(feed) ||
+          (feed === 'alerts' && !choice.alertsConfigured && choice.selected.includes('ndw'))
     initialized = true
     window.postMessage({ type: 'nl3d-check-ns' }, '*')
     switchMode(choice?.on ?? true)

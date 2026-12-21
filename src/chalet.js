@@ -1,4 +1,4 @@
-import { windowGlass, geometries } from './geometry.js'
+import { roofPaint, windowGlass, geometries } from './geometry.js'
 import { TorusGeometry } from 'three'
 
 // Dimensions follow the mapped footprint. Local +Z faces the pond.
@@ -34,7 +34,7 @@ export function woodChalet(b, x, z, w, d, a) {
   for (const sign of [-1, 1]) {
     const angle = -sign * pitch
     const roof = (col, t, h, width, depth, zz = 0) =>
-      box(col, sign * t, eaves + rise - (t * rise) / side + h, zz, width, 0.14, depth, undefined, angle)
+      box(col, sign * t, eaves + rise - (t * rise) / side + h, zz, width, 0.14, depth, roofPaint, angle)
     roof(slate, over / 2, 0.095, over / Math.cos(pitch) + 0.05, d + 0.72)
     for (let i = 1; i <= 16; i++) roof(0x49535e, (over * (i - 0.5)) / 16, 0.141, 0.095, d + 0.72)
     box(trim, sign * over, eaves - 0.14, 0, 0.23, 0.22, d + 0.78)
@@ -110,28 +110,5 @@ export function woodChalet(b, x, z, w, d, a) {
     box(slate, u + dir * 0.25, 0.89, end + 1.22, 0.074, 0.61, 0.55, undefined, -dir * 0.16)
     for (const j of [-1, 1])
       for (const k of [-1, 1]) box(trim, u + j * 0.218, 0.445, end + 1.22 + k * 0.202, 0.046, 0.452, 0.046)
-  }
-}
-export function pondFence(b, x, z) {
-  const n = 32,
-    r = 5.63
-  for (let i = 0; i < n; i++) {
-    const a = (2 * Math.PI * i) / n,
-      u = x + r * Math.cos(a),
-      v = z + r * Math.sin(a)
-    for (const h of [0.22, 0.88]) b.box(0x3a4945, u, h, v, 0.036, 0.034, 1.13, a)
-    for (let j = 0; j < 7; j++) {
-      const t = a + (2 * Math.PI * (j / 7 - 0.5)) / n
-      b.box(
-        0x35463c,
-        x + r * Math.cos(t),
-        0.51,
-        z + r * Math.sin(t),
-        j ? 0.018 : 0.072,
-        j ? 0.73 : 0.94,
-        j ? 0.018 : 0.072,
-        t,
-      )
-    }
   }
 }

@@ -3,6 +3,24 @@ if (window.top !== window && (await chrome.runtime.sendMessage({ garmin: 'frame'
   throw new Error('Open via Nederland3D.')
 document.querySelector('main').hidden = false
 const el = (id) => document.getElementById(id)
+function switchPane(train) {
+  el('nsForm').hidden = !train
+  el('garminForm').hidden = train
+  el('nsPane').setAttribute('aria-pressed', String(train))
+  el('garminPane').setAttribute('aria-pressed', String(!train))
+}
+el('nsPane').onclick = () => switchPane(true)
+el('garminPane').onclick = () => switchPane(false)
+const media = window.matchMedia('(prefers-color-scheme: dark)')
+const applyTheme = () => document.documentElement.classList.toggle('dark', media.matches)
+applyTheme()
+media.addEventListener('change', applyTheme)
+window.addEventListener('message', (e) => {
+  if (e.source === window.parent && window.parent !== window && e.data?.type === 'nederland3d-options') {
+    document.documentElement.classList.toggle('dark', e.data.dark === true)
+    if (e.data.tab) switchPane(e.data.tab === 'ns')
+  }
+})
 const status = (text) => (el('status').textContent = text)
 const local = chrome.storage.local
 await local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })

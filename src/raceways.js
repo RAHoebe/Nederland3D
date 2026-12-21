@@ -3,55 +3,128 @@ import { local } from './figures.js'
 import { objectsAt } from './objectData.js'
 import { elevationAt } from './relief.js'
 
+import * as T from 'three'
+import { landscapeMaterial } from './seasons.js'
+import { turf } from './sport.js'
+
+// Build continuous strips with identical vertices at the turns and straights.
+// The terrain pass lifts each vertex, including both edges of the long straights.
 export function athletics(obj, part, moving) {
-  for (const [x, z, L, W, a] of obj.running || []) {
-    const b = part(x, z).basic,
-      f = local(b, x, 0.22, z, a)
+  for (const [x, z, L, W, a, n = 6, surface = 0xb85543] of obj.running || []) {
+    const tile = part(x, z),
+      f = local(tile.basic, x, 0.22, z, a)
     const R = W / 2,
-      straight = Math.max(2, L - W),
+      straight = L - W,
       step = 1.22,
-      n = W < 75 ? 6 : 8
-    const oval = (r) => {
-      const p = []
-      for (const s of [1, -1])
-        for (let i = 0; i <= 36; i++) {
-          const phi = Math.PI * (i / 36 - 0.5)
-          p.push([s * (straight * 0.5 + r * Math.cos(phi)), r * s * Math.sin(phi)])
+      c = Math.cos(a),
+      s = Math.sin(a)
+    function oval(r) {
+      const points = []
+      for (const dir of [1, -1]) {
+        for (let i = 0; i <= 48; i++) {
+          const angle = Math.PI * (i / 48 - 0.5)
+          points.push([dir * (straight / 2 + r * Math.cos(angle)), dir * r * Math.sin(angle)])
         }
-      return [...p, p[0]]
+        for (let i = 1; i < 16; i++) points.push([dir * straight * (0.5 - i / 16), dir * r])
+      }
+      return points.concat([points[0]]).map(([u, v]) => [x + u * c - v * s, z + v * c + u * s])
+    }
+    const pos = [],
+      rgb = [],
+      idx = []
+    function band(outer, inner, y, col) {
+      const A = oval(outer),
+        B = oval(inner),
+        color = new T.Color(col)
+      for (let i = 0; i < A.length; i++) {
+        const m = pos.length / 3
+        for (const [u, v] of [A[i], B[i]]) {
+          pos.push(u, y, v)
+          rgb.push(color.r, color.g, color.b)
+        }
+        if (i) idx.push(m - 2, m - 1, m, m, m - 1, m + 1)
+      }
+    }
+    const inner = R - n * step
+    const soest = Math.hypot(x + 7139.7, z + 217.9) < 5
+    const pap = Math.hypot(x + 45894.6, z - 35330.1) < 5
+    // One continuous infield, underneath any mapped football or hockey pitch.
+    if (tile.group) {
+      const grass = new T.BufferGeometry(),
+        boundary = oval(inner + 0.1)
+      const points = [x, 0.152, z],
+        tri = []
+      for (let i = 0; i < boundary.length; i++) {
+        points.push(boundary[i][0], 0.152, boundary[i][1])
+        if (i) tri.push(0, i + 1, i)
+      }
+      grass.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+      grass.setIndex(tri)
+      grass.computeVertexNormals()
+      const lawn = new T.Mesh(grass, turf)
+      lawn.userData.sharedMaterial = true
+      lawn.receiveShadow = true
+      tile.group.add(lawn)
+    }
+    band(R + 0.16, inner - 0.16, 0.24, surface)
+    if (soest || pap) {
+      // End sectors and the extended home straight visible on the aerial.
+      const extra = pap ? 22 : 14
+      for (const dir of [-1, 1]) {
+        for (let q = 0; q < 32; q++) {
+          const angle = ((q + 0.5) * Math.PI) / 64
+          const along = dir * (straight * 0.5 + Math.sin(angle) * inner)
+          const width = Math.cos(angle) * inner
+          const span = inner * (Math.sin(((q + 1) * Math.PI) / 64) - Math.sin((q * Math.PI) / 64))
+          const side = pap ? -1 : 1
+          f(0xb95242, along, -0.026, side * width * 0.5, span + 0.16, 0.035, width)
+        }
+        if (!pap || dir < 0) {
+          f(surface, dir * (straight * 0.5 + extra * 0.5), 0.016, R - (n * step) / 2, extra, 0.027, n * step)
+          for (let j = 0; j <= n; j++)
+            f(0xfff5df, dir * (straight * 0.5 + extra * 0.5), 0.052, R - j * step, extra, 0.016, 0.096)
+        }
+      }
     }
     for (let j = 0; j <= n; j++) {
-      const points = oval(R - step * j)
-      for (let i = 1; i < points.length; i++) {
-        const [u, v] = points[i - 1],
-          [U, V] = points[i]
-        const k = Math.atan2(V - v, U - u),
-          l = Math.hypot(U - u, V - v)
-        if (!j)
-          f(
-            0xbe5c42,
-            (U + u) / 2 - (Math.sin(k) * n * step) / 2,
-            0,
-            (v + V) / 2 + (Math.cos(k) * n * step) / 2,
-            l + 0.12,
-            0.073,
-            n * step + 0.25,
-            k,
-          )
-        f(0xfff0df, (U + u) / 2, 0.057, (v + V) / 2, l + 0.063, 0.026, j === 0 || j === n ? 0.19 : 0.096, k)
-      }
+      const edge = j === 0 || j === n ? 0.088 : 0.051
+      band(R - step * j + edge, R - step * j - edge, 0.266, 0xfff6df)
       if (j === n) continue
-      f(0xffffff, straight * 0.48 - j * 2.7, 0.059, R - step * (j + 0.5), 0.18, 0.026, 1.22)
-      const coords = oval(R - step * (j + 0.5)).map(([u, v]) => [
-        x + Math.cos(a) * u - Math.sin(a) * v,
-        z + Math.sin(a) * u + Math.cos(a) * v,
-      ])
+      const coords = oval(R - step * (j + 0.5)).reverse()
       moving.push({ runner: true, kind: 36, path: new Path(coords), seed: (j * 0.381 + 0.13) % 1, edge: 0 })
+      f(0xfff9ea, straight * 0.45 - j * 2.7, 0.063, R - step * (j + 0.5), 0.143, 0.021, 1.22)
     }
-    f(0xfff5df, -straight * 0.48, 0.062, -R + (n * step) / 2, 0.27, 0.03, n * step)
-    f(0xe4cc90, straight * 0.5 + 5, 0, 0, 8.6, 0.049, 3.8)
-    f(0xb5523c, straight * 0.5 - 10, 0, 0, 21, 0.049, 1.43)
-    for (let i = -1; i <= 1; i++) f(0xe5e7db, -straight * 0.53 + i * 4, 0.05, 0, 2.1, 0.05, 2.1, 0, 0, 'disc')
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    geo.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
+    geo.setIndex(idx)
+    geo.computeVertexNormals()
+    const track = new T.Mesh(
+      geo,
+      landscapeMaterial(
+        new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+        false,
+        'ground',
+      ),
+    )
+    track.receiveShadow = true
+    tile.group?.add(track)
+    f(0xfff5df, -straight * 0.45, 0.062, -R + n * step * 0.5, 0.25, 0.026, n * step)
+    if (L < 145) return
+    // Long jump runways fit inside the oval, parallel to the back straight.
+    const side = -(R - n * step - 4.8)
+    for (const sign of [-1, 1]) {
+      f(0xe4cc90, sign * straight * 0.38, 0.015, side, 8.6, 0.049, 3.8)
+      f(0xfaf1d9, sign * (straight * 0.38 - 5.3), 0.038, side, 0.21, 0.023, 1.36)
+    }
+    f(surface, 0, 0.011, side, straight * 0.76 - 8.6, 0.034, 1.3)
+    if (pap || soest) {
+      f(surface, 0, 0.018, side + 2.18, straight * 0.76 - 8.6, 0.034, 1.29)
+      for (const direction of [-1, 1]) {
+        f(0x929699, direction * (straight * 0.5 + 9), 0.012, pap ? 12 : -12, 14, 0.034, 13)
+        f(0xece7d7, direction * (straight * 0.5 + 9), 0.038, pap ? 12 : -12, 2.4, 0.045, 2.4, 0, 0, 'disc')
+      }
+    }
   }
 }
 
@@ -196,12 +269,13 @@ const labels = {
   glider: 'Zweefvliegtuig',
   sportplane: 'Sportvliegtuig',
 }
+import { sporting } from './sportkalender.js'
 export function flightsAndRacing(visible, draw, view, state, clock, targets) {
   if (view.d > 5400 || (!state.air && !state.car)) return
   const seen = new Set()
   for (const tile of visible) {
     const data = objectsAt(tile.tx + ',' + tile.tz)
-    if (state.car)
+    if (state.car && sporting('racing', state))
       for (const [id, pts] of data.race || []) {
         if (seen.has(id)) continue
         seen.add(id)

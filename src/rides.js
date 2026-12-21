@@ -5,7 +5,7 @@ import { elevationAt } from './relief.js'
 import { animated } from './nature.js'
 import { inside } from './grounds.js'
 import { fit } from './cartoon.js'
-import { person, object, queue, colors } from './figures.js'
+import { person, object, queue, colors, movingFigure } from './figures.js'
 
 const trackTypes = [
   'roller_coaster',
@@ -989,14 +989,19 @@ export function swingSet(x, z, models) {
           const p = object(root, (b) => {
             for (const j of [-0.25, 0.25]) b.box(steel, 0, -0.74, j, 0.034, 1.49, 0.034)
             b.box(red, 0, -1.51, 0, 0.43, 0.13, 0.61)
-            person(b, 0.02, -1.44, 0, i, 0, true, 0.66)
           })
+          p.child = movingFigure(p, i + 1, 0.66, true)
+          p.child.position.y = -1.44
           p.position.z = s * 0.58
           return p
         })
-        return (t) =>
+        return (t, state) =>
           swings.forEach((g, i) => {
-            g.rotation.z = Math.sin(t * 2.42 + i * 1.65) * 0.71
+            const phase = t * (2.44 + i * 0.074) + i * 1.65
+            g.child.visible = state?.people !== false && state?.light !== 'night'
+            g.rotation.z = g.child.visible ? Math.sin(phase) * (0.58 + 0.12 * Math.sin(t * 0.69 + i)) : 0
+            g.child.rotation.z = -g.rotation.z * 0.42
+            if (g.child.visible) g.child.pose(phase + 0.54)
             g.scale.set(...fit(1.48, 1, 1.42))
           })
       },

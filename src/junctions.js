@@ -1,13 +1,18 @@
+import { streetDiversions } from './omleiding.js'
 // Connect only shared vertices. A crossing drawn under a viaduct isn't a junction.
 const mode = (k) => (k === 35 ? 1 : k === 33 || k === 36 || k === 37 ? 2 : 0)
 const key = (kind, [x, z]) => mode(kind) + ':' + Math.round(x * 2) + ':' + Math.round(z * 2)
 export function junctions() {
   const nodes = new Map(),
     active = new Set()
+  let lastSites,
+    diversions,
+    changed = true
   function update(tiles) {
     const next = new Set(tiles)
     for (const t of active)
       if (!next.has(t)) {
+        changed = true
         active.delete(t)
         for (const road of t.moving) {
           if (!road.links) continue
@@ -22,6 +27,7 @@ export function junctions() {
       }
     for (const t of next)
       if (!active.has(t)) {
+        changed = true
         active.add(t)
         for (const road of t.moving) {
           if (road.disabled || road.runner || road.plaza || road.dog) continue
@@ -64,6 +70,7 @@ export function junctions() {
       for (const link of bucket)
         for (const sign of [1, -1]) {
           if ((link.road.oneway && sign < 0) || !!link.road.mtb !== !!road.mtb) continue
+          if (diversions?.blocked(link, sign)) continue
           const to = link.road.path.points[link.i + sign]
           if (!to || (road === link.road && i === link.i && sign === -dir)) continue
           const delta = Math.cos(Math.atan2(to[1] - z, to[0] - x) - angle)
@@ -95,7 +102,12 @@ export function junctions() {
   // Reserve only the shared approach and exit, across all road-user modes.
   // Never stop a traveller already in the conflict area behind a new arrival.
   const grants = new Map()
-  function begin(dt) {
+  function begin(dt, sites) {
+    if (changed || sites !== lastSites) {
+      changed = false
+      lastSites = sites
+      diversions = sites?.some((s) => !s.motorway) ? streetDiversions(active, nodes, sites) : null
+    }
     for (const [key, g] of grants) if ((g.ttl -= dt) <= 0 || !g.owner.last) grants.delete(key)
   }
   function mayEnter(a) {
@@ -138,7 +150,14 @@ export function junctions() {
       back = connects(0)
     return ahead === back ? fallback : ahead ? 1 : -1
   }
-  return { update, advance, begin, mayEnter, rideDirection }
+  return {
+    update,
+    advance,
+    begin,
+    mayEnter,
+    rideDirection,
+    limit: (agent, step) => diversions?.limit(agent, step) ?? step,
+  }
 }
 
 // Keep lateral lane changes bounded as the tangent rotates around a corner.

@@ -1,7 +1,11 @@
 import { ringBuildings, recreation } from './cityDetails.js'
-import { woodChalet, pondFence } from './chalet.js'
+import { decorated, gardenTree } from './kerst.js'
+import { onRink, sledField } from './winterterrein.js'
+import { landscapeMaterial } from './seasons.js'
+import { woodChalet } from './chalet.js'
 import { appartementen } from './appartementen.js'
 import * as T from 'three'
+import {parkPath} from './sneeuwpad.js'
 import { generator, painted, windowGlass, Path } from './geometry.js'
 import { officeMaterial } from './facades.js'
 import { inside } from './grounds.js'
@@ -42,7 +46,7 @@ function shape(ring) {
   return [x * c - z * s, z * c + x * s, d, l, angle - Math.PI / 2]
 }
 // The surface is built in world coordinates, so irregular plots keep their original outline.
-function surfaces(host) {
+function surfaces(host, order = -48) {
   const pos = [],
     rgb = [],
     ink = new T.Color()
@@ -61,10 +65,13 @@ function surfaces(host) {
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
     g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
     g.computeVertexNormals()
-    const result = new T.Mesh(g, new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true }))
+    const result = new T.Mesh(
+      g,
+      landscapeMaterial(new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })),
+    )
     result.receiveShadow = true
     result.material.depthWrite = false
-    result.renderOrder = -48
+    result.renderOrder = order
     host.add(result)
   }
   return { add, finish }
@@ -107,16 +114,16 @@ export function gardenCabin(b, x, z, w, d, a, seed, feature, deck = 2.5) {
   }
   if (deck > 0.35) block(0xc0ad8e, 0, 0.174, d * 0.5 + deck / 2 + 0.02, w * 0.93, 0.24, deck)
 }
-export function holidayPark(part) {
+export function holidayPark(part, ponds = [], winter = false) {
+  const wet = (x, z) => ponds.some((r) => inside(x, z, r))
   const seed = generator(329)
   const host = part(19300, 9510)
-  const ground = surfaces(host.group)
+  const ground = surfaces(host.group, -53.1)
   for (const ring of plots.park) ground.add(ring, 0.051, 0x87b855)
   for (const ring of plots.ede) {
     const [x, z] = shape(ring)
     if (!inPark(x, z)) continue
     ground.add(ring, 0.073, seed() < 0.5 ? 0x8bc562 : 0x78b152)
-    fence(part(x, z).basic, ring, 0.78, 0.39)
   }
   recreation(part(19329, 9645).basic)
   for (const ring of plots.cabins) {
@@ -133,17 +140,22 @@ export function holidayPark(part) {
       continue
     }
     gardenCabin(b, x, z, w, d, a, seed, featured)
+    if (decorated(x, z)) {
+      const X = x - Math.cos(a) * (w * 0.5 + 1.3),
+        Z = z - Math.sin(a) * (w * 0.5 + 1.3)
+      if (!wet(X, Z)) gardenTree(part(X, Z), X, Z)
+    }
     if (featured) continue
     if (Math.hypot(x - 19188, z - 9408) > 18) {
       const i = w / 2 + 1.26,
         h = 4 + seed() * 5
-      tree(b, x + Math.cos(a) * i, z + Math.sin(a) * i, h, seed() < 0.42 ? 1 : 0)
-      boxAt(b, x, z, a)(0x447f42, 0, 0.53, -d / 2 - 1, w * 0.93, 1.01, 0.53)
+      const tx = x + Math.cos(a) * i,
+        tz = z + Math.sin(a) * i,
+        kind = seed() < 0.42 ? 1 : 0
+      if (!wet(tx, tz)) tree(b, tx, tz, h, kind)
     }
   }
   const b = part(19188, 9408).basic
-  b.add('disc', 0x398aa4, 19185, 0.109, 9423, 11, 1, 10)
-  b.add('disc', 0x457f4b, 19185, 0.095, 9423, 12, 1, 11)
   const shed = boxAt(b, 19183.4, 9404, 0.55)
   shed(0x795639, 0, 1.18, 0, 2.75, 2.32, 2.73)
   shed(0x565244, 0, 2.4, 0, 3.04, 0.23, 3.14)
@@ -157,37 +169,38 @@ export function holidayPark(part) {
     [19180, 9422, 8],
     [19184, 9399, 6],
   ]) {
-    tree(b, x, z, h, seed() > 0.3 ? 0 : 1)
+    if (!wet(x, z)) tree(b, x, z, h, seed() > 0.3 ? 0 : 1)
   }
-  for (let i = 0; i < 28; i++) {
-    const x = 19177 + seed() * 3,
-      z = 9403 + seed() * 15
-    b.add('ball', [0xdc8d9b, 0x649345, 0x5a913b, 0xffdb72][i % 4], x, 0.62, z, 1.32, 1 + seed() * 0.8, 1.36)
-  }
+  if (!winter)
+    for (let i = 0; i < 28; i++) {
+      const x = 19177 + seed() * 3,
+        z = 9403 + seed() * 15
+      b.add('ball', [0xdc8d9b, 0x649345, 0x5a913b, 0xffdb72][i % 4], x, 0.62, z, 1.32, 1 + seed() * 0.8, 1.36)
+    }
   for (let i = 0; i < 13; i++)
     b.box(0xd0b997, 19192 + 0.31 * i, 0.139, 9403 + 0.92 * i, 1.04, 0.07, 0.87, -0.33)
-  pondFence(b, 19185, 9423)
-  for (let i = 0; i < 23; i++) {
-    const x = 19189.9 + i * 0.21,
-      z = 9416.9 - i * 0.11 + Math.sin(i * 0.27) * 0.62
-    b.add('ball', i % 3 ? 0x477938 : 0x79a643, x, 0.36, z, 0.75, 0.66, 0.77)
-    for (let j = 0; j < 3; j++)
-      b.add(
-        'ball',
-        [0xffcf79, 0xf5ebca, 0xd66c80, 0xaf87cb][i % 4],
-        x + 0.22 * Math.sin(2 * j),
-        0.65 + 0.08 * Math.sin(i + j),
-        z + 0.23 * Math.cos(j * 2),
-        0.2,
-        0.19,
-        0.19,
-      )
-  }
+  if (!winter)
+    for (let i = 0; i < 23; i++) {
+      const x = 19189.9 + i * 0.21,
+        z = 9416.9 - i * 0.11 + Math.sin(i * 0.27) * 0.62
+      b.add('ball', i % 3 ? 0x477938 : 0x79a643, x, 0.36, z, 0.75, 0.66, 0.77)
+      for (let j = 0; j < 3; j++)
+        b.add(
+          'ball',
+          [0xffcf79, 0xf5ebca, 0xd66c80, 0xaf87cb][i % 4],
+          x + 0.22 * Math.sin(2 * j),
+          0.65 + 0.08 * Math.sin(i + j),
+          z + 0.23 * Math.cos(j * 2),
+          0.2,
+          0.19,
+          0.19,
+        )
+    }
   for (let i = 0; i < 12; i++) {
     const x = 19182.2 + i * 0.13,
       z = 9413.1 + i * 0.16
     b.add('ball', 0x618742, x, 0.55, z, 1.1, 0.98, 1.2)
-    b.add('ball', 0xe8a3c4, x, 0.9, z, 0.41, 0.42, 0.4)
+    if (!winter) b.add('ball', 0xe8a3c4, x, 0.9, z, 0.41, 0.42, 0.4)
   }
   for (let i = 0; i < 320; i++) {
     const x = 18950 + seed() * 650,
@@ -354,7 +367,7 @@ function avenue(data, part, surveyed) {
   }
   return ids
 }
-export function locality(data, part, surveyed = new Set()) {
+export function locality(data, part, surveyed = new Set(), clearTrees = () => false) {
   const seed = generator(14353)
   const ids = avenue(data, part, surveyed)
   const layer = surfaces(part(780, 775).group)
@@ -376,7 +389,7 @@ export function locality(data, part, surveyed = new Set()) {
           Math.hypot(u - x, v - z) + 0.58,
           0.025,
           river ? (kind === 'river' ? 9 : kind === 'ditch' ? 1.85 : 5) : 2,
-          Math.atan2(v - z, u - x),
+          Math.atan2(v - z, u - x),river||kind==='cycleway'?undefined:parkPath,
         )
       }
       if (!river && path.length > 65)
@@ -415,6 +428,7 @@ export function locality(data, part, surveyed = new Set()) {
         v = (seed() - 0.5) * d,
         px = x + u * Math.cos(a) - v * Math.sin(a),
         pz = z + u * Math.sin(a) + v * Math.cos(a)
+      if (onRink(px, pz) || sledField(px, pz) || clearTrees(px, pz)) continue
       if (!inside(px, pz, ring) || foot.some((p) => p.project(px, pz).error < 1.6)) continue
       const b = part(px, pz).basic
       if (kind === 'meadow' || kind === 'wetland')
