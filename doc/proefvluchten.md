@@ -1,5 +1,7 @@
 # Vaste proefvluchten
 
+Voor close-ups van sporters, fietsers, gebouwen en pleziervaart zijn er aanvullende [beeldcontroles](beeld-en-beweging.md). Gebruik de [overdracht](verder-werken.md) om deze op een andere computer te herhalen.
+
 Open de lokaal gebouwde simulatie in Chrome. Plak voor iedere vlucht het fragment vanaf het hekje achter de bestandsnaam in de adresbalk. Na acht seconden bereikt de camera het referentiebeeld en in de volgende acht seconden keert hij terug.
 
 Vergelijk de daken, gevels en schaduwen tijdens beide overgangen. Herhaal met Cartoon op 2,5× en met een trage verbinding. Let op lege tegels en verspringende gebouwen. De stilstaande beelden zijn gemaakt met daglicht bij 1050 × 650 pixels.

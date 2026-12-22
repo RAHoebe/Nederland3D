@@ -75,6 +75,7 @@ import { moorings } from './vessels.js'
 import { localHistory, historicHouse, specialBlock } from './oldTowns.js'
 import { lift, elevationAt, onShore, terrainGeometry, coastalTerrain, groundRelief } from './relief.js'
 import { landscapeMaterial } from './seasons.js'
+import { roadFinish } from './wegdek.js'
 import { waterWidth, localBanks, hasBank } from './water.js'
 import { roadLanes } from './busLane.js'
 import { OVERVIEW_DISTANCE, streetDetail } from './mapScale.js'
@@ -157,7 +158,7 @@ heather.onBeforeCompile = (shader) => {
 }
 landscapeMaterial(heather, false, 'ground')
 landscapeMaterial(terrain, true, 'route')
-snowSurface(terrain, 'street')
+roadFinish(snowSurface(terrain, 'street'), true)
 landscapeMaterial(landMaterial)
 const shades = [
   0, 0x378ca0, 0x5d9c50, 0xa18b92, 0xeccd8f, 0x71a879, 0x99c25a, 0x94bd54, 0xc0c866, 0x74af54, 0xa9c97c,
@@ -270,6 +271,7 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false, lines
     const indices = roads[h < 0.1 ? 0 : h <= 0.103 ? 1 : h < 0.12 ? 2 : h < 0.145 ? 3 : h < 0.25 ? 4 : 5]
     tone.setHex(col)
     const pedestrian = foot || col === 0xd4b191 || col === 0xb5a481
+    const paved = col === 0x606d7a || col === 0x858681 || col === 0xc5795b
     let along = 1
     for (let i = 0; i < pts.length; i++) {
       const [x, z] = pts[i],
@@ -288,10 +290,10 @@ function groundMesh(features, group, seed, trees, tx, tz, distant = false, lines
       const width = w < 0 ? waterWidth(-w, x, z, banks) : w
       for (const side of [-0.5, 0.5]) {
         const d = offset + side * width * (foot && forest(x, z) ? 0.65 : 1)
-        if (pedestrian) {
+        if (pedestrian || paved) {
           const at = (positions.length / 3) * 2
-          walk[at] = along
-          walk[at + 1] = d
+          walk[at] = pedestrian ? along : -along
+          walk[at + 1] = d + (paved && col !== 0xc5795b ? 1.725 : 0)
         }
         const cap =
           h >= 0.1 && h < 0.145 && !offset
@@ -773,7 +775,6 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
       }
     localSurroundings(community, features)
     const wildlife = []
-    fleet(district, wildlife, key)
     shuttles(district, wildlife)
     pavement(district, features)
     const rawObjects = objectsAt(key)
@@ -865,6 +866,7 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
       lines,
       extra.routes,
     )
+    fleet(district, wildlife, key, rings)
     if (distant) {
       if (preview) {
         // Use the same building centres, orientation and heights during the

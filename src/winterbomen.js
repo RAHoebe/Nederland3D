@@ -97,9 +97,38 @@ function change(mesh) {
   mesh.instanceColor = bare ? null : orig.colors
   mesh.boundingSphere = null
 }
+// The same tree keeps its silhouette across tile reloads and detail levels.
+// Change each instance once, including its shadow and winter branches.
+export function crownShape(x, z) {
+  const seed = (Math.imul(Math.round(x * 11), 73856093) ^ Math.imul(Math.round(z * 11), 19349663)) >>> 0
+  const width = 0.79 + 0.35 * ((seed & 255) / 255)
+  return [
+    width,
+    1.04 - (width - 0.95) * 0.27,
+    0.84 + 0.27 * (((seed >>> 8) & 255) / 255),
+    0.88 + 0.2 * (((seed >>> 16) & 255) / 255),
+  ]
+}
+
+function varyCrown(mesh) {
+  const m = mesh.instanceMatrix.array,
+    color = mesh.instanceColor?.array
+  for (let i = 0; i < mesh.count; i++) {
+    const j = i * 16,
+      [width, height, depth, value] = crownShape(m[j + 12], m[j + 14])
+    for (let k = 0; k < 3; k++) {
+      m[j + k] *= width
+      m[j + 4 + k] *= height
+      m[j + 8 + k] *= depth
+      if (color) color[3 * i + k] *= value
+    }
+  }
+}
+
 export function seasonalTree(mesh) {
   const kind = mesh.userData.kind
   if (!kind.startsWith('boom') && !['crown', 'winterCrown', 'leafCluster', 'farTree'].includes(kind)) return
+  varyCrown(mesh)
   if (kind === 'winterCrown') mesh.visible = winter
   normal.set(mesh, { geo: mesh.geometry, mat: mesh.material, colors: mesh.instanceColor })
   if (winter || leafFall) change(mesh)

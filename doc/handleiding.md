@@ -6,6 +6,16 @@ Pak de zip voor een snelle start volledig uit. Open `Nederland3D.html` naast `li
 
 De twee bestanden met `-offline.html` bevatten alle kaartgegevens. Alleen de versies zonder `-sim` kunnen met de extensie verbinding maken. Livegegevens ophalen vereist internet.
 
+Wil je ook de kaart aanpassen? Open de [overdracht voor een nieuwe computer](verder-werken.md) en de [bouwinstructies](build.md). Gebruik daarvoor de volledige projectmap, inclusief `src/` en `package.json`.
+
+## Beeld en beweging
+
+Bekijk de [voorbeelden met vaste camerastanden](beeld-en-beweging.md). Bij dichtbij inzoomen verschijnen gezichten, kledingdetails en schaduwen onder de voeten. Velgen, pedalen en spaken bewegen met het voertuig. Op grotere afstand schakelt de kaart over op eenvoudiger modellen. Daken en muren tonen extra structuur, terwijl de wegtextuur de rijrichting volgt.
+
+Op het korfbalveld blijft de bal bij het vangen tussen de handen. De ontvanger draait op de plaats voordat de bal vertrekt. Voor spel zonder vaste datum kies je overdag een vrij seizoen met **Fietsers en wandelaars** ingeschakeld. Voor boeggolven kies je **Scheepvaart** en **Pleziervaart** en zoom je in op een varende boot.
+
+Via **Instellingen → Statistieken** zoek je in alle rubrieken, ook offline. Zie [kastelen, visvijvers en kaartcijfers](kastelen-en-kaartcijfers.md) voor de telwijze.
+
 ## WebGL en actuele wegmeldingen
 
 Kies **Instellingen → Beeld en licht → WebGL en scherpte**. Standaard vraagt de kaart anti-aliasing aan. De browser bepaalt hoeveel samples beschikbaar zijn. De statusregel toont de werkelijke resolutie en de actieve randverzachting. Bevestig een wijziging van anti-aliasing met **Kaart herladen en toepassen**. De kaart bewaart het huidige uitzicht. De renderschaal en de schaduwen veranderen direct. Begin bij 100% en automatische schaduwen. Probeer 75% of 1024 px bij haperingen, of 125% voor scherpere details. Bij grote schermen begrenst de kaart de resolutie.
@@ -85,7 +95,7 @@ Met **Weer en kalender** kies je de dag en tijd voor de buitensport. Zonder kale
 - De straatverlichting gebruikt ruim 2,18 miljoen [BGT-lichtmasten via PDOK](https://api.pdok.nl/kadaster/bgt/ogc/v1/collections/paal). In Utrecht en Gelderland zijn posities aangevuld met [OpenStreetMap](https://www.openstreetmap.org/copyright) via Geofabrik. In gebieden met weinig gegevens zijn ook masten geschat langs bebouwde straten en pleinen. Dicht bij de camera zijn de masten en lichtvlekken zichtbaar. In winkelstraten met kerstverlichting blijven de gewone lampen bij de snoeren uit.
 - Bekijk in de nacht de Onze Lieve Vrouwetoren, Domtoren, Martinitoren en het Rijksmuseum. Referenties zijn onder meer [Jans Lighting Design](https://www.jeroenjans.com/portfolio/lichtontwerp-onze-lieve-vrouwe-toren-amersfoort), [de Domtoren bij nacht](https://shop.tuxphotography.com/product/utrecht-by-night-oudegracht-en-domtoren-6/), [Groningen bij nacht](https://www.fotovangroningen.nl/product/binnenstad-3-gezusters/), [Volendam](https://zoom.nl/foto/straat/2909782/het-doolhof-volendam-by-night) en [het ontwerp voor het Rijksmuseum](https://petrahulst.com/portfolio-item/rijksmuseum/). De lichtbundels zijn een visuele simulatie.
 
-Bij **Instellingen** vind je **Beeld en licht**, **Kaartlagen** en **Uitleg**. De versies met liveverbindingen hebben ook **Livebronnen** en **Garmin en NS**. Na het bijwerken van de lokale extensie kun je haar in Chrome bij **Extensies beheren** opnieuw laden. Vernieuw daarna ook de kaart. De instellingen en het koppelingenvenster volgen de dag- en nachtstand.
+Bij **Instellingen** vind je **Beeld en licht**, **Kaartlagen**, **Statistieken** en **Uitleg**. De versies met liveverbindingen hebben ook **Livebronnen** en **Garmin en NS**. Na het bijwerken van de lokale extensie kun je haar in Chrome bij **Extensies beheren** opnieuw laden. Vernieuw daarna ook de kaart. De instellingen en het koppelingenvenster volgen de dag- en nachtstand.
 
 ### Seizoenen, verkeer en dagelijks leven
 
@@ -406,7 +416,7 @@ npm run build
 
 [atelier.py](../models/atelier.py) genereert de oorspronkelijke modellen vanuit Blender Python. Het uitvoeren daarvan **overschrijft** het bewerkte Blender-bestand en de geëxporteerde geometrie. Bewaar eigen wijzigingen eerst apart.
 
-Ontwikkelen kan met Node.js 22 of nieuwer. Voer `npm ci` uit en daarna `npm run build` om de vier HTML-bestanden en de mappen `live-kaart` en `sim-kaart` te maken. Voer vervolgens `npm test` uit om de koppeling met de kaart, de geometrie, gebundelde data en verkeersverwerking te controleren. De bundel bevat de licenties van Three.js, fflate en Nunito. Wijzigingen in de extensie vereisen opnieuw laden via het extensiemenu.
+Gebruik voor ontwikkeling Node.js 24 met npm. Voer `npm ci` uit en daarna `npm run build` om de vier HTML-bestanden en de mappen `live-kaart` en `sim-kaart` te maken. Voer vervolgens `npm test` uit om de koppeling met de kaart, de geometrie, gebundelde data en verkeersverwerking te controleren. De bundel bevat de licenties van Three.js, fflate en Nunito. Wijzigingen in de extensie vereisen opnieuw laden via het extensiemenu.
 
 ### Gebouwen en natuurgebieden
 
@@ -423,7 +433,7 @@ De aanvullende gegevens worden lokaal voorbereid. Gebruik voor alle bewerkingen 
 
 ## Zoomen en beeldkwaliteit
 
-Wijs met de muis een plek aan en scroll. Bij het volgen van een rit blijft de camera de rit volgen. Boven de horizon zoom je rond het midden van het beeld. Met **Instellingen → Beeldkwaliteit** kies je Zuinig, Standaard of Hoog. De keuze blijft in deze browser bewaard. Zuinig verlaagt de schermresolutie op schermen met een hoge pixeldichtheid en gebruikt lichtere schaduwen en minder verre bomen.
+Wijs met de muis een plek aan en scroll. Bij het volgen van een rit blijft de camera de rit volgen. Boven de horizon zoom je rond het midden van het beeld. Met **Instellingen → Beeld en licht → Beeldkwaliteit** kies je Zuinig, Standaard of Hoog. De keuze blijft in deze browser bewaard. Zuinig verlaagt de schermresolutie op schermen met een hoge pixeldichtheid en gebruikt lichtere schaduwen en minder verre bomen.
 
 ## Een rondvlucht maken
 
@@ -436,7 +446,7 @@ Wijs met de muis een plek aan en scroll. Bij het volgen van een rit blijft de ca
 
 Kies **Instellingen → Beeld en licht → Kopieer foutlocatie** en plak de tekst bij een melding. Je krijgt een link naar het uitzicht met daarnaast de kaartversie, het detailniveau en de weergave-instellingen. De knop verstuurt zelf niets.
 
-Bij `npm run build` schrijft de landelijke controle `kaartcontrole.md` in de hoofdmap. De controle vergelijkt steekproeven op woningcontouren met brugdekken, zoekt tegenover elkaar liggende losse fietspadeinden op 2 tot 9 meter en toetst drie punten per tunnel aan de verkeersweergave. Een signaal is een aanleiding om de locatie te bekijken. De links verwijzen naar de gepubliceerde simulatie.
+Bij `npm run build` schrijft de landelijke controle het lokale rapport `doc/kaartcontrole.md`. De controle vergelijkt steekproeven op woningcontouren met brugdekken, zoekt tegenover elkaar liggende losse fietspadeinden op 2 tot 9 meter en toetst drie punten per tunnel aan de verkeersweergave. Een signaal is een aanleiding om de locatie te bekijken. De links verwijzen naar de gepubliceerde simulatie.
 
 Voor nieuwe referentiebeelden kun je in een omgeving met Python, Playwright en Chrome `python tools/kaartbeelden.py` draaien. Geef eventueel een andere uitvoermap als argument om de bestaande beelden te bewaren. De controle opent lokaal de simulatie zonder internet met vast daglicht en een stilgezette simulatieklok.
 

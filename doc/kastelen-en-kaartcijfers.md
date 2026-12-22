@@ -2,6 +2,8 @@
 
 ## Kastelen verkennen
 
+Bekijk [Doorwerth van dichtbij](beeld-en-beweging.md#meer-vaste-controlepunten) voor het metselwerk, het raamglas en de dakleien.
+
 Zoek in **Verkennen** op de kasteelnaam. De plattegronden volgen de ligging van de gebouwen, binnenplaatsen, bruggen en grachten in de kaart en op de [luchtfoto’s van PDOK](https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0?service=WMS&request=GetCapabilities). De hoogte, dakhelling, kleuren en geveldetails zijn visuele benaderingen. De fotolinks hieronder zijn referenties. De kaart tekent de modellen zelf en laadt geen foto's.
 
 | Locatie | Herkenbare onderdelen in het model |

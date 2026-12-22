@@ -2,6 +2,8 @@
 
 De landelijke geometrie komt uit [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap-bijdragers, ODbL). Voor de hoofdgebouwen van IKEA en Radio Kootwijk gebruiken we ook pandcontouren uit de [BAG van het Kadaster via PDOK](https://api.pdok.nl/kadaster/bag/ogc/v2/collections/pand). De gevels, terreininrichting, vegetatie en aantallen dieren en voertuigen zijn gestileerde simulaties.
 
+De weergave van de boomkronen varieert per locatie. Voorbeelden van begroeiing, water en wegdek staan in [Beeld en beweging](beeld-en-beweging.md).
+
 ## De gegevens bijwerken
 
 De gewone build leest de voorbereide bestanden. Gebruik voor een nieuwe extractie dezelfde Nederlandse PBF als voor het wegennet. Voer de scripts vanuit de projectmap uit. Geef elk script de werkmap met `nederland.pbf` als eerste argument, behalve `gebieden.py`, dat het pad naar het PBF-bestand zelf verwacht.

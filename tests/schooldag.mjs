@@ -122,6 +122,12 @@ test('Voetsporen blijven uitgelijnd na onderverdeling van een hellend pad', () =
 test('Lokale documentatielinks, screenshot en bestanden in het releasepakket bestaan', () => {
   for (const file of [
     'README.md',
+    'AGENTS.md',
+    'doc/verder-werken.md',
+    'doc/beeld-en-beweging.md',
+    'doc/landschap.md',
+    'doc/voorjaar.md',
+    'doc/repocontrole.md',
     'doc/handleiding.md',
     'doc/release-notes.md',
     'doc/kaartlocaties.md',
@@ -147,6 +153,11 @@ test('Lokale documentatielinks, screenshot en bestanden in het releasepakket bes
     'doc/luchtfotocontrole.md',
     'screenshots/naarden-vesting.jpg',
     'screenshots/doorwerth.png',
+    'AGENTS.md',
+    'doc/beeld-en-beweging.md',
+    'doc/verder-werken.md',
+    'doc/landschap.md',
+    'doc/voorjaar.md',
     'doc/kastelen-en-kaartcijfers.md',
     'doc/varen-en-verkennen.md',
   ]) {

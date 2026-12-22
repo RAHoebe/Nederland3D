@@ -1,10 +1,11 @@
+import { sportCycle, footStep, contactSpots } from './pasritme.js'
 import { padelRally } from './padel.js'
 import { baseballPlay } from './honkbal.js'
 import { bone, stepLeg, face } from './mens.js'
 import { sporting } from './sportkalender.js'
 import { skaters } from './skate.js'
 import { kits, teamGame, referee, attack, rally } from './teamPlay.js'
-import { korfbal } from './korfbal.js'
+import { catchArm, korfRadius, korfbal } from './korfbal.js'
 import { cartoon } from './cartoon.js'
 import * as T from 'three'
 import { animated } from './nature.js'
@@ -237,7 +238,9 @@ function batGame(k, L, W, t) {
 }
 export function match(field) {
   const [, x, z, , , a] = field
-  let close = true
+  let portrait = false,
+    close = true,
+    nearFeet = false
   const model = animated(
     x,
     z,
@@ -256,7 +259,7 @@ export function match(field) {
       })
       const phase = (Math.abs(x * 29 + z * 13) % 157) / 9
       const mat = new T.MeshLambertMaterial()
-      const mesh = new T.InstancedMesh(geometries.body, mat, 1280),
+      const mesh = new T.InstancedMesh(geometries.body, mat, 1536),
         ball = new T.Mesh(
           geometries.ball.clone(),
           new T.MeshLambertMaterial({
@@ -270,10 +273,15 @@ export function match(field) {
         )
       mesh.addEventListener('dispose', () => mat.dispose())
       mesh.frustumCulled = false
+      const up = new T.Vector3(0, 1, 0),
+        dir = new T.Vector3(),
+        turn = new T.Quaternion()
       const tmp = new T.Object3D(),
         col = new T.Color()
       root.add(mesh, ball)
-      let prev, previousTime
+      let prev, previousTime, foot
+      const gaits = [],
+        fm = new T.Matrix4()
       return (t) => {
         mesh.geometry = close ? geometries.body : geometries.box
         const p = play(field, t + phase)
@@ -281,12 +289,20 @@ export function match(field) {
           p.players.push({ u: -field[3] * 0.5 - 2.56, v: 0, side: 0, yaw: 0, catcher: true })
         else if (!model.informal && teamGame(field[0])) p.players.push(referee(p, field[3], field[4]))
         mesh.count = 0
+        if (nearFeet) foot ??= contactSpots(root, geometries.disc)
+        if (foot) {
+          foot.count = 0
+          foot.visible = nearFeet
+        }
+        if (!close) gaits.length = 0
         const [bu, , bv] = p.ball
         ball.position.set(...p.ball)
         ball.visible = !p.noBall
         ball.scale.setScalar(
           (p.bat || p.hockey || p.boules ? 0.132 : p.racquet ? 0.114 : 0.257) * Math.min(2, cartoon),
         )
+        // Same grip and ball size at all cartoon scales.
+        if (p.korf) ball.scale.setScalar(korfRadius / 0.55)
         if (p.rugby) {
           ball.scale.x *= 1.62
           ball.rotation.y = t * 3
@@ -308,14 +324,44 @@ export function match(field) {
                 ? 1.36
                 : Math.max(1, Math.min(field[3] / 2 - Math.abs(u), field[4] / 2 - Math.abs(v)) * 1.55),
           )
-          const yaw = p.players[i].yaw ?? Math.atan2(bv - v, bu - u),
-            c = Math.cos(yaw),
-            s = Math.sin(yaw)
-          const other = prev?.[i],
+          const player = p.players[i],
+            other = prev?.[i],
             dt = t - previousTime
-          const speed = other && dt > 0.001 && dt < 1 ? Math.hypot(u - other.u, v - other.v) / dt : 1
-          const cadence = i * 3 + (t + phase) * (6.41 + (i % 4) * 0.29)
-          const moving = p.boules || p.board || p.players[i].carrying ? 0 : Math.min(1, speed * 0.48)
+          let yaw = player.yaw ?? Math.atan2(bv - v, bu - u)
+          let cadence = i * 3 + (t + phase) * (6.41 + (i % 4) * 0.29)
+          const stepping = close && !p.board && !p.boules
+          let speed = other && dt > 0.001 && dt < 1 ? Math.hypot(u - other.u, v - other.v) / dt : 1
+          if (stepping) {
+            const g = (gaits[i] = sportCycle(
+              gaits[i],
+              player,
+              dt,
+              width,
+              yaw,
+              cadence,
+              player.defending || keeper || p.racquet || player.throwing != null,
+            ))
+            yaw = g.yaw
+            cadence = g.phase
+            speed = g.speed
+          }
+          if (player.grip) {
+            const delta = player.yaw - yaw
+            yaw += player.grip.weight * Math.atan2(Math.sin(delta), Math.cos(delta))
+            if (stepping) gaits[i].yaw = yaw
+          }
+          if (foot?.visible && foot.count < foot.instanceMatrix.count) {
+            fm.makeScale(1.14 * width, 1, 0.79 * width).setPosition(
+              u + 0.035 * width,
+              0.052 + ground,
+              v - 0.023 * width,
+            )
+            foot.setMatrixAt(foot.count++, fm)
+          }
+          const c = Math.cos(yaw),
+            s = Math.sin(yaw)
+          const moving =
+            p.boules || p.board || player.carrying ? 0 : Math.min(1, speed * (stepping ? 0.58 : 0.48))
           const sw = Math.sin(cadence) * moving * 0.53
           const reach =
             p.korf && p.players[i].defending ? 0.86 : Math.max(0, 1 - Math.hypot(u - bu, v - bv) / 2.8)
@@ -332,7 +378,7 @@ export function match(field) {
           const lean = p.board ? 0.41 : p.hockey ? 0.28 : keeper ? 0.14 : 0.062 + moving * 0.12
           const hip =
             (p.players[i].catcher ? 0.588 : 0.828) -
-            0.06 * Math.abs(sw) -
+            (stepping ? 0.084 * sw * sw : 0.06 * Math.abs(sw)) -
             (p.board ? 0.12 : keeper ? 0.061 : 0)
           const shorts = side === 0 ? 0x101419 : uniforms[side > 0 ? 2 : 3]
           limb(top, lean * 0.29, hip + 0.315, 0, 0.323, 0.654, 0.456, -lean)
@@ -340,12 +386,37 @@ export function match(field) {
           if (!keeper && side > 0 && uniforms[4] != null)
             limb(uniforms[4], lean * 0.28 + 0.034, hip + 0.33, 0, 0.32, 0.6, 0.158, -lean)
           limb(shorts, 0, hip, 0, 0.317, 0.23, 0.417)
+          if (portrait) {
+            limb(0xebe6d3, lean * 0.52, hip + 0.588, 0, 0.26, 0.061, 0.274)
+            for (const sign of [-1, 1])
+              limb(top, lean * 0.46, hip + 0.45, sign * 0.204, 0.206, 0.223, 0.142, -lean)
+          }
           const head = (color, dx, y, ...args) => limb(color, dx + lean * 0.53, y, ...args)
-          face(head, i + 1, skin, hip - 0.025, p.players[i].female ?? i % 5 === 1, close, cadence)
+          face(
+            head,
+            i + 1,
+            skin,
+            hip - 0.025,
+            p.players[i].female ?? i % 5 === 1,
+            portrait ? 2 : close,
+            cadence,
+          )
           for (const k of [-1, 1]) {
             const r = sw * k
-            const stride = p.board ? 0.31 * k : r * 0.58
-            const rise = Math.max(0, k * Math.cos(cadence)) * moving * 0.18
+            const stride = p.board ? 0.31 * k : stepping ? 0.35 * footStep(cadence) * moving * k : r * 0.58
+            const swing = Math.max(0, k * Math.cos(cadence))
+            const rise = swing * moving * (stepping ? 0.25 * swing : 0.18)
+            if (stepping && foot?.visible && rise < 0.145 && foot.count < foot.instanceMatrix.count) {
+              const fx = stride + 0.065,
+                fz = k * 0.109,
+                fall = 1 - rise * 3.9
+              fm.makeScale(0.52 * width * fall, 1, 0.33 * width * fall).setPosition(
+                u + width * (fx * c - fz * s),
+                ground + 0.054,
+                v + width * (fx * s + fz * c),
+              )
+              foot.setMatrixAt(foot.count++, fm)
+            }
             stepLeg(limb, keeper ? 0x20273a : skin, 0x263344, k, hip, stride, rise, keeper ? 0x20273a : top)
             bone(limb, shorts, 0, hip, stride * 0.43 + 0.038, hip - 0.21, k * 0.11, 0.196)
             const arm = p.players[i].signal
@@ -371,6 +442,30 @@ export function match(field) {
               ey = ay - Math.cos(alpha) * 0.316
             const wx = ex + Math.sin(beta) * 0.31,
               wy = ey - Math.cos(beta) * 0.31
+            if (player.grip?.weight > 0) {
+              const hand = catchArm(player.grip, k, ax, ay, z, wx, wy)
+              // A two-handed catch also bends inwards, perpendicular to the normal arm plane.
+              function segment(col, x0, y0, z0, x1, y1, z1, w) {
+                dir.set(x1 - x0, y1 - y0, z1 - z0)
+                const length = dir.length()
+                const dx = (x0 + x1) / 2,
+                  dz = (z0 + z1) / 2
+                tmp.position.set(u + dx * c - dz * s, (y0 + y1) / 2, v + dx * s + dz * c)
+                tmp.quaternion
+                  .setFromUnitVectors(up, dir.normalize())
+                  .premultiply(turn.setFromAxisAngle(up, -yaw))
+                tmp.scale.set(w, length + w * 0.4, w)
+                tmp.updateMatrix()
+                mesh.setMatrixAt(mesh.count, tmp.matrix)
+                mesh.setColorAt(mesh.count++, col)
+              }
+              segment(col.setHex(top), ax, ay, z, hand.ex, hand.ey, hand.ez, 0.151)
+              segment(col.setHex(skin), hand.ex, hand.ey, hand.ez, hand.x, hand.y, hand.z, 0.112)
+              limb(skin, hand.x, hand.y, hand.z, 0.146, 0.169, 0.116, -0.33)
+              if (portrait)
+                limb(skin, hand.x - 0.037, hand.y + 0.032, hand.z - k * 0.045, 0.084, 0.085, 0.081)
+              continue
+            }
             bone(limb, top, ax, ay, ex, ey, z, 0.155)
             bone(limb, keeper ? top : skin, ex, ey, wx, wy, z, 0.122)
             const glove = keeper && keeper !== 'handball'
@@ -455,6 +550,11 @@ export function match(field) {
             limb(0x313d49, 0.89, 0.081, 0.235, 0.087, 0.085, 0.29)
           }
         }
+        if (foot?.visible) {
+          foot.instanceMatrix.clearUpdateRanges()
+          foot.instanceMatrix.addUpdateRange(0, foot.count * 16)
+          foot.instanceMatrix.needsUpdate = true
+        }
         prev = p.players
         previousTime = t
         mesh.instanceMatrix.needsUpdate = true
@@ -466,7 +566,10 @@ export function match(field) {
   const run = model.update
   model.field = field
   model.update = (view, t, state) => {
+    portrait = view.d < 53 && Math.hypot(view.x - x, view.z - z) < 70
     close = view.d < 235
+    nearFeet =
+      view.d < 130 && Math.hypot(view.x - x, view.z - z) < view.d * 1.25 + Math.max(field[3], field[4]) * 0.6
     if (!sporting(field[0], state)) model.group.visible = false
     else run(view, t, state)
   }

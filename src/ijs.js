@@ -113,6 +113,10 @@ export function iceScene(scene) {
             const skater = object(root, (b) => {
               b.box(suit, 0.18, 1, 0, 0.4, 0.83, 0.44, 0, undefined, -0.62)
               b.add('ball', 0xe8b080, 0.51, 1.41, 0, 0.32, 0.36, 0.33)
+              for (const side of [-1, 1])
+                b.add('ball', 0x342824, 0.668, 1.42, 0.061 * side, 0.034, 0.044, 0.036)
+              b.add('ball', 0xe8b080, 0.68, 1.381, 0, 0.056, 0.055, 0.05)
+              b.add('ball', 0x864339, 0.662, 1.346, 0, 0.027, 0.02, 0.067)
               b.add('ball', suit, 0.49, 1.54, 0, 0.36, 0.22, 0.38)
               for (const s of [-1, 1]) b.box(suit, 0.04, 1.04, s * 0.255, 0.7, 0.14, 0.14, 0, undefined, 0.47)
             })

@@ -2,6 +2,8 @@
 
 De gewone build leest de lokale JSON-bestanden in data. Voor het verversen van de bronnen zijn Python, osmium, requests en shapely nodig. Houd de bronbestanden en de cache buiten Git.
 
+De [visuele controles](beeld-en-beweging.md) laten onder meer het vangen bij korfbal en het kielzog van pleziervaart zien.
+
 ## Bronnen en verwerking
 
 - Gebruik voor `vrijetijd.py` en `corsoroutes.py` het [Nederlandse OSM-extract van Geofabrik](https://download.geofabrik.de/europe/netherlands.html). De gebruikte opname is van 19 december 2026. De geodata zijn © [OpenStreetMap-bijdragers](https://www.openstreetmap.org/copyright), ODbL. De kaart gebruikt een lokale projectie in meters rond Amersfoort.

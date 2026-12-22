@@ -1,14 +1,34 @@
 # Nederland3D
 
-**[Open de 3D-kaart](https://rahoebe.github.io/Nederland3D/)** · [Download 1.12.0](https://github.com/RAHoebe/Nederland3D/releases/tag/v1.12.0) · [Handleiding](doc/handleiding.md) · [Releasegeschiedenis](doc/release-notes.md)
+**[Open de 3D-kaart](https://rahoebe.github.io/Nederland3D/)** · [Download 1.13.0](https://github.com/RAHoebe/Nederland3D/releases/tag/v1.13.0) · [Handleiding](doc/handleiding.md) · [Releasegeschiedenis](doc/release-notes.md)
 
 Verken Nederland van bovenaf tot op straatniveau. De online kaart simuleert het verkeer en werkt zonder extensie. Voor actuele verkeersmeldingen, OV en je eigen Garmin-activiteiten gebruik je de lokale kaart. Kies een desktopbrowser met WebGL 2.
 
 [![Naarden-Vesting met de stervormige wallen en dubbele vestinggracht](screenshots/naarden-vesting.jpg)](https://rahoebe.github.io/Nederland3D/#view=52.2966493,5.1632829,2615.02,-11.459,65.89,3,42&light=day)
 
-## Nieuw in [1.12.0](doc/release-notes.md#1120)
+## Nieuw in [1.13.0](doc/release-notes.md#1130)
 
-Begin bij [Kasteel Doorwerth](https://rahoebe.github.io/Nederland3D/#view=51.9667528,5.7882421,207,-21,34,5,42&light=day&season=summer) en zoom in op de [luiken en torenspits aan de gracht](https://rahoebe.github.io/Nederland3D/#view=51.9666809,5.7887975,82,-34,19,8,42&light=day&season=summer). Acht kastelen hebben nu een eigen model. Via **Verkennen** spring je ook naar het [Muiderslot](https://rahoebe.github.io/Nederland3D/#view=52.3343811,5.0713197,125,121,34,5,42&light=day&season=summer) en [Slot Loevestein](https://rahoebe.github.io/Nederland3D/#view=51.8164247,5.0213709,114,54,30,5,42&light=day&season=summer).
+Zoom in op [Antilopen in Leusden](https://rahoebe.github.io/Nederland3D/#view=52.1308653,5.4127139,17.4,-12,24,1.5,42&light=day&season=summer). De korfballers vangen de bal met twee handen vóór de borst, draaien naar een medespeler en passen door.
+
+[![Een korfbalster bij Antilopen vangt de bal met twee handen](screenshots/referentie/korfbal-vangen.png)](https://rahoebe.github.io/Nederland3D/#view=52.1308653,5.4127139,17.4,-12,24,1.5,42&light=day&season=summer)
+
+- **Gezichten en beweging.** Fietsers, wandelaars en sporters hebben van dichtbij herkenbare gezichten en meer kledingdetails. Wielen, spaken en trappers volgen de afgelegde afstand. De schoenen van sporters krijgen een eigen contactschaduw.
+- **Stad en verkeer.** Bekijk de leien en luiken van [Doorwerth](https://rahoebe.github.io/Nederland3D/#view=51.9666809,5.7887975,49,-24,18,8,42&light=day&season=summer), het glas aan het [Eemplein](https://rahoebe.github.io/Nederland3D/#view=52.1587983,5.3812972,84,-58,17,4,42&light=day&season=summer) en de treinwagons in de [bocht bij Amersfoort](https://rahoebe.github.io/Nederland3D/#view=52.1534787,5.3639107,50,-51,22,3,42&light=day&season=summer). Op straat zie je slijtage in de rijrichting.
+- **Landschap en water.** Vergelijk de boomkronen in [Bospark Ede](https://rahoebe.github.io/Nederland3D/#view=52.0687200,5.6657400,57,-12,24,3,42&light=day&season=summer) en volg het kielzog van een [zeilboot op het IJsselmeer](https://rahoebe.github.io/Nederland3D/#view=52.7350100,5.3311600,146,68,34,2,42&light=day&season=summer).
+
+[Voorbeelden en controles](doc/beeld-en-beweging.md) · [Alle wijzigingen in 1.13.0](doc/release-notes.md#1130)
+
+## Verder werken met ChatGPT of Codex
+
+Gebruik een **Git-clone** of de **[volledige bron-zip van v1.13.0](https://github.com/RAHoebe/Nederland3D/archive/refs/tags/v1.13.0.zip)**. Open de map met `AGENTS.md`, `package.json` en `src/`. De vier kaartdownloads zijn bedoeld voor het gebruiken van de kaart.
+
+> Lees AGENTS.md en doc/verder-werken.md. Controleer de huidige versie en lokale wijzigingen. Volg de projectafspraken en ga in het Nederlands verder met de volgende opdracht …
+
+[Starten op een andere computer](doc/verder-werken.md) · [Projectafspraken](AGENTS.md) · [Bouwen en testen](doc/build.md)
+
+## Kastelen, vaarwater en kaartcijfers
+
+Begin bij [Kasteel Doorwerth](https://rahoebe.github.io/Nederland3D/#view=51.9667528,5.7882421,207,-21,34,5,42&light=day&season=summer) en zoom in op de [luiken en torenspits aan de gracht](https://rahoebe.github.io/Nederland3D/#view=51.9666809,5.7887975,82,-34,19,8,42&light=day&season=summer). Acht kastelen hebben een eigen model. Via **Verkennen** spring je ook naar het [Muiderslot](https://rahoebe.github.io/Nederland3D/#view=52.3343811,5.0713197,125,121,34,5,42&light=day&season=summer) en [Slot Loevestein](https://rahoebe.github.io/Nederland3D/#view=51.8164247,5.0213709,114,54,30,5,42&light=day&season=summer).
 
 [![De hoofdburcht van Kasteel Doorwerth met rode luiken en een hoge torenspits aan de gracht](screenshots/doorwerth.png)](https://rahoebe.github.io/Nederland3D/#view=51.9666809,5.7887975,82,-34,19,8,42&light=day&season=summer)
 
@@ -16,7 +36,7 @@ Begin bij [Kasteel Doorwerth](https://rahoebe.github.io/Nederland3D/#view=51.966
 - **In Amersfoort en Leusden** wandel je tussen [Pathé en MediaMarkt](https://rahoebe.github.io/Nederland3D/#view=52.1587983,5.3812972,84,-58,17,4,42&light=day&season=spring) door naar het Eemplein. Bekijk ook de [korfbalvelden van Antilopen](https://rahoebe.github.io/Nederland3D/#view=52.1309659,5.4130412,113,-4,57,0.8,42&light=day&season=spring) en de [jeu-de-bouleshal](https://rahoebe.github.io/Nederland3D/#view=52.1318197,5.4136900,49,114,19,1.8,42&light=day&season=spring).
 - **Instellingen → Statistieken** bevat 158 doorzoekbare cijfers in 11 rubrieken. De kaart bevat 7.840.526 gebouwen en 2.198.122 geregistreerde lantaarnpalen. Zoek bijvoorbeeld op *dierentuin* of *achtbaan*.
 
-[Alle wijzigingen in 1.12.0](doc/release-notes.md#1120) · [Varen en verkennen](doc/varen-en-verkennen.md) · [Kastelen en kaartcijfers](doc/kastelen-en-kaartcijfers.md)
+[Varen en verkennen](doc/varen-en-verkennen.md) · [Kastelen en kaartcijfers](doc/kastelen-en-kaartcijfers.md)
 
 ## Seizoenen, sport en verkeer
 

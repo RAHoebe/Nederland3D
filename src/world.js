@@ -32,6 +32,7 @@ import { gardenPlans, finishGardens } from './plots.js'
 import { underDeck, onBridge } from './bridges.js'
 import { gardenSpace, parkedCars } from './grounds.js'
 import { locality } from './locality.js'
+import { roadFinish } from './wegdek.js'
 import { grain } from './environment.js'
 import { cityBlocks, gardens, shopfronts } from './district.js'
 import { landmarks } from './landmarks.js'
@@ -49,7 +50,7 @@ const terrain = landscapeMaterial(
   'route',
 )
 
-snowSurface(terrain, 'street')
+roadFinish(snowSurface(terrain, 'street'), true)
 function landscape(scene, data) {
   const pos = [],
     tint = [],
@@ -130,7 +131,11 @@ function ribbons(scene, data, getTile) {
       }
       for (const side of [-0.5, 0.5]) {
         const d = offset + width * side * (foot && forest(x, z) ? 0.65 : 1)
-        walk.push(foot || hex === 0xd2ac8f ? 1 + length : 0, d)
+        const paved = hex === 0x8c8a83 || hex === 0x6a7280 || hex === 0xbb664d
+        walk.push(
+          foot || hex === 0xd2ac8f ? 1 + length : paved ? -1 - length : 0,
+          d + (paved && hex !== 0xbb664d ? 1.725 : 0),
+        )
         positions.push(x - d * Math.sin(angle), y, z + d * Math.cos(angle))
         colors.push(color.r, color.g, color.b)
       }

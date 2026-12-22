@@ -88,7 +88,7 @@ export function inlineSkaters(b, view, state, t) {
       0xdb9561,
       hip - 0.18,
       j % 3 === 0,
-      view.d < 94,
+      view.d < 42 ? 2 : view.d < 94,
     )
     f(suit, 0.401, hip + 0.8, 0, 0.46, 0.23, 0.41, 0, 0, 'ball')
     for (const s of [-1, 1]) {

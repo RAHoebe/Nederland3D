@@ -212,7 +212,18 @@ const transform = new T.Object3D()
 const colour = new T.Color()
 
 import { seasonalTree } from './winterbomen.js'
-geometries.crown = geometries.leafCluster = geometries.winterCrown = geometries.ball
+// Reuse a single scalloped silhouette for nearby foliage without subdividing it.
+// The original ball is shared with sports equipment and must remain round.
+geometries.crown = geometries.leafCluster = geometries.winterCrown = geometries.ball.clone()
+const leaves = geometries.crown.attributes.position
+for (let i = 0; i < leaves.count; i++) {
+  const x = leaves.getX(i),
+    y = leaves.getY(i),
+    z = leaves.getZ(i)
+  const lobe = 1 + 0.115 * Math.sin(10 * x + 4 * y) * Math.cos(11 * z - 2 * y)
+  leaves.setXYZ(i, x * lobe, y * (0.99 + 0.08 * Math.sin(z * 12 + x * 9)), z * lobe)
+}
+geometries.crown.computeVertexNormals()
 geometries.farTree = geometries.pine
 export class Batch {
   constructor() {

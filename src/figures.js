@@ -49,7 +49,12 @@ export function person(
     arms,
     walking,
     grip,
-    detail: sit || size < 1,
+    detail:
+      b.portrait && Math.hypot(x - b.portrait.x, z - b.portrait.z) < 86
+        ? 2
+        : sit || size < 1 || walking || motion.stride > 0
+          ? true
+          : 'simple',
     ...motion,
   })
 }
@@ -57,7 +62,7 @@ export function person(
 // instance buffer through each cycle, also when the passenger boards again.
 const costume = new T.MeshLambertMaterial({ flatShading: true })
 export function movingFigure(parent, id, size, sit = false) {
-  const mesh = new T.InstancedMesh(geometries.body, costume, 40)
+  const mesh = new T.InstancedMesh(geometries.body, costume, 52)
   mesh.frustumCulled = false
   const node = new T.Group(),
     matrix = new T.Matrix4(),
@@ -77,7 +82,7 @@ export function movingFigure(parent, id, size, sit = false) {
     mesh.count = 0
     figure(emit, id, {
       phase,
-      detail: true,
+      detail: 2,
       sit,
       grip: sit,
       kick: sit ? 0.39 + 0.73 * Math.sin(phase) : 0,

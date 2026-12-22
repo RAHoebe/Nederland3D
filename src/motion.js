@@ -399,7 +399,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       if (dt > 0) wallTime = Date.now()
       for (const [id, last] of lastLane) if (clock - last.time >= 5) lastLane.delete(id)
       targets.clear()
-      draw.begin()
+      draw.begin(dt)
       state.activity?.step(dt, draw)
       if (state.train) trains(dt)
       if (state.ride) {

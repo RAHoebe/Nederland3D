@@ -6,7 +6,17 @@ export function railPose(path, d) {
   const p = path.at(d),
     a = path.at(d - 7.5),
     b = path.at(d + 7.5)
-  p.angle = Math.atan2(b.z - a.z, b.x - a.x)
+  const centre = Math.atan2(b.z - a.z, b.x - a.x)
+  // Five bearings, weights 1:2:3:2:1. Unwrap around the centre tangent.
+  let correction = 0
+  for (let i = -2; i <= 2; i++) {
+    if (i === 0) continue
+    const u = path.at(d + i * 0.9 - 7.5),
+      v = path.at(d + i * 0.9 + 7.5)
+    const delta = Math.atan2(v.z - u.z, v.x - u.x) - centre
+    correction += (3 - Math.abs(i)) * Math.atan2(Math.sin(delta), Math.cos(delta))
+  }
+  p.angle = centre + correction / 9
   return p
 }
 

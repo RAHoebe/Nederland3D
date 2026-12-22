@@ -1,3 +1,6 @@
+import { bicycleFrame, ridingFace, roll, carAxles, truckAxles, rimGeo, rimPaint } from './wielen.js'
+import { fleetPaint } from './afwerking.js'
+import { walkCycle, contactPaint } from './pasritme.js'
 import { figure } from './mens.js'
 import { pedestrianGroup, walkingOrder, darkHours } from './sportkalender.js'
 import { frontRoad, rearRoad } from './verlichting.js'
@@ -69,7 +72,7 @@ export function vehicles(scene, cameraState, state = {}) {
     transform = new T.Matrix4(),
     sizes = new Map()
   const limbGeo = new T.BoxGeometry(1, 1, 1)
-  const skinMaterial = new T.MeshLambertMaterial({ flatShading: true })
+  const skinMaterial = new T.MeshLambertMaterial()
   const human = new T.InstancedMesh(geometries.body, skinMaterial, 18000)
   const rgb = new T.Color(),
     body = new T.Matrix4(),
@@ -77,19 +80,19 @@ export function vehicles(scene, cameraState, state = {}) {
   human.instanceMatrix.setUsage(T.DynamicDrawUsage)
   human.count = 0
   human.frustumCulled = false
-  function walker(id, phase, child, rain, stride, detail) {
+  function humanPart(color, x, y, z, w, h, d, angle = 0) {
     if (!human.parent) scene.add(human)
-    function emit(color, x, y, z, w, h, d, angle = 0) {
-      if (human.count >= human.instanceMatrix.count) return
-      joint
-        .makeRotationZ(angle)
-        .scale(scale.set(w, h, d))
-        .setPosition(x, y, z)
-      transform.multiplyMatrices(body, joint)
-      human.setMatrixAt(human.count, transform)
-      human.setColorAt(human.count++, rgb.setHex(color))
-    }
-    figure(emit, id, {
+    if (human.count >= human.instanceMatrix.count) return
+    joint
+      .makeRotationZ(angle)
+      .scale(scale.set(w, h, d))
+      .setPosition(x, y, z)
+    transform.multiplyMatrices(body, joint)
+    human.setMatrixAt(human.count, transform)
+    human.setColorAt(human.count++, rgb.setHex(color))
+  }
+  function walker(id, phase, child, rain, stride, detail) {
+    figure(humanPart, id, {
       phase,
       stride,
       detail,
@@ -97,12 +100,13 @@ export function vehicles(scene, cameraState, state = {}) {
       sleeves: rain || state.season === 'winter',
     })
   }
-  let view
+  const strides = new WeakMap()
+  let view, interval
   // Reserve the last frame too. A vehicle cannot drive into another's
   // waiting spot just because it happened to be drawn first this frame.
   let traffic = reservations(),
     previous = reservations()
-  function instance(name, geometry, mat, capacity = 1024) {
+  function instance(name, geometry, mat, capacity = 1024, tint) {
     if (!pools.has(name)) {
       const mesh = new T.InstancedMesh(geometry, mat, capacity)
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -113,7 +117,9 @@ export function vehicles(scene, cameraState, state = {}) {
       scene.add(mesh)
     }
     const mesh = pools.get(name)
-    if (mesh.count < mesh.instanceMatrix.count) mesh.setMatrixAt(mesh.count++, transform)
+    if (mesh.count >= mesh.instanceMatrix.count) return
+    if (tint != null) mesh.setColorAt(mesh.count, rgb.setHex(tint))
+    mesh.setMatrixAt(mesh.count++, transform)
   }
   function dimensions(name) {
     if (!sizes.has(name)) {
@@ -126,7 +132,86 @@ export function vehicles(scene, cameraState, state = {}) {
   const scale = new T.Vector3(),
     pose = new T.Matrix4(),
     joint = new T.Matrix4()
-  function legs(bike, phase) {
+  const wheelStates = new WeakMap()
+  const fittings = new T.MeshLambertMaterial()
+  function bicyclePart(col, x, y, z, w, h, d, r = 0) {
+    joint
+      .makeRotationZ(r)
+      .scale(scale.set(w, h, d))
+      .setPosition(x, y, z)
+    transform.multiplyMatrices(pose, joint)
+    instance('bicycleParts', limbGeo, fittings, 4096, col)
+  }
+  function wheels(name, bike, owner, p, phase, detail) {
+    const sx = Math.hypot(pose.elements[0], pose.elements[1], pose.elements[2])
+    let row = owner && wheelStates.get(owner)
+    if (!row) {
+      row = { x: p.x, z: p.z, distance: owner ? 0 : phase * 0.59, step: 0 }
+      if (owner) wheelStates.set(owner, row)
+    }
+    roll(row, p.x, p.z, sx, interval)
+    if (bike) {
+      const mtb = name === 'fietsMTB',
+        rot = -row.distance / (mtb ? 0.395 : 0.364)
+      const crank = row.distance * (mtb ? 2.36 : 1.55)
+      for (const sign of [-1, 1]) {
+        const u = sign * (mtb ? 0.63 : 0.647),
+          height = mtb ? 0.395 : 0.357
+        for (let i = 0; i < 7; i++)
+          bicyclePart(0xbac7cd, u, height, 0, 0.63, 0.009, 0.011, rot + (Math.PI * i) / 7)
+        bicyclePart(
+          0xffa41b,
+          u + 0.24 * Math.cos(rot),
+          height + 0.24 * Math.sin(rot),
+          0,
+          0.06,
+          0.085,
+          0.029,
+          rot,
+        )
+        const a = -crank + (sign < 0 ? Math.PI : 0)
+        bicyclePart(
+          0x33404a,
+          -0.13 + 0.09 * Math.cos(a),
+          0.334 + 0.09 * Math.sin(a),
+          sign * 0.129,
+          0.19,
+          0.035,
+          0.038,
+          a,
+        )
+        bicyclePart(
+          0xc9d2d7,
+          -0.13 + 0.179 * Math.cos(a),
+          0.259 + 0.179 * Math.sin(a),
+          sign * 0.175,
+          0.224,
+          0.031,
+          0.13,
+        )
+      }
+      body.copy(pose)
+      ridingFace(humanPart, name, (owner?.seed ?? owner?.id ?? 0) >>> 0, crank, detail)
+      transform.copy(pose)
+      return crank
+    }
+    const truck = name === 'car8',
+      radius = truck ? 0.56 : 0.394,
+      diameter = truck ? 0.682 : 0.482
+    const turn = -row.distance / radius
+    for (const x of truck ? truckAxles : carAxles)
+      for (const side of [-1, 1]) {
+        joint
+          .makeRotationZ(turn)
+          .scale(scale.set(diameter, diameter, row.step / radius + 0.001))
+          .setPosition(x, radius, side * (truck ? 1.537 : 1.153))
+        transform.multiplyMatrices(pose, joint)
+        instance('rims', rimGeo, rimPaint, 2048)
+      }
+    transform.copy(pose)
+    return phase
+  }
+  function legs(bike, phase, pedals = false) {
     for (const sign of [-1, 1]) {
       const f = (bike ? -phase : phase) + (sign < 0 ? Math.PI : 0)
       const x = bike ? -0.13 + 0.179 * Math.cos(f) : 0.255 * Math.sin(f)
@@ -144,13 +229,39 @@ export function vehicles(scene, cameraState, state = {}) {
         transform.multiplyMatrices(pose, joint)
         instance('legs', limbGeo, limbMaterial, 16384)
       }
+      if (pedals) {
+        const off = sign * 0.173
+        bicyclePart(
+          0x273953,
+          (hipX + kneeX) / 2,
+          (hipY + kneeY) / 2,
+          off,
+          Math.hypot(kneeY - hipY, kneeX - hipX) + 0.064,
+          0.156,
+          0.14,
+          Math.atan2(kneeY - hipY, kneeX - hipX),
+        )
+        bicyclePart(
+          0x687987,
+          (x + kneeX) / 2,
+          (y + kneeY) / 2,
+          off,
+          Math.hypot(kneeY - y, kneeX - x) + 0.03,
+          0.114,
+          0.117,
+          Math.atan2(y - kneeY, x - kneeX),
+        )
+        bicyclePart(0x263344, x + 0.04, y - 0.004, off, 0.263, 0.114, 0.142, -0.08 + 0.16 * Math.cos(f))
+        continue
+      }
       segment(hipX, hipY, kneeX, kneeY, 0.156)
       segment(kneeX, kneeY, x, y, 0.129)
       segment(x - 0.071, y, x + 0.156, y, 0.123)
     }
   }
   return {
-    begin() {
+    begin(dt = 1 / 60) {
+      interval = dt
       const spare = previous
       previous = traffic
       traffic = spare
@@ -237,7 +348,16 @@ export function vehicles(scene, cameraState, state = {}) {
         view.d < 365 &&
         Math.hypot(view.x - p.x, view.z - p.z) < Math.min(390, view.d * 1.41 + 42) &&
         human.count < 17800
+      const nearWalk = detailed && view.d < 110
+      const close = view.d < 95 && Math.hypot(view.x - p.x, view.z - p.z) < 140
+      const portrait = view.d < 50 && Math.hypot(view.x - p.x, view.z - p.z) < 79
+      const pedals = bike && close && human.count < 17950
       if (detailed) {
+        let gait
+        if (nearWalk && owner) {
+          gait = strides.get(owner)
+          if (!gait) strides.set(owner, (gait = []))
+        }
         const initial = id || ((Number(name.at(-1)) || 0) + 1) * 121
         const seed = owner ? (owner.walkSeed ??= initial) : initial
         const family =
@@ -257,7 +377,27 @@ export function vehicles(scene, cameraState, state = {}) {
           if (i && !traffic.take(body.elements[12], body.elements[14], p.y + hill, angle, 0.51, 0.56, owner))
             continue
           const idx = style + slot * 37
-          walker(idx, phase + i * 1.34, child, rain, pace, view.d < 110)
+          let swing = phase + i * 1.34,
+            motion = pace
+          if (gait) {
+            const g = (gait[i] = walkCycle(
+              gait[i],
+              body.elements[12],
+              body.elements[14],
+              interval,
+              Math.hypot(body.elements[0], body.elements[1], body.elements[2]),
+              swing,
+              pace,
+            ))
+            swing = g.phase
+            motion = g.motion
+          }
+          walker(idx, swing, child, rain, motion, portrait ? 2 : nearWalk)
+          if (nearWalk) {
+            joint.makeScale(1.02, 1, 0.71).setPosition(0.033, 0.023, -0.026)
+            transform.multiplyMatrices(body, joint)
+            instance('contact', geometries.disc, contactPaint, 1024)
+          }
           if (i && rain) {
             transform.copy(body)
             const gear = 'rain' + (idx % 4)
@@ -265,7 +405,10 @@ export function vehicles(scene, cameraState, state = {}) {
           }
         }
         transform.copy(pose)
-      } else if (accessory !== 'plough' && accessory !== 'sweeper') instance(name, geometries[name], painted)
+      } else if (pedals)
+        instance(name + '-near', bicycleFrame(geometries[name], name === 'fietsMTB'), painted)
+      else if (accessory !== 'plough' && accessory !== 'sweeper')
+        instance(name, geometries[name], /^(car|ic|valley|spr|bus|motor)/.test(name) ? fleetPaint : painted)
       if (view.d < 620) {
         const time = climateUniforms.clockSky.value
         if (person && state.season === 'winter') {
@@ -320,7 +463,9 @@ export function vehicles(scene, cameraState, state = {}) {
           instance('wheels', geometries.axle, limbMaterial, 1024)
         }
       }
-      if ((person && !detailed) || bike) legs(bike, phase)
+      if (pedals || (close && (car || name === 'car8') && owner))
+        phase = wheels(name, bike, owner, p, phase, portrait ? 2 : true)
+      if ((person && !detailed) || bike) legs(bike, phase, pedals)
       const { x: l, y: h, z: w } = dimensions(name)
       const train = /^(ic|spr|valley)/.test(name)
       if (dusk.value > 0.04 && view.d < 1550 && (bike || car || name === 'bus' || name.startsWith('motor'))) {
@@ -367,6 +512,7 @@ export function vehicles(scene, cameraState, state = {}) {
         instance('shade-' + name, geometries[name], silhouette, 192)
         return
       }
+      if (nearWalk) return
       const shadowHeight = train ? 0.38 : p.y + 0.012
       const dx = Math.min(1.3, h * 0.37)
       transform.copy(pose)
@@ -389,6 +535,11 @@ export function vehicles(scene, cameraState, state = {}) {
         }
       for (const mesh of pools.values()) {
         if (!mesh.count) continue
+        if (mesh.instanceColor) {
+          mesh.instanceColor.clearUpdateRanges()
+          mesh.instanceColor.addUpdateRange(0, mesh.count * 3)
+          mesh.instanceColor.needsUpdate = true
+        }
         const buffer = mesh.instanceMatrix
         buffer.clearUpdateRanges()
         buffer.addUpdateRange(0, mesh.count * 16)

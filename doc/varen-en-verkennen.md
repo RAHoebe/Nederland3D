@@ -4,6 +4,8 @@ Open `Nederland3D.html` met de map `live-kaart/` ernaast of gebruik een van de a
 
 ## Pleziervaart
 
+Zoom overdag in op een zeiljacht of motorboot. Het kielzog verkort bij oevers en eilanden. De kaart kan het effect overslaan op smalle verbindingen waar de beschikbare ruimte onzeker is. Bekijk het [voorbeeld op het IJsselmeer](beeld-en-beweging.md#boeggolven-en-kielzog).
+
 Zoek in **Verkennen** naar **Waddenzee**, **IJsselmeer**, **Biesbosch**, **Markermeer**, **Kagerplassen**, **Veerse Meer** of **Veluwemeer**. Kies overdag lente, zomer of herfst. Zet bij **Instellingen → Kaartlagen** zowel **Scheepvaart** als **Pleziervaart** aan. In de winter, bij nacht, storm en onweer blijft de nieuwe vloot weg.
 
 De kaart gebruikt 38.244 korte vaartrajecten in 7.032 kaartcellen. Daarvan zijn er 21.844 voor zeiljachten en 16.400 voor motorbootjes. Het zijn illustratieve bewegingen. De aantallen geven geen actuele verkeersdrukte weer. De generator selecteert ruimte op het water met behulp van de [BRTN-vaarwegen van Rijkswaterstaat](https://services-eu1.arcgis.com/4D1GBrbE6xp1T4YG/ArcGIS/rest/services/NWP_Basisrecreatietoervaartnetwerk/FeatureServer/112), vaargeulen, zeilverenigingen, havens, verhuurpunten en toegangsgegevens van [OpenStreetMap](https://www.openstreetmap.org/copyright). De oevercontrole omvat ook eilanden. Geregistreerde toegangsverboden en beperkingen voor vaartuigen worden per traject getoetst.

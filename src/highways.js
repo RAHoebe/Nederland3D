@@ -1,3 +1,4 @@
+import { roadFinish } from './wegdek.js'
 import { landscapeMaterial } from './seasons.js'
 import { roadAngle, roadPoint } from './vertakkingen.js'
 import { local } from './figures.js'
@@ -101,6 +102,7 @@ export function drawHighways(key, group, distant) {
   const sections = pieces.get(key)
   if (!sections) return
   const xyz = [],
+    uv = [],
     rgb = [],
     indices = [],
     color = new T.Color(),
@@ -156,6 +158,7 @@ export function drawHighways(key, group, distant) {
       const { off, cut, left } = section(r, d)
       const h = motorHeight(r, d)
       return {
+        d,
         x: p.x,
         z: p.z,
         y: elevationAt(p.x, p.z) + 0.23 + h,
@@ -187,6 +190,8 @@ export function drawHighways(key, group, distant) {
               const t = q.off + (side ? right : left) + (boundary ? (q.left ? 1 : -1) * q.cut : 0)
               xyz.push(q.x - q.s * t, q.y + (side ? other : y), q.z + q.c * t)
               rgb.push(color.r, color.g, color.b)
+              const asphalt = left === -w && right === w && y === 0
+              uv.push(asphalt ? -1 - q.d : 0, t - q.off + (lanes % 2 ? 0 : laneWidth / 2))
             }
           indices.push(index, index + 1, index + 2, index + 2, index + 1, index + 3)
         }
@@ -229,13 +234,20 @@ export function drawHighways(key, group, distant) {
   }
   if (!indices.length) return
   const geometry = new T.BufferGeometry()
+  geometry.setAttribute('walkUV', new T.Float32BufferAttribute(uv, 2))
   geometry.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
   geometry.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
   const mesh = new T.Mesh(
     geometry,
-    landscapeMaterial(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), false, 'route'),
+    roadFinish(
+      landscapeMaterial(
+        new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+        false,
+        'route',
+      ),
+    ),
   )
   mesh.receiveShadow = true
   mesh.castShadow = sections.some(([r]) => r.deck)

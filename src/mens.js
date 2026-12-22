@@ -1,5 +1,6 @@
 // Local +X is the direction of travel. Angles start with a hanging limb.
 // A two-link knee keeps the shoe on the ground during the support phase.
+import { footStep } from './pasritme.js'
 const complexions = [0xf1b181, 0xb46d43, 0xf3bf99, 0x865235, 0xd78d5a]
 const hairColors = [0x563120, 0x211c1c, 0x854329, 0xe3ad62, 0x6e5542, 0x43332a]
 export const shirts = [0xdd5146, 0x16748c, 0xee8a3c, 0x738a4c, 0xaf4266, 0x6168ae, 0xe9b327, 0x168276]
@@ -35,10 +36,16 @@ export function face(emit, index, skin, base, pony, detail, phase = 0) {
   }
   if (detail) {
     for (const side of [-1, 1]) {
-      emit(0x302a29, 0.208, base + 0.845, side * 0.063, 0.031, 0.042, 0.034)
-      emit(skin, 0.031, base + 0.796, 0.16 * side, 0.073, 0.092, 0.057)
+      if (detail === 2) {
+        emit(0xfff6e8, 0.203, base + 0.843, side * 0.063, 0.024, 0.044, 0.054)
+        emit(0x30272a, 0.215, base + 0.841, side * 0.06, 0.017, 0.036, 0.032)
+        emit(0xfffdf5, 0.224, base + 0.848, side * 0.056, 0.008, 0.01, 0.009)
+        emit(hair, 0.203, base + 0.884, side * 0.063, 0.025, 0.014, 0.066)
+        emit(hair, 0.112, base + 0.931, side * 0.119, 0.125, 0.09, 0.078, -0.36)
+      } else emit(0x302a29, 0.208, base + 0.845, side * 0.063, 0.031, 0.042, 0.034)
+      if (detail !== 'simple') emit(skin, 0.031, base + 0.796, 0.16 * side, 0.073, 0.092, 0.057)
     }
-    emit(skin, 0.216, base + 0.802, 0, 0.058, 0.063, 0.052)
+    if (detail !== 'simple') emit(skin, 0.216, base + 0.802, 0, 0.058, 0.063, 0.052)
     emit(0x924637, 0.21, base + 0.748, 0, 0.018, 0.02, 0.068)
   }
 }
@@ -74,6 +81,11 @@ export function figure(emit, index, opt = {}) {
     detail,
     phase,
   )
+  if (detail === 2) {
+    emit(0xece7d7, 0.032 + lean * 0.38, h + 0.58, 0, 0.24, 0.069, 0.25)
+    emit(0x3e302b, 0, h + 0.075, 0, 0.329, 0.065, 0.427)
+    for (const k of [-1, 1]) emit(shirt, 0.019 + lean * 0.47, h + 0.47, k * 0.221, 0.185, 0.206, 0.154, -lean)
+  }
   if (opt.pack) emit(0x475465, -0.202, h + 0.34, 0, 0.175, 0.397, 0.318)
   for (const s of [-1, 1]) {
     const swing = phase + (s < 0 ? Math.PI : 0)
@@ -92,8 +104,8 @@ export function figure(emit, index, opt = {}) {
           i % 3 ? 0xe9e5d7 : 0x71442b,
           s,
           h,
-          0.31 * stride * Math.sin(swing),
-          0.135 * stride * Math.max(0, Math.cos(swing)),
+          0.31 * stride * footStep(swing),
+          0.135 * stride * Math.max(0, Math.cos(swing)) ** 2,
         )
     }
     let up = arms

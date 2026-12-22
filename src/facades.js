@@ -2,6 +2,21 @@ import * as T from 'three'
 export const dusk = { value: 0 }
 
 // All coordinates are in metres. fwidth fades the fine mortar pattern at distance.
+// Use object-space coordinates, so the courses stay aligned when the camera moves.
+// Thin joints disappear before the pattern becomes smaller than a pixel.
+export const tileCourses = `
+float tilesAt(vec2 metres, float pixel, float clay) {
+  vec2 grid=metres/mix(vec2(.38,.31),vec2(.31,.36),clay);
+  grid.x+=.5*mod(floor(grid.y),2.);
+  vec2 f=fract(grid);
+  vec3 q=fract(floor(grid).xyx*vec3(.1031,.1030,.0973));
+  q+=dot(q,q.yzx+33.33);
+  float tile=fract((q.x+q.y)*q.z);
+  float seam=.96+.16*tile-.29*smoothstep(.71,1.,f.y)+.07*smoothstep(.8,1.,f.x);
+  seam+=clay*.092*cos(6.283*f.x);
+  return mix(1.,seam,1.-smoothstep(.032,.122,pixel));
+}`
+
 const surfaceGLSL = `
 float randomCell(vec2 p) {
   vec3 q = fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -148,12 +163,23 @@ export function finishArchitecture(shader) {
     fields +
     '\n' +
     surfaceGLSL +
+    tileCourses +
     shader.fragmentShader
       .replace(
         '#include <color_fragment>',
         `
       #include <color_fragment>
-      if(finishKind>.5){
+      if(finishKind< -1.5){
+        vec3 axis=abs(normalize(cross(dFdx(worldPoint),dFdy(worldPoint))));
+        if(axis.y>.2&&axis.y<.995){
+          vec2 uv=vec2(axis.x>axis.z?worldPoint.z:worldPoint.x,worldPoint.y/max(.12,length(axis.xz)));
+          float pixel=max(length(dFdx(uv)),length(dFdy(uv)));
+          diffuseColor.rgb*=tilesAt(uv,pixel,step(diffuseColor.g*1.65,diffuseColor.r));
+        }
+      }else if(abs(intensity-.46)<.001||abs(intensity-.62)<.001){
+        float nearGlass=1.-smoothstep(42.,130.,distance(cameraPosition,worldPoint));
+        diffuseColor.rgb+=vec3(.014,.036,.053)*nearGlass*(1.-dusk)*(.6+.4*sin(worldPoint.y*2.15));
+      }else if(finishKind>.5){
         vec2 uv=vec2(worldPoint.x+worldPoint.z,worldPoint.y);
         vec3 axis=abs(normalize(cross(dFdx(worldPoint),dFdy(worldPoint))));
         uv.x=axis.x>axis.z?worldPoint.z:worldPoint.x;

@@ -41,6 +41,7 @@ import busWays from '../data/buswegen.json'
 import inventory from '../data/amersfoort-gebouwen.json'
 import { gunzipSync, strFromU8 } from 'fflate'
 import { skyDome, grain } from './environment.js'
+import { surfaceDetail } from './afwerking.js'
 import { matte } from './geometry.js'
 import { buildWorld } from './world.js'
 import { motion } from './motion.js'
@@ -1151,6 +1152,8 @@ function start() {
   landscapeMaterial(grain(matte) || matte, false)
   landscapeMaterial(painted, false)
   landscapeMaterial(roofPaint, false, 'roof')
+  surfaceDetail(matte)
+  surfaceDetail(roofPaint, true)
   const updateScenery = scenery(scene, state)
   loadParkDetails(readPacked('parkdetails'))
   loadRelief(el('relief'))

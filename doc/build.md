@@ -2,9 +2,11 @@
 
 Om de kaart alleen te bekijken kun je na een clone direct `Nederland3D.html` openen in Chrome of Edge met WebGL 2. Houd de map `live-kaart/` ernaast. Voor het wijzigen van broncode en het maken van de vier distributieversies volg je de stappen hieronder.
 
+Voor de overstap naar een andere computer staan de [startopdracht en uitleg over de downloads](verder-werken.md) klaar. Controleer eerst of je de projectmap met `package.json` hebt geopend. De benodigde npm-pakketten worden op de nieuwe computer geïnstalleerd.
+
 ## Eerste keer
 
-Gebruik Git en Node.js 24 met npm. De releaseworkflow gebruikt Node.js 24.21.0. Op de ontwikkelcomputer is ook 24.24.0 getest. Houd enkele GB vrije schijfruimte over voor de twee grote zelfstandige bestanden en de simulatiemap.
+Gebruik Node.js 24 met npm en voor een clone ook Git. De releaseworkflow gebruikt Node.js 24.21.0. Op de ontwikkelcomputer is ook 24.24.0 getest. Houd enkele GB vrije schijfruimte over voor de twee grote zelfstandige bestanden en de simulatiemap.
 
 ```powershell
 git clone https://github.com/RAHoebe/Nederland3D.git
@@ -14,15 +16,16 @@ npm --version
 npm ci
 ```
 
-Werk je al in een clone, ga dan naar de map met `package.json` en sla het klonen over. Herhaal `npm ci` bij een gewijzigde lockfile. Op Windows kun je `npm.cmd` gebruiken als PowerShell het uitvoeren van `npm.ps1` blokkeert.
+Werk je al in een clone of in een uitgepakte bron-zip, open dan de map met `package.json` en sla de eerste twee opdrachten over. Herhaal `npm ci` bij een gewijzigde lockfile. Op Windows kun je `npm.cmd` gebruiken als PowerShell het uitvoeren van `npm.ps1` blokkeert.
 
 ## Na een wijziging
 
 ```powershell
 npm run build
 npm test
-git diff --check
 ```
+
+Voer in een Git-clone ook `git diff --check` uit. Als de zip geen `.git` bevat, zijn de build en de tests hetzelfde.
 
 De build vernieuwt eerst de [landelijke kaartcijfers](kastelen-en-kaartcijfers.md#statistieken) in `data/statistieken.json`. Vervolgens bundelt de build de broncode, verdeelt de landelijke kaartgegevens over kleinere pakketten en voert de kaartcontrole uit. De benodigde gegevens zitten in de repository. Voor deze stap zijn geen Garmin-account, NS-sleutel, Python-extractie of draaiende webserver nodig. Voer de tests na de build uit omdat een deel de gegenereerde bestanden met de bron vergelijkt.
 
@@ -41,6 +44,8 @@ De map `kaart/` is invoer voor de build. Bewerk broncode in `src/` en de extensi
 2. Probeer **Beeld en licht → WebGL en scherpte**. Controleer de werkelijk gebruikte resolutie en test het herladen na een wijziging van anti-aliasing.
 3. Controleer beide simulaties zonder netwerk. De tabbladen **Livebronnen** en **Garmin en NS** horen alleen in de twee liveversies.
 4. Laad voor de livecontrole in Chrome op `chrome://extensions` de map `browser-extensie/` als uitgepakte extensie. Sta toegang tot bestands-URL’s toe. Klik na een wijziging in de extensie op het herlaadpijltje bij Nederland3D en vernieuw daarna de kaart. Controleer **Livebronnen → Wegwerk en incidenten** en de tijd van de meting.
+
+Controleer ook de [nieuwe 3D-details en bewegingen](beeld-en-beweging.md). Voor een snelle deelcontrole na de build kun je `node --test tests/renderdetail.mjs tests/extra-rendering.mjs` gebruiken. De volledige tests blijven onderdeel van de oplevering.
 
 ## Problemen opsporen
 

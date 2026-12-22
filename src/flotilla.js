@@ -1,3 +1,4 @@
+import { wakes, wakeRadius } from './kielzog.js'
 import blockedSections from '../data/vaartfilter.json' with { type: 'json' }
 import recreational from '../data/pleziervaart.json' with { type: 'json' }
 export const waterwaysAt = (key) => recreational[key]
@@ -130,7 +131,6 @@ function hull(type, far = false) {
     for (const s of [-1, 1])
       for (const x of [-2.96, -1.08]) b.box(0xf4eee2, x, 1.57, s * 0.88, 0.06, 1.27, 0.06)
   }
-  for (const s of [-1, 1]) b.box(0xc8eeea, -L * 0.66, 0.075, s * W * 0.53, L * 0.76, 0.024, 0.17, -s * 0.29)
   for (const { type, matrices, colors } of b.items.values()) {
     for (let i = 0; i < matrices.length; i += 16) {
       const shape = geometries[type],
@@ -165,7 +165,7 @@ export function pleasurePose(row, time) {
     angle: angle + turn + (side < 0 ? Math.PI : 0),
   }
 }
-export function fleet(data, models, key) {
+export function fleet(data, models, key, water = []) {
   const kinds = Array.from({ length: 5 }, () => [])
   // New tiles contain complete water-tested circuits, including tidal
   // channels that have no buildings, roads or inland bank layer.
@@ -194,7 +194,7 @@ export function fleet(data, models, key) {
   }
   const group = new T.Group(),
     matrix = new T.Object3D()
-  let pools
+  let pools, foam
   if (!kinds.some((k) => k.length)) return
   models.push({
     group,
@@ -214,6 +214,8 @@ export function fleet(data, models, key) {
         return mesh
       })
       const range = Math.max(254, view.d * 1.52)
+      const close = view.d < 570
+      foam?.begin(t)
       for (const [id, pool] of pools.entries()) {
         if (!pool) continue
         // Hysteresis keeps passengers stable at the detail threshold.
@@ -248,9 +250,24 @@ export function fleet(data, models, key) {
           matrix.scale.set(...size).multiplyScalar(f)
           matrix.updateMatrix()
           pool.setMatrixAt(pool.count++, matrix.matrix)
+          if (close && f > 0.75 && Math.hypot(view.x - x, view.z - z) < 530) {
+            const length = (id < 3 ? 9.3 : 6.7) * size[0] * f
+            const radius = wakeRadius(row, x, z, water)
+            if (radius > length * 0.31) {
+              if (!foam) {
+                foam = wakes(
+                  group,
+                  kinds.reduce((s, kind) => s + kind.length, 0),
+                )
+                foam.begin(t)
+              }
+              foam.place(x, matrix.position.y, z, angle, length, radius)
+            }
+          }
         }
         pool.instanceMatrix.needsUpdate = true
       }
+      foam?.end()
     },
   })
 }

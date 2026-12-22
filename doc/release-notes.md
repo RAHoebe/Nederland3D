@@ -2,6 +2,32 @@
 
 [Demo](https://rahoebe.github.io/Nederland3D/) · [Downloads](https://github.com/RAHoebe/Nederland3D/releases) · [Handleiding en bronnen](handleiding.md)
 
+## 1.13.0
+
+### Van dichtbij op de kaart
+
+- Bij [Antilopen in Leusden](https://rahoebe.github.io/Nederland3D/#view=52.1308653,5.4127139,17.4,-12,24,1.5,42&light=day&season=summer) volgen de bal en de polsen hetzelfde vangpunt. De spelers vangen met twee handen, draaien met de bal voor hun borst en passen door of schieten op de korf.
+- Fietsers, mountainbikers, wandelaars en sporters kregen meer gezichts- en kledingdetails. De paslengte volgt de afgelegde afstand. Bewegende schaduwen onder de voeten verbinden de figuren met het veld.
+- De spaken, pedalen en schoenen van fietsers bewegen mee. De velgen van gesimuleerde auto's en vrachtwagens draaien en stoppen met het voertuig.
+- [Treinwagons](https://rahoebe.github.io/Nederland3D/#view=52.1534787,5.3639107,50,-51,22,3,42&light=day&season=summer) draaien geleidelijker in bochten. De positie op de spoorlijn blijft behouden. Lak en glas reageren op het licht. De ramen van gebouwen en de voorruit van de trein hebben een subtieler lichtverloop.
+- Daken en gevels tonen van dichtbij leien, dakpannen, voegen en baksteen. Het wegdek heeft korrel, naden en slijtsporen in de rijrichting. Bomen variëren in kroonvorm, breedte en tint.
+- [Pleziervaart op het IJsselmeer](https://rahoebe.github.io/Nederland3D/#view=52.7350100,5.3311600,146,68,34,2,42&light=day&season=summer) heeft boeggolven en kielzog. Het schuim wordt begrensd door de beschikbare ruimte tot oevers en eilandjes. Zonder bruikbare watergeometrie kan het wegblijven.
+
+### Op een andere computer verder
+
+De repository bevat een vernieuwde [AGENTS.md](../AGENTS.md), een [startopdracht voor ChatGPT en Codex](verder-werken.md#startopdracht-voor-een-nieuwe-chat), [bouwinstructies](build.md) en [visuele voorbeelden](beeld-en-beweging.md). De broncode en de voorbereide kaartgegevens zijn beschikbaar via een clone of de [bron-zip van deze versie](https://github.com/RAHoebe/Nederland3D/archive/refs/tags/v1.13.0.zip). Open na het uitpakken de map met `package.json`. Voor een gewone build zijn Node.js 24 en npm voldoende.
+
+### Kaart gebruiken
+
+| Gebruik | Zip om volledig uit te pakken | Eén zelfstandig bestand |
+| --- | --- | --- |
+| Lokale kaart met optionele livegegevens | `Nederland3D-lokaal-v1.13.0.zip` | `Nederland3D-offline.html` |
+| Simulatie zonder extensie of Garmin | `Nederland3D-sim-v1.13.0.zip` | `Nederland3D-sim-offline.html` |
+
+De lokale zip bevat nu ook de projectafspraken en de overdrachtshandleiding. De browserextensie blijft op versie 1.6.4. De standaardinstellingen voor renderschaal en schaduwresolutie zijn behouden.
+
+[Online simulatie](https://rahoebe.github.io/Nederland3D/) · [Handleiding](handleiding.md)
+
 ## 1.12.0
 
 Verken [Kasteel Doorwerth](https://rahoebe.github.io/Nederland3D/#view=51.9667528,5.7882421,207,-21,34,5,42&light=day&season=summer), vaar mee over het [IJsselmeer](https://rahoebe.github.io/Nederland3D/#view=52.7988908,5.4038932,1030,28,30,3,42&light=day&season=summer) of bekijk het [Eemplein vanaf de rotonde](https://rahoebe.github.io/Nederland3D/#view=52.1587983,5.3812972,84,-58,17,4,42&light=day&season=spring). Open **Instellingen → Statistieken** om te ontdekken hoeveel gebouwen, straten en andere objecten de kaart bevat.

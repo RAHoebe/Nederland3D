@@ -351,6 +351,7 @@ export function yearScenes(scene) {
     tiles = []
   return (visible, view, state, t) => {
     b.clear()
+    b.portrait = view.d < 50 ? view : null
     if (!state.climate || view.d > 1550) {
       b.finish()
       return
