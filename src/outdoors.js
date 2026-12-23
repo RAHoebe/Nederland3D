@@ -1,6 +1,7 @@
 import { keepClear } from './sport.js'
 import { quietCoast, nearEntrance } from './coast.js'
-import { swingSet } from './rides.js'
+import { playArea } from './speelplek.js'
+export { playArea }
 import { fit } from './cartoon.js'
 import * as T from 'three'
 import { generator, Batch } from './geometry.js'
@@ -30,21 +31,6 @@ export function localSurfaces(g = []) {
     shades[name],
     name === 'wood' ? 12 : name === 'scrub' ? 12.2 : name === 'fairway' ? 13 : name === 'bunker' ? 14.8 : 14,
   ])
-}
-export function playArea(b, x, z, r, wildlife) {
-  const pole = (u, v) => b.box(0x946133, x + u, 1.1, z + v, 0.111, 2.1, 0.111)
-  const size = Math.max(2.4, Math.min(11, r * 1.35))
-  b.add('disc', 0xe8c683, x, 0.137, z, size, 0.05, size)
-  for (const i of [-0.6, 0.6]) for (const j of [-0.6, 0.6]) pole(i, j)
-  b.box(0xd69539, x, 1.34, z, 1.46, 0.17, 1.46)
-  b.add('cap', 0xb44635, x, 2.42, z, 1.89, 0.76, 1.89)
-  for (let i = 0; i < 4; i++) b.box(0xe4c89d, x - 0.64, 0.39 + i * 0.26, z, 0.11, 0.08, 1.13)
-  b.box(0x2698b1, x + 1.49, 0.77, z, 2.27, 0.1, 0.79, 0, undefined, -0.56)
-  if (r > 4) {
-    for (const i of [-1, 1]) pole(-2.5, i * 1.32)
-    b.box(0x5d5644, x - 2.5, 2.14, z, 0.18, 0.18, 2.96)
-    swingSet(x, z, wildlife)
-  }
 }
 function farm(b, x, z, r, wildlife) {
   if (r < 1.6) return

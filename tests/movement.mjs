@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Path, loadModels } from '../src/geometry.js'
 import { busNetwork } from '../src/buses.js'
-import { readNSKey, valleyTrips } from '../src/sources.js'
+import { readNSKey } from '../src/sources.js'
 import { vessels, aircraft } from '../src/radar.js'
 import { vehicles } from '../src/vehicles.js'
 import { Group, Matrix4 } from 'three'
@@ -12,35 +12,12 @@ import { streetLife } from '../src/streetlife.js'
 const json = (file) => JSON.parse(readFileSync(new URL('../' + file, import.meta.url)))
 const data = json('data/amersfoort.json')
 const lines = json('data/buslijnen.json')
-test('Read only the NS entry and distinguish short workings from Ede via Barneveld', () => {
+test('Read only the NS entry', () => {
   assert.equal(
     readNSKey('[OTHER]\nAPI key: unused\n[NS]\nAPI key: sample\n[MORE]\nAPI key: unused'),
     'sample',
   )
   assert.equal(readNSKey('[OTHER]\nAPI key: sample'), '')
-  const board = (number, minute, direction, cancelled = false) => ({
-    product: { lineNumber: 'RS34', operatorCode: 'RRReis K', number },
-    plannedDateTime: '2026-12-17T13:' + minute + ':00+01:00',
-    direction,
-    cancelled,
-  })
-  const trips = valleyTrips([
-    [
-      board('35345', 10, 'Ede-Wageningen'),
-      board('35445', 25, 'Barneveld Zuid'),
-      board('35347', 40, 'Ede-Wageningen'),
-    ],
-    [board('35345', 15), board('35445', 31), board('35347', 45, null, true)],
-    [],
-    [],
-  ])
-  assert.deepEqual(
-    trips.map((t) => [t.id, t.route, t.end - t.start]),
-    [
-      ['35345', 'Ede-Wageningen', 300000],
-      ['35445', 'Barneveld Zuid', 360000],
-    ],
-  )
 })
 
 test('Bus follows a real bend across refreshes without reversing or snapping to a fix', () => {
@@ -176,16 +153,33 @@ test('Bus lanes and pedestrian streets remain clear of simulated cars', () => {
   const targets = new Map()
   const state = { car: true, people: true }
   let cars = 0,
+    oncoming = 0,
     walkers = 0
+  loadModels(json('models/modellen.json'))
+  const renderer = vehicles(new Group(), () => ({ x: 750, z: 0, d: 400 }), state)
   const step = streetLife(
     street,
     state,
     {
-      place(name, p) {
+      ...renderer,
+      place(name, p, ...args) {
+        if (renderer.place(name, p, ...args) === false) return false
         if (name.startsWith('car')) {
           cars++
-          assert(Math.abs(p.z) < 2)
-          assert(Math.abs(p.x - targets.get('bus').x) > 8.95)
+          const bus = targets.get('bus')
+          const gap = Math.abs(p.x - bus.x)
+          // Both directions are now populated. A car following a bus needs a
+          // longitudinal gap. A passing oncoming car needs lateral clearance.
+          if (Math.cos(p.angle) > 0) {
+            assert(p.z > 0 && p.z < 2)
+            assert(gap > 8.95)
+          } else {
+            assert(p.z < 0 && p.z > (gap < 45 ? -2.85 : -2))
+            if (gap < 8.95) {
+              assert(bus.z - p.z > 3.3)
+              oncoming++
+            }
+          }
         }
         if (name.startsWith('wandelaar')) {
           walkers++
@@ -198,10 +192,14 @@ test('Bus lanes and pedestrian streets remain clear of simulated cars', () => {
   )
   for (let i = 0; i < 600; i++) {
     targets.clear()
-    targets.set('bus', { kind: 'bus', x: 2.5 * i, z: 1, angle: 0 })
+    targets.set('bus', { kind: 'bus', x: 2.5 * i, z: 1, angle: 0, y: 0.18, busId: 'bus', speed: 25 })
+    renderer.begin(0.1)
+    renderer.place('bus', targets.get('bus'), 0)
     step(0.1, i * 0.1, Date.now())
+    renderer.end()
   }
   assert(cars > 0)
+  assert(oncoming > 0)
   state.car = false
   const walk = streetLife(
     street,

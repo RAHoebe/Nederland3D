@@ -66,7 +66,7 @@ export function figure(emit, index, opt = {}) {
   } = opt
   const skin = complexions[i % 5],
     shirt = opt.shirt ?? shirts[i % 8],
-    pants = i % 2 ? 0x243b59 : 0x343646
+    pants = opt.pants ?? (i % 2 ? 0x243b59 : 0x343646)
   const h = sit ? 0.074 : 0.833 - 0.4 * bend - 0.048 * stride * Math.abs(Math.sin(phase))
   const pony = i % 6 === 1 || i % 6 === 5
   emit(pants, 0, h, 0, 0.332, 0.231, 0.394)
@@ -86,6 +86,11 @@ export function figure(emit, index, opt = {}) {
     emit(0x3e302b, 0, h + 0.075, 0, 0.329, 0.065, 0.427)
     for (const k of [-1, 1]) emit(shirt, 0.019 + lean * 0.47, h + 0.47, k * 0.221, 0.185, 0.206, 0.154, -lean)
   }
+  if (opt.stripe) {
+    emit(0xe4dbba, 0.016, h + 0.38, 0, 0.336, 0.086, 0.435, -0.056)
+    emit(0x243553, 0.018, h + 0.31, 0, 0.334, 0.043, 0.426, -0.056)
+  }
+  if (opt.jacket) emit(0xe2dfd2, 0.176, h + 0.32, 0, 0.027, 0.51, 0.033, -0.056)
   if (opt.pack) emit(0x475465, -0.202, h + 0.34, 0, 0.175, 0.397, 0.318)
   for (const s of [-1, 1]) {
     const swing = phase + (s < 0 ? Math.PI : 0)

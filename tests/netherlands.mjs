@@ -130,7 +130,17 @@ test('Cartoon and terrain have independent scales and route labels are off by de
     controls.find((s) => s.includes('id="yearSlider"')),
     /min="0" max="10000".*aria-label="Door het jaar bladeren"/,
   )
-  const sliders = controls.filter((s) => !/id="(gProgress|yearSlider)"/.test(s))
+  assert.match(
+    controls.find((s) => s.includes('id="period"')),
+    /min="1832" max="2026" step="1" value="2026"/,
+  )
+  assert.match(html, /id="earlier"/)
+  assert.match(html, /id="laterYear"/)
+  assert.deepEqual(
+    Array.from(html.matchAll(/data-period="(\d+)"/g), (m) => Number(m[1])),
+    [1832, 1900, 1950, 2026],
+  )
+  const sliders = controls.filter((s) => !/id="(gProgress|yearSlider|period)"/.test(s))
   assert.equal(sliders.length, 2)
   assert.match(sliders[0], /id="cartoon".*min="1" max="4".*value="1"/)
   assert.match(sliders[1], /id="heightScale".*min="1" max="4".*value="1"/)

@@ -289,11 +289,15 @@ export function landmarks(scene) {
   k.box(0x358e9d, 0, 0.088, 0, 18, 0.04, 26)
 
   k.finish(gate)
+  city.finish(scene)
+  const platform = new T.Group()
+  scene.add(platform)
+  const stop = new Batch()
   // Small platforms at Hoevelaken.
   for (const z of [-1394, -1380]) {
-    city.box(cream, 4825, 0.78, z, 160, 1.35, 5, 0.115)
-    city.box(steel, 4825, 5, z, 28, 0.54, 4.8, 0.115)
-    for (const x of [-10, 10]) city.box(steel, 4825 + x, 3, z + x * 0.115, 0.32, 4, 0.32)
+    stop.box(cream, 4825, 0.78, z, 160, 1.35, 5, 0.115)
+    stop.box(steel, 4825, 5, z, 28, 0.54, 4.8, 0.115)
+    for (const x of [-10, 10]) stop.box(steel, 4825 + x, 3, z + x * 0.115, 0.32, 4, 0.32)
   }
   const sign = new T.Group()
   sign.position.set(2495, 8.15, -1746)
@@ -307,11 +311,16 @@ export function landmarks(scene) {
   gantry.finish(sign)
   for (let i = 0; i < 5; i++) {
     const x = 4822 + i * 9
-    city.box(steel, x, 2.4, -1394 + i, 0.18, 4, 0.18)
-    city.box(0xffaf3c, x, 1.6, -1395 + i, 3, 0.34, 0.8)
+    stop.box(steel, x, 2.4, -1394 + i, 0.18, 4, 0.18)
+    stop.box(0xffaf3c, x, 1.6, -1395 + i, 3, 0.34, 0.8)
   }
-  board(scene, 'Hoevelaken', 4811, 4.1, -1396, 13, 2.3)
-  city.finish(scene)
+  board(platform, 'Hoevelaken', 4811, 4.1, -1396, 13, 2.3)
+  stop.finish(platform)
+  return (year = 2026) => {
+    station.visible = year >= 1997
+    platform.visible = year >= 2012
+    sign.visible = year >= 1962
+  }
 }
 function dressStation(b, station, board) {
   const rand = generator(217)

@@ -1,3 +1,4 @@
+import { shopWindow, supermarket } from './etalage.js'
 import campus from '../data/schoolpleinen.json' with { type: 'json' }
 import breaks from '../data/schoolvakanties.json' with { type: 'json' }
 import { local, person } from './figures.js'
@@ -38,7 +39,7 @@ export function frontage(entry, footprints) {
     best = 15
   for (const [, r] of footprints) {
     if (r.length < 3 || Math.hypot(x - r[0][0], z - r[0][1]) > 240) continue
-    if (!r.some(([X, Z]) => Math.hypot(X - x, Z - z) < 39)) continue
+    // A supermarket can be halfway along a long wall, far from both corners.
     let dir = 0
     for (let j = 0; j < r.length; j++) {
       const [u, v] = r[j],
@@ -122,18 +123,14 @@ export function schoolBuildings(key, part, footprints = []) {
       s = Math.sin(a)
     const pos = (u, w) => [x + c * u - s * w, z + s * u + c * w]
     const w = Math.min(market ? 12 : 8.6, Math.max(3.2, length))
-    const color = market
-      ? /albert heijn|aldi|dirk van den broek/i.test(name)
-        ? 0x207cbb
-        : /jumbo|lidl/i.test(name)
-          ? 0xf0af23
-          : /dirk|spar|vomar/i.test(name)
-            ? 0xb43637
-            : colors.markt
-      : colors[kind]
-    const caption = market ? name || 'Supermarkt' : types[kind]
+    const color = colors[kind]
+    const caption = types[kind]
     if (!taken.some((p) => Math.hypot(p[0] - x, p[1] - z) < 4)) {
-      taken.push(entry)
+      taken.push([x, z])
+      if (market) {
+        shopWindow(tile, x, z, a, w, 'winkel', supermarket(name))
+        continue
+      }
       // A projecting canopy and a glazed entrance against the existing building.
       f(0xebe4cc, 0, 1.42, -0.22, w, 2.85, 0.98)
       f(0x254556, 0, 1.39, 0.24, w - 0.26, 2.54, 0.18)
@@ -158,36 +155,16 @@ export function schoolBuildings(key, part, footprints = []) {
         '#' + color.toString(16).padStart(6, '0'),
         color === 0xf0af23 ? '#203333' : '#fff',
       )
-      if (market) {
-        for (const side of [-1, 1]) {
-          f(color, side * w * 0.32, 0.79, 0.448, w * 0.26, 0.225, 0.056)
-          for (let j = 0; j < 4; j++)
-            f(0xd7e9ed, side * (w * 0.205 + j * w * 0.062), 2.58, 0.58, w * 0.061, 0.06, 1.07)
-        }
-        if (w >= 6) {
-          for (let i = 0; i < 4; i++) {
-            const u = i * 0.296 - w * 0.395
-            f(0x748685, u, 0.62, 1.03, 0.82, 0.39, 0.61)
-            for (let j = 0; j < 3; j++) f(0xc9d2d0, u, 0.52 + j * 0.136, 1.35, 0.86, 0.036, 0.034)
-            f(color, u - 0.38, 0.91, 1.07, 0.078, 0.073, 0.68)
-            for (const q of [-1, 1]) {
-              f(0x384049, u + q * 0.219, 0.124, 1.27, 0.17, 0.22, 0.115)
-              f(0x909795, u + q * 0.22, 0.31, 1.27, 0.044, 0.32, 0.052)
-            }
-          }
-        }
-      } else {
-        for (let j = -2; j <= 2; j++)
-          f(
-            [0xe27e35, 0x259584, 0xf6bf2c, 0x5987c4, 0xc75356][j + 2],
-            j * w * 0.196,
-            2.86,
-            1.641,
-            w * 0.194,
-            0.236,
-            0.043,
-          )
-      }
+      for (let j = -2; j <= 2; j++)
+        f(
+          [0xe27e35, 0x259584, 0xf6bf2c, 0x5987c4, 0xc75356][j + 2],
+          j * w * 0.196,
+          2.86,
+          1.641,
+          w * 0.194,
+          0.236,
+          0.043,
+        )
     }
     if (!site.length || market) continue
     const [u, v, r] = site,

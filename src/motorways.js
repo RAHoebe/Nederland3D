@@ -1,3 +1,4 @@
+import { futureRoad } from './tijdreis.js'
 import { motorwayDiversions } from './omleiding.js'
 import { planJunctions, selectTurn, roadPoint, turnArc, arcPoint } from './vertakkingen.js'
 import { centre, shift, lanePosition, throughLane } from './lanes.js'
@@ -209,7 +210,7 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
       last = state.ndw
       find = observations(last)
     }
-    if (!state.car || d > 3800) return
+    if (!state.car || d > 3800 || state.period?.year < 1937) return
     const sites = state.roadAlerts?.sites
     if (sites !== lastSites) {
       lastSites = sites
@@ -246,6 +247,16 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
       if (!lanes.has(k)) lanes.set(k, [])
       lanes.get(k).push(c)
     }
+    // Buses are positioned by the OV feed. Reserve the corresponding lane
+    // including across a road boundary, without advancing the bus a second time.
+    const coaches = new Map()
+    for (const bus of targets.values()) {
+      if (!bus.onMotorway || !bus.busLane) continue
+      const { seed, lane, d } = bus.busLane
+      const key = seed + ':' + lane
+      if (!coaches.has(key)) coaches.set(key, [])
+      coaches.get(key).push({ d, speed: bus.speed || 0, color: 8, bus: true })
+    }
     // Make space for a joining stream before the taper. Move a through
     // vehicle left only when the adjacent lane has a safe gap in both
     // directions. Reserve that gap immediately for the rest of the frame.
@@ -276,6 +287,7 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
     // Reserve the gap in the new lane before steering. The existing lateral
     // interpolation keeps the car on a continuous path through the merge.
     for (const c of cars) {
+      c.behindBus = false
       c.barrier = Infinity
       const plan = detour?.advice(c)
       if (!plan) continue
@@ -295,6 +307,37 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
         }
       }
       c.barrier = Math.max(0, gap - (c.color === 8 ? 21 : 17))
+    }
+    for (const [key, group] of coaches) {
+      const lane = lanes.get(key) || []
+      for (const bus of group) {
+        for (let i = lane.length - 1; i >= 0; i--) {
+          const car = lane[i],
+            gap = bus.d - car.d
+          if (car.bus || gap < 0 || gap > 130) continue
+          car.behindBus = true
+          if (
+            gap < 35 ||
+            car.lane === 0 ||
+            car.speed <= bus.speed + 1 ||
+            car.road.aux ||
+            detour ||
+            car.road.kind === 21
+          )
+            continue
+          const left = car.road.seed + ':' + (car.lane - 1),
+            adjacent = lanes.get(left) || []
+          const close = (q) => Math.abs(q.d - car.d) < Math.max(28, q.speed * 1.35)
+          if (adjacent.some(close) || coaches.get(left)?.some(close)) continue
+          lane.splice(i, 1)
+          adjacent.push(car)
+          lanes.set(left, adjacent)
+          car.lane--
+          car.weaveTo = null
+        }
+        lane.push(bus)
+      }
+      lanes.set(key, lane)
     }
     for (const lane of lanes.values()) {
       lane.sort((a, b) => a.d - b.d)
@@ -361,6 +404,7 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
         car.anchorD = car.d
         car.anchorTime = elapsed
       } else if (
+        !car.behindBus &&
         car.barrier !== 0 &&
         elapsed - car.anchorTime > 12 + (car.id % 7) &&
         (!car.reading || car.reading.speed > 5 || car.road.kind === 21)
@@ -395,7 +439,10 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
       car.offset += clamp(offset - car.offset, -dt * 2, dt * 2)
       car.offset = clamp(car.offset, lanePosition(r, 0, car.d), lanePosition(r, r.lanes - 1, car.d))
       let p = vehiclePoint(car, detour)
-      if (Math.hypot(x - p.x, z - p.z) > Math.max(1450, Math.min(2300, d * 1.65))) {
+      if (
+        Math.hypot(x - p.x, z - p.z) > Math.max(1450, Math.min(2300, d * 1.65)) ||
+        (state.period && futureRoad(state.period, p.x, p.z, 'motorway'))
+      ) {
         car.last = null
         continue
       }
@@ -410,7 +457,7 @@ export function motorways(scene, items, state, graph = motorwayGraph(items)) {
         // Remove an obstructed merge rather than leave an invisible stationary
         // obstacle in the lane index. Genuine NDW queues still follow speed data.
         car.wait = (car.wait || 0) + dt
-        if (!car.last || car.wait > 1.8 + (car.id % 9) * 0.1) {
+        if (!car.last || (!car.behindBus && car.wait > 1.8 + (car.id % 9) * 0.1)) {
           cars[i] = cars.at(-1)
           cars.pop()
           continue

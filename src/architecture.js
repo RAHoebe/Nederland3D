@@ -250,11 +250,10 @@ export function buildPlaces(scene, inventory) {
         b.finish(arm)
       }
       batch.add('ball', brick, 0, 12.4, d * 0.58, 1.6, 1.6, 1.6)
-    } else if (type === 'waterTower' || type === 'euromast') {
-      const mast = type === 'euromast',
-        h = mast ? 100 : 32,
-        r = mast ? 9 : clamp(W * 0.68, 4, 10)
-      batch.add('pillar', mast ? 0xd4cabb : brick, 0, h * 0.45, 0, r, h * 0.9, r)
+    } else if (type === 'euromast') {
+      const h = 100,
+        r = 9
+      batch.add('pillar', 0xd4cabb, 0, h * 0.45, 0, r, h * 0.9, r)
       for (let i = 0; i < 5; i++) {
         batch.add(
           'pillar',
@@ -267,13 +266,11 @@ export function buildPlaces(scene, inventory) {
           r * 1.85,
         )
       }
-      if (mast) {
-        batch.add('pillar', 0xedece4, 0, 140, 0, 2.1, 90, 2.1)
-        for (let i = 0; i < 5; i++)
-          batch.add('pillar', i % 2 ? 0xe74f36 : 0xfcf1db, 0, 170 + i * 3, 0, 2.43, 3, 2.43)
-        batch.add('pillar', slate, 0, 158, 0, 8, 3, 8)
-        block(0xd2c7af, 3, 32, 1, 25, 4, 12)
-      } else batch.add('cap', slate, 0, h + 3, 0, r * 1.98, 5, r * 1.98)
+      batch.add('pillar', 0xedece4, 0, 140, 0, 2.1, 90, 2.1)
+      for (let i = 0; i < 5; i++)
+        batch.add('pillar', i % 2 ? 0xe74f36 : 0xfcf1db, 0, 170 + i * 3, 0, 2.43, 3, 2.43)
+      batch.add('pillar', slate, 0, 158, 0, 8, 3, 8)
+      block(0xd2c7af, 3, 32, 1, 25, 4, 12)
     } else if (type === 'martini') {
       for (const [w, h, y] of [
         [16, 31, 0],
@@ -803,7 +800,17 @@ export function buildPlaces(scene, inventory) {
       part('entree', 0, span / 2, 0.79, 0.96, 0.64)
     }
     batch.finish(group)
-    sites.push({ group, x, z, angle, type, outline: place.outline, l: L * 0.5, w: W * 0.5 })
+    sites.push({
+      group,
+      x,
+      z,
+      angle,
+      type,
+      since: site.since,
+      outline: place.outline,
+      l: L * 0.5,
+      w: W * 0.5,
+    })
   }
   return {
     replaced,
@@ -823,9 +830,10 @@ export function buildPlaces(scene, inventory) {
         return Math.abs(dx * c + dz * si) < s.l + 2.2 && Math.abs(dz * c - dx * si) < s.w + 2.2
       })
     },
-    update(x, z, d) {
+    update(x, z, d, year = 2026) {
       for (const site of sites) {
-        site.group.visible = Math.hypot(x - site.x, z - site.z) < Math.max(875, 1.98 * d)
+        site.group.visible =
+          !(site.since > year) && Math.hypot(x - site.x, z - site.z) < Math.max(875, 1.98 * d)
         if (inventory.global && site.group.visible) site.group.position.y = elevationAt(site.x, site.z)
       }
     },

@@ -16,7 +16,7 @@ for (const sim of [false, true]) {
       assert(file.startsWith(root + '/'))
       assert(statSync(file).size > 0)
     }
-    for (const id of ['gazetteer', 'tijden', 'busRegion', 'horizon']) {
+    for (const id of ['gazetteer', 'tijden', 'busRegion', 'horizon', 'peiljaren', 'grondtoen', 'wegentoen']) {
       assert(!page.includes('/' + id + '.js?'))
       assert(statSync(root + '/' + id + '.js').size > 0)
     }

@@ -63,6 +63,7 @@ for (const scale of [1, 4])
         drawn = 0,
         turns = 0
       const proxy = {
+        passing: draw.passing,
         place(model, p, a, phase, o) {
           const ok = draw.place(model, p, a, phase, o)
           if (ok === false || !o) return ok

@@ -1,5 +1,5 @@
 import reserve from '../data/speelruimte.json' with { type: 'json' }
-import { ballpark } from './honkbal.js'
+import { ballpark, pitchOrigin } from './honkbal.js'
 import { climateUniforms } from './weer.js'
 import { skatePark } from './skate.js'
 import * as T from 'three'
@@ -154,7 +154,9 @@ export function specialField(field, part, wildlife) {
       else rugbyGoal(f, h, l, w, k === 'american_football')
     }
   }
-  finishPitch(b, part(x, z).group, x, z)
+  // Both infields share a level playing surface, even on a sloping terrain cell.
+  const [baseX, baseZ] = pitchOrigin(field)
+  finishPitch(b, part(x, z).group, baseX, baseZ)
   if (active) wildlife.push(match(field))
 }
 export function rugbyGoal(f, h, l, w, american = false) {

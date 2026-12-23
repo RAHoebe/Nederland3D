@@ -48,10 +48,6 @@ export function streetLevel(p) {
     p.y = 0.19 + h(p.x, p.z)
     p.pitch = Math.atan2(h(p.x + dx, p.z + dz) - h(p.x - dx, p.z - dz), 4)
   }
-  if (Math.abs(p.x - 4880 + (p.z + 1380) * 0.1) < 11 && Math.abs(p.z + 1380) < 100) {
-    p.y = 0.19 + 7.1 * clamp((100 - Math.abs(p.z + 1380)) / 82, 0, 1)
-    p.pitch = Math.abs(p.z + 1380) < 18 ? 0 : -Math.sign(p.z + 1380) * Math.sin(p.angle) * 0.086
-  }
   return p
 }
 
@@ -214,12 +210,6 @@ export function portals(scene, roads = []) {
         if (!t.ring && Math.abs(d) % 6 < 2) slab(0xf8f2d8, 0.165, offset(d + 0.5, side), 0.02, 0.16)
       }
     }
-  }
-  for (let i = -100; i < 100; i += 1) {
-    const y = 7.1 * clamp((100 - Math.abs(i + 0.5)) / 82, 0, 1)
-    b.box(0x6a7280, 4880 - 0.1 * i, y - 0.38, -1380 + i, 9, 0.99, 1.09, 0.1)
-    for (const side of [-1, 1])
-      b.box(0xc5cbbc, 4880 - 0.1 * i + 4.4 * side, y + 0.42, -1380 + i, 0.32, 0.82, 1.09, 0.1)
   }
   b.finish(scene)
 }

@@ -1,4 +1,5 @@
-import { busMotion, railPose, stationProgress } from './ovbeweging.js'
+import { futureRoad } from './tijdreis.js'
+import { busMotion } from './ovbeweging.js'
 import { trafficLights } from './verkeerslichten.js'
 import { aboveGround } from './nature.js'
 import { position } from './services.js'
@@ -8,30 +9,17 @@ import { OVERVIEW_DISTANCE } from './mapScale.js'
 import { highwayBus, motorwayService, heavyCruise } from './highways.js'
 import { motorways, observations } from './motorways.js'
 import { streetLevel } from './crossings.js'
-import { trainPositions, advanceTrain, stationDistance, valleyRoute, lineFor } from './rail.js'
 import { busNetwork, along } from './buses.js'
 import { streetLife } from './streetlife.js'
 import { Path, clamp, generator } from './geometry.js'
 
 import { vehicles } from './vehicles.js'
 
-const wrap = (d, length) => ((d % length) + length) % length
-const names = { ic: 'Intercity', spr: 'Sprinter', valley: 'RS34 · Valleilijn' }
 export function motion(scene, data, state, cameraState, local, atlas) {
   state.signals = trafficLights()
   const draw = vehicles(scene, cameraState, state)
   const highways = motorways(scene, atlas.items, state, atlas.highwayGraph)
 
-  const stations = ['4b', '2', '5a', '7', '1', '6', '4a']
-  const tracks = [
-    lineFor('4', 13682),
-    lineFor('2', 3297),
-    lineFor('5', 13741, -2640),
-    lineFor('7', 3287, -2649),
-    lineFor('1', 3297, -2645),
-    lineFor('6', 13741, -2640),
-    lineFor('4', 3287),
-  ]
   const centreLanes = roadLanes([...data.roads, ...data.a28.map((p) => [13.8, p])])
   const lookup = (p) => local.lane(p, centreLanes(p))
   const signs = stopSigns(scene, data.sites, lookup)
@@ -117,7 +105,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
     return routes
   }
   let lastMeasurements, measuredSpeed
-  function simulateArea(dt) {
+  function simulateArea(dt, selected) {
     if (lastMeasurements !== state.ndw) {
       lastMeasurements = state.ndw
       measuredSpeed = state.ndw ? observations(state.ndw) : null
@@ -127,6 +115,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
     const range = Math.max(1300, view.d * 1.65)
     for (const route of planned) {
       const { id, index, mode, path, label, to, name, service, middle } = route
+      if (state.period?.year < 1920 && mode === 'bus') continue
       if (Math.hypot(middle.x - view.x, middle.z - view.z) > range + path.length / 2) continue
       const consecutive = dt > 0 && route.pose && Math.abs(clock - route.seen - dt) < 0.001
       let rate = 1
@@ -168,8 +157,9 @@ export function motion(scene, data, state, cameraState, local, atlas) {
         route.pose = p
         route.distance = d
         route.seen = clock
-        if (p.onMotorway && !route.motorway) continue
+        if (p.onMotorway && !route.motorway && id !== selected) continue
       }
+      if (state.period && futureRoad(state.period, p.x, p.z, p.onMotorway ? 'motorway' : mode)) continue
       if (view.d < OVERVIEW_DISTANCE) {
         if (mode !== 'bus')
           for (let j = 0; j < (mode === 'metro' ? 3 : 2) && d >= j * 16; j++) {
@@ -188,158 +178,34 @@ export function motion(scene, data, state, cameraState, local, atlas) {
         short: name + ' ' + label,
         title: name + ' ' + label + ' · ' + to,
         speed,
-        source: 'Simulatie · ' + (stop != null ? 'halte ' + data.sites[stop][3] : 'GTFS-lijnroute'),
+        source:
+          (state.period ? 'Simulatie · huidige route · ' : 'Simulatie · ') +
+          (stop != null ? 'halte ' + data.sites[stop][3] : 'GTFS-lijnroute'),
       })
     }
   }
-  const central = tracks.map((t, i) => stationDistance(t, stations[i]))
-  const hoevelaken = tracks.map((t) => t.project(4786, -1392).distance)
-  const demo = [
-    ['ic', 2, -1, 0],
-    ['spr', 3, -1, 96],
-    ['ic', 1, 1, -431],
-    ['valley', 0, 1, 4],
-    ['spr', 4, 1, 1120],
-    ['ic', 3, -1, 2120],
-    ['ic', 5, -1, 4520],
-    ['spr', 1, 1, 3560],
-    ['valley', 0, -1, 3300],
-  ]
-  let wallTime = Date.now()
-  let clock = 0,
-    liveTrains = new Map(),
-    lastNS,
-    lastBoard,
+  let wallTime = Date.now(),
+    clock = 0,
     lastOV
   const targets = new Map()
   const city = streetLife(data, state, draw, cameraState, targets, local)
-  const valleyProgress = new Map()
-  function train(id, type, route, d, sign, source) {
-    const count = type === 'ic' ? 6 : type === 'spr' ? 4 : 3
-    const facing = sign < 0 ? Math.PI : 0
-    const p = railPose(route, d)
-    if (d < 0 || d > route.length) return
-    targets.set(id, {
-      ...p,
-      kind: 'train',
-      path: route,
-      d,
-      angle: p.angle + facing,
-      valley: type === 'valley',
-      title: names[type],
-      short:
-        type === 'valley'
-          ? 'RS34'
-          : (type === 'ic' ? 'IC' : 'SPR') + (id.startsWith('ns') ? ' ' + id.slice(2) : ''),
-      source,
-      coaches: [],
-    })
-    if (cameraState().d > OVERVIEW_DISTANCE) return
-    for (let i = 0; i < count; i++) {
-      const s = d + ((count - 1) / 2 - i) * 20.25 * sign
-      if (s < 0 || s > route.length) continue
-      const car = railPose(route, s)
-      targets.get(id).coaches.push(car)
-      const end = i === count - 1
-      draw.place(type + (!i || end ? 'Front' : ''), car, car.angle + facing + (end ? Math.PI : 0))
-    }
-  }
-  function trains(dt) {
-    if (lastNS !== state.trains || lastBoard !== state.platforms) {
-      lastBoard = state.platforms
-      lastNS = state.trains
-      liveTrains = trainPositions(lastNS || [], liveTrains, clock, lastBoard, wallTime)
-    }
-    if (!state.trains) {
-      if (state.expectNS) return
-      demo.forEach(([type, i, sign, offset], index) => {
-        const route = type === 'valley' && sign < 0 ? lineFor('4', 13741) : tracks[i]
-        let d
-        if (type === 'valley') {
-          const length = hoevelaken[i] - central[i]
-          const seconds = length / 18
-          const phase = wrap(clock + (sign > 0 ? offset : length - offset) / 18, seconds + 18)
-          const progress = Math.max(0, phase - 9) * 18
-          d = sign > 0 ? central[i] + progress : hoevelaken[i] - progress
-        } else {
-          const v = type === 'ic' ? 19 : 14
-          const duration = route.length / v + 16
-          const t = wrap(clock + (central[i] + sign * offset) / v, duration)
-          const stop = central[i] / v
-          const delta = t - stop
-          const distance = stationProgress(delta)
-          d = wrap(central[i] + sign * distance * v, route.length)
-        }
-        train(
-          'demo' + index,
-          type,
-          route,
-          d,
-          sign,
-          type === 'valley'
-            ? sign > 0
-              ? 'Simulatie · via Barneveld naar Ede-Wageningen'
-              : 'Simulatie · naar Amersfoort Centraal'
-            : 'Simulatie · Amersfoort Centraal · spoor ' + stations[i],
-        )
-      })
-      return
-    }
-    for (const [id, t] of liveTrains) {
-      advanceTrain(t, dt, clock, wallTime)
-      train(
-        'ns' + id,
-        state.valley?.some((trip) => String(trip.id) === id) ? 'valley' : t.type,
-        t.track,
-        t.draw,
-        t.sign,
-        'NS · trein ' + id + (t.stop ? ' · Amersfoort spoor ' + t.stop.ref : ' · spoor geschat'),
-      )
-    }
-    const now = wallTime
-    const active = new Set()
-    for (const trip of state.valley || []) {
-      if (liveTrains.has(String(trip.id)) || now < trip.start - 55000 || now > trip.end + 35000) continue
-      const fraction = clamp((now - trip.start) / (trip.end - trip.start), 0, 1)
-      const { path, from, to, ref } = valleyRoute(trip)
-      const length = to - from
-      const progress = length * (fraction - (Math.sin(fraction * Math.PI * 2) * 0.38) / (Math.PI * 2))
-      const previous = valleyProgress.get(trip.id) ?? progress
-      const current = clamp(progress, previous, previous + dt * 39)
-      active.add(trip.id)
-      valleyProgress.set(trip.id, current)
-      const distance = trip.forward ? from + current : to - current
-      train(
-        'rs' + trip.id,
-        'valley',
-        path,
-        distance,
-        trip.forward ? 1 : -1,
-        'Geschat · ' +
-          trip.id +
-          (/^Ede/.test(trip.route) ? ' via Barneveld' : '') +
-          ' naar ' +
-          trip.route +
-          ' · Amersfoort ' +
-          ref,
-      )
-    }
-    for (const id of valleyProgress.keys()) if (!active.has(id)) valleyProgress.delete(id)
-  }
-  function buses(dt) {
+  function buses(dt, selected) {
     if (data.busPending) return
     if (lastOV !== state.ov) {
       lastOV = state.ov
       if (lastOV && !regionalBuses) regionalBuses = busNetwork({ ...data, lines: linesNL() })
-      regionalBuses?.update(lastOV || [], clock, !!lastOV && state.auto)
+      regionalBuses?.update(lastOV || [], clock, state.auto, selected)
     }
     if (state.ov) {
       const visit = (id, p, b) => {
         const mode = b.route?.mode || 'bus'
         const name = mode === 'metro' ? 'Metro' : mode === 'tram' ? 'Tram' : 'Bus'
-        if (Math.hypot(p.x - cameraState().x, p.z - cameraState().z) > Math.max(1700, cameraState().d * 2.7))
+        if (
+          id !== selected &&
+          Math.hypot(p.x - cameraState().x, p.z - cameraState().z) > Math.max(1700, cameraState().d * 2.7)
+        )
           return
-        if (cameraState().d >= OVERVIEW_DISTANCE && !atlas.onLand(p)) return
+        if (id !== selected && cameraState().d >= OVERVIEW_DISTANCE && !atlas.onLand(p)) return
         if (
           mode === 'metro' &&
           (!aboveGround(p) ||
@@ -347,11 +213,11 @@ export function motion(scene, data, state, cameraState, local, atlas) {
             !aboveGround(b.path.at(b.draw - 32 * b.sign)))
         )
           return
-        if (cameraState().d < OVERVIEW_DISTANCE) {
+        if (id === selected || cameraState().d < OVERVIEW_DISTANCE) {
           if (mode === 'bus') {
             p = busPose(id, b.path, b.draw, b.sign, p)
-            if (!p || (p.onMotorway && b.missingSince != null && clock - b.missingSince > 8)) return
-            p = followBus(id, p, b.path, b.draw, b.sign, clock)
+            if (!p) return
+            p = followBus(id, p, b.path, b.draw, b.sign, clock, id === selected)
           } else
             for (let j = 0; j < (mode === 'metro' ? 3 : 2); j++) {
               const coach = along(b.path, b.draw - j * 16 * b.sign, 0, 3.8, b.sign)
@@ -384,9 +250,9 @@ export function motion(scene, data, state, cameraState, local, atlas) {
             (b.stamp ??= new Date(b.time).toLocaleTimeString('nl-NL')),
         })
       }
-      regionalBuses?.step(clock, dt, visit, cameraState())
+      regionalBuses?.step(clock, dt, visit, cameraState(), selected)
     } else {
-      simulateArea(dt)
+      simulateArea(dt, selected)
     }
   }
   return {
@@ -401,7 +267,6 @@ export function motion(scene, data, state, cameraState, local, atlas) {
       targets.clear()
       draw.begin(dt)
       state.activity?.step(dt, draw)
-      if (state.train) trains(dt)
       if (state.ride) {
         const ride = state.ride
         let step = dt
@@ -446,8 +311,8 @@ export function motion(scene, data, state, cameraState, local, atlas) {
           })
         }
       }
-      signs(cameraState(), state.bus)
-      if (state.bus) buses(dt)
+      signs(cameraState(), state.bus && !(state.period?.year < 1950))
+      if (state.bus) buses(dt, selected)
       if (cameraState().d < OVERVIEW_DISTANCE)
         queue(
           targets,
@@ -456,7 +321,7 @@ export function motion(scene, data, state, cameraState, local, atlas) {
           (p) => draw.place('bus', p, p.angle),
           (path, d, sign) => busPose(null, path, d, sign, along(path, d, 0, 3.8, sign)),
         )
-      atlas.traffic(draw, cameraState(), clock, targets)
+      atlas.traffic(draw, cameraState(), clock, targets, selected)
       highways(cameraState(), dt, draw, targets)
       local.traffic(draw, cameraState(), state, clock, targets)
       city(dt, clock, wallTime)

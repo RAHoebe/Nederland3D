@@ -1,3 +1,5 @@
+import { stationArea } from './emplacement.js'
+import { closedStation } from './jaartal.js'
 import * as T from 'three'
 import { lift, reliefScale } from './relief.js'
 import { Batch } from './geometry.js'
@@ -9,19 +11,16 @@ export function platforms(scene) {
   const tiles = new Map()
   const paving = new T.MeshLambertMaterial({ color: 0xd6c6a9 })
   const shelters = []
-  for (const [ref, ring] of polygons) {
+  for (const [id, [ref, ring]] of polygons.entries()) {
     if (ring.length < 3) continue
     const xx = ring.map((p) => p[0]),
       zz = ring.map((p) => p[1])
     const x = (Math.min(...xx) + Math.max(...xx)) * 0.5
     const z = (Math.min(...zz) + Math.max(...zz)) * 0.5
     const key = Math.floor(x / 500) * 1000 + Math.floor(z / 500)
-    let t = tiles.get(key)
-    if (!t) {
-      t = { x, z, group: new T.Group(), batch: new Batch() }
-      tiles.set(key, t)
-      scene.add(t.group)
-    }
+    const t = { x, z, key, group: new T.Group(), batch: new Batch() }
+    tiles.set(id, t)
+    scene.add(t.group)
     const points = ring.map(([a, b]) => new T.Vector2(a, -b))
     const shape = new T.Shape(points)
     const geo = new T.ExtrudeGeometry(shape, { depth: 1.13, bevelEnabled: false })
@@ -57,9 +56,16 @@ export function platforms(scene) {
     }
   }
   for (const t of tiles.values()) t.batch.finish(t.group)
-  return (x, z, r) => {
-    for (const t of tiles.values()) {
-      t.group.visible = Math.hypot(x - t.x, z - t.z) < r + 780
+  return (x, z, r, period) => {
+    for (const [id, t] of tiles) {
+      const futureStation =
+        period &&
+        (period.year < 1839 ||
+          stationArea(t.x, t.z, period.year, 30) ||
+          (period.roads.perronYears && !period.roads.perronYears[id] && period.year < 1982) ||
+          closedStation(period.roads.perronYears?.[id] ?? period.roads.platforms?.[t.key], period.year) ||
+          (period.year < 1997 && Math.hypot(t.x + 940, t.z) < 335))
+      t.group.visible = !futureStation && Math.hypot(x - t.x, z - t.z) < r + 780
       if (t.group.visible && t.group.userData.raised !== reliefScale) lift(t.group, true)
     }
   }

@@ -263,7 +263,7 @@ export function yearControls(state, lighting, stopCamera, visit) {
         dateText.format(parseDate(dateValue)) + ' · ' + (info.event || info.holiday || names[info.season]),
       )
     }
-    const live = forecast(view, weather.value === 'live')
+    const live = state.past ? {} : forecast(view, weather.value === 'live')
     let fallback = state.season === 'winter' ? 'snow' : state.season === 'autumn' ? 'cloud' : 'clear'
     if (yearMode && !frameData.event) {
       const m = frameData.month
@@ -274,7 +274,8 @@ export function yearControls(state, lighting, stopCamera, visit) {
     const type =
       live.current?.type || (weather.value === 'auto' || weather.value === 'live' ? fallback : weather.value)
     let text = weather.value === 'auto' ? labels[type] + ' · simulatie' : 'Handmatig weer'
-    if (weather.value === 'live') {
+    if (state.past && weather.value === 'live') text = labels[type] + ' · simulatie tijdens tijdreis'
+    else if (weather.value === 'live') {
       text = live.current
         ? labels[type] + ' · ' + live.current.temperature_2m.toLocaleString('nl-NL') + ' °C · Open-Meteo'
         : live.error

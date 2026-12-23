@@ -91,6 +91,7 @@ export function highwayBus(p, sites) {
     ...pos,
     express: true,
     onMotorway: true,
+    busLane: { seed: match.seed, lane, d },
     motorwayNumber: match.number,
     y: 0.29 + motorHeight(match, d),
     pitch: Math.atan2(motorHeight(match, d + 1) - motorHeight(match, d - 1), 2),
@@ -98,7 +99,7 @@ export function highwayBus(p, sites) {
 }
 // Sample the same centreline and lane offsets as the simulation. Adjacent
 // cross sections share their tangent even when they belong to different tiles.
-export function drawHighways(key, group, distant) {
+export function drawHighways(key, group, distant, later, year = 2026) {
   const sections = pieces.get(key)
   if (!sections) return
   const xyz = [],
@@ -108,6 +109,17 @@ export function drawHighways(key, group, distant) {
     color = new T.Color(),
     props = new Batch()
   for (const [r, start, end] of sections) {
+    if (later) {
+      const p = r.path.at((start + end) / 2)
+      if (
+        later(p.x, p.z, 2) &&
+        [start, end].every((d) => {
+          const q = r.path.at(d)
+          return later(q.x, q.z, 2)
+        })
+      )
+        continue
+    }
     const { path, lanes, aux } = r,
       w = pavementWidth(lanes) / 2
     // Direction arrows on a terminating lane, upstream of the taper.
@@ -177,7 +189,7 @@ export function drawHighways(key, group, distant) {
         d = (lo + hi) / 2
       const b = cross(hi),
         p = path.at(d)
-      if (hi - lo > 0.001 && !belowSurface(p.x, p.z, p.angle)) {
+      if (hi - lo > 0.001 && !later?.(p.x, p.z, 2) && (year < 1982 || !belowSurface(p.x, p.z, p.angle))) {
         function strip(left, right, paint, y = 0, other = y) {
           const index = xyz.length / 3
           color.setHex(paint)

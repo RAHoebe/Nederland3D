@@ -42,9 +42,6 @@ export function outdoors(features, core = false) {
   return { forest, rural: (path) => Number(at(path, 0.17)) + Number(at(path)) + Number(at(path, 0.83)) >= 2 }
 }
 export const cycleDensity = (distance, rural) => distance * (rural ? 2 : 1)
-export function cycleOffset(i, n, random) {
-  return (i + 0.06 + 0.88 * random) / n
-}
 
 function horseback(path, seed) {
   const p = path.at(path.length / 2)
@@ -101,6 +98,8 @@ export function excludeSingletrack(routes, moving) {
     }
     if (!matched) continue
     if (segment.length) parts.push(segment)
+    if (path.points.trafficDirection != null)
+      for (const points of parts) points.trafficDirection = path.points.trafficDirection
     moving.splice(i, 1, ...parts.map((p) => ({ ...r, path: new Path(p) })).filter((s) => s.path.length > 3))
   }
 }

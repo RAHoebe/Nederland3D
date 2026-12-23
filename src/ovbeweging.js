@@ -20,33 +20,84 @@ export function railPose(path, d) {
   return p
 }
 
-// Preserve distance and direction across new observations. When a new path
-// is not connected, reset instead of interpolating across another street.
+// Coordinate local and national tracks by train number. A new track may
+// run in the opposite direction or on the adjacent side of a platform.
 export function railMotion() {
   const states = new Map()
-  return (id, path, d, sign, speed, time, stopped = false) => {
-    const previous = states.get(id)
-    let draw = d,
-      velocity = stopped ? 0 : speed
-    if (previous && time - previous.time <= 0.5 && time >= previous.time) {
-      const dt = time - previous.time
-      const old =
-        previous.path === path ? { distance: previous.draw, error: 0 } : path.project(previous.x, previous.z)
-      const gap = sign * (d - old.distance)
-      if (old.error < 4.2 && Math.abs(gap) < Math.max(180, speed * 8) && previous.sign === sign) {
-        const target = stopped
-          ? Math.min(16, Math.sqrt(Math.max(0, 3 * gap)))
-          : speed + clamp((gap - speed * dt) * 0.3, -speed, 9)
-        velocity = Math.max(0, previous.velocity + clamp(target - previous.velocity, -2.2 * dt, 1.34 * dt))
-        const step = clamp(velocity * dt, 0, Math.max(0, gap))
-        draw = old.distance + sign * step
-        if (gap <= 0) velocity = 0
-        if (stopped && gap >= 0 && gap < 0.05) draw = d
-      }
+  let sweep = 0
+  return (id, path, d, sign, speed, time, stopped = false, through) => {
+    if (time > sweep) {
+      for (const [key, p] of states) if (time - p.time > 150) states.delete(key)
+      sweep = time + 15
     }
-    const { x, z } = path.at(draw)
-    states.set(id, { path, draw, sign, velocity, x, z, time })
-    return { draw, velocity }
+    const prev = states.get(id)
+    let draw = d,
+      velocity = stopped ? 0 : speed,
+      dx = 0,
+      dz = 0
+    if (prev && time >= prev.time && time - prev.time < 150) {
+      const dt = Math.min(0.25, time - prev.time)
+      let old = path === prev.path ? { distance: prev.draw, error: 0 } : path.project(prev.x, prev.z)
+      // The local OSM segment can end before the next report. Bridge those
+      // segments along this trip's timetable shape, never across open country.
+      if (old.error > 24 && through) {
+        const route = through()
+        if (route) {
+          const p = path.at(d),
+            a = route.project(prev.x, prev.z),
+            b = route.project(p.x, p.z)
+          if (a.error < 40 && b.error < 40) {
+            path = route
+            old = a
+            d = b.distance
+            sign = 1
+          }
+        }
+      }
+      const base = path.at(old.distance)
+      const reversed = prev.sign * sign * Math.cos(base.angle - prev.angle) < 0
+      if (reversed && (stopped || (d - old.distance) * sign < 3)) sign = -sign
+      const gap = sign * (d - old.distance)
+      if (old.error > 40 || Math.abs(gap) > 6000) {
+        // Reject a stray fix. A subsequent valid measurement can still catch up.
+        return { ...prev, waiting: true, velocity: 0 }
+      }
+      const desired = stopped
+        ? Math.min(32, Math.sqrt(Math.max(0, 3 * gap)))
+        : speed + clamp((gap - speed * dt) * 0.3, -speed, 13)
+      velocity = gap <= 0 ? 0 : clamp(desired, Math.max(0, prev.velocity - 3 * dt), prev.velocity + 2.2 * dt)
+      draw = old.distance + sign * Math.min(velocity * dt, Math.max(0, gap))
+      dx = prev.x - base.x
+      dz = prev.z - base.z
+      const decay = Math.max(0, 1 - (3 * dt) / (Math.hypot(dx, dz) || 1))
+      dx *= decay
+      dz *= decay
+    }
+    const p = path.at(draw)
+    const result = { path, sign, draw, velocity, dx, dz, time, x: p.x + dx, z: p.z + dz, angle: p.angle }
+    states.set(id, result)
+    return result
+  }
+}
+
+export function followSelection() {
+  let last, key, seen
+  return (id, p, time, state) => {
+    if (key !== id) {
+      key = id
+      last = null
+    }
+    if (p) {
+      last = p
+      seen = time
+      return p
+    }
+    const live =
+      last?.kind === 'train'
+        ? state.train && (state.expectNS || state.publicRail)
+        : last?.kind === 'bus' && state.bus && state.auto && state.liveBus !== false && !id.startsWith('sim:')
+    if (!live || id === 'ride' || time - seen > 120000) return
+    return { ...last, source: 'Wachten op nieuwe positie · laatste locatie' }
   }
 }
 
@@ -54,17 +105,17 @@ export function railMotion() {
 // lane segments. Travel along the route is independent of the frame rate.
 export function busMotion() {
   const states = new Map()
-  return (id, p, path, d, sign, t) => {
+  return (id, p, path, d, sign, t, selected = false) => {
     const old = states.get(id)
-    if (old && old.path === path && old.sign === sign) {
-      const dt = t - old.time,
-        step = (d - old.d) * sign
+    if (old && old.sign === sign) {
+      const dt = selected ? Math.min(0.2, t - old.time) : t - old.time,
+        step = (d - (old.path === path ? old.d : path.project(old.x, old.z).distance)) * sign
       if (
         dt > 0 &&
         dt < 0.5 &&
-        step >= -1 &&
-        step < 16 &&
-        Math.hypot(p.x - old.x, p.z - old.z) < Math.max(13, step + 8)
+        step >= -30 &&
+        step < 60 &&
+        (selected || Math.hypot(p.x - old.x, p.z - old.z) < Math.max(45, step + 8))
       ) {
         const da = p.angle - old.angle
         const angle =
@@ -74,7 +125,7 @@ export function busMotion() {
           s = Math.sin(angle)
         const dx = p.x - old.x,
           dz = p.z - old.z
-        const forward = clamp(dx * c + dz * s, 0, Math.max(0, step) + 4 * dt)
+        const forward = clamp(dx * c + dz * s, 0, Math.min(32 * dt, Math.max(0, step) + 4 * dt))
         const lateral = clamp(dz * c - dx * s, -4.5 * dt, 4.5 * dt)
         p = { ...p, x: old.x + c * forward - s * lateral, z: old.z + s * forward + c * lateral, angle }
         if (Math.hypot(p.x - old.x, p.z - old.z) < 0.03 && step < 0.001) p.angle = old.angle

@@ -82,7 +82,41 @@ function* fields(bytes) {
     }
   }
 }
-async function buses(file, region = false) {
+// OVapi TripUpdates report times, not GPS fixes. Decode only the active
+// Dutch train numbers and their station calls. Field 1003 is OVapi's extension.
+async function trainUpdates(file) {
+  const utf = new TextDecoder()
+  const decode = (b) => (b instanceof Uint8Array ? utf.decode(b) : '')
+  const read = (b) => (b instanceof Uint8Array ? Object.fromEntries(fields(b)) : {})
+  let stamp
+  const rows = []
+  for (const [tag, b] of fields(new Uint8Array(await file.arrayBuffer()))) {
+    if (tag === 1) stamp = read(b)[3]
+    if (tag !== 2) continue
+    const entity = read(b)
+    if (entity[2] || !entity[3]) continue
+    const trip = read(read(entity[3])[1])
+    const meta = read(trip[1003])
+    const nr = decode(meta[2])
+    const day = Number(decode(trip[3]))
+    if (!/^[0-9]{1,8}$/.test(nr) || !day || trip[4] === 3 || trip[4] === 7) continue
+    const calls = []
+    for (const [k, v] of fields(entity[3])) {
+      if (k !== 2) continue
+      const stop = read(v)
+      if (stop[5] === 1 || stop[5] === 2) continue
+      const a = read(stop[2])[2],
+        d = read(stop[3])[2]
+      const code = decode(read(stop[1003])[4]).toUpperCase()
+      if (code && (a || d)) calls.push([code, a || d, d || a])
+    }
+    if (calls.length >= 2 && calls[0][2] <= stamp + 180 && calls.at(-1)[1] >= stamp)
+      rows.push({ nr: String(Number(nr)), day, type: decode(meta[1]).split(':')[1], calls })
+  }
+  if (!Number.isFinite(stamp)) throw Error('Geen tijd in treinupdates')
+  return { time: stamp * 1000, rows }
+}
+async function buses(file) {
   const result = []
   const utf = new TextDecoder()
   let header
@@ -96,20 +130,11 @@ async function buses(file, region = false) {
     const pos = Object.fromEntries(fields(vehicle[2]))
     const x = (pos[2] - 5.387) * 68430,
       z = (52.154 - pos[1]) * 111270
-    if (
-      region
-        ? !(x > -145000 && x < 129000 && z > -161000 && z < 162000)
-        : !(x > -2180 && x < 5320 && z > -3840 && z < 1670)
-    )
-      continue
+    if (!(x > -145000 && x < 129000 && z > -161000 && z < 162000)) continue
     const id = utf.decode(entity[1])
-    if (/:KEOLIS:231[34]:/.test(id)) continue
-    if (
-      !/:(KEOLIS|CXX|QBUZZ|EBS|SYN|ARR|UTR|CONNEXXION|HTM|GVB|RET|BRAVO|ALLGO|TRANSDEV|RRReis|BUZZ|HERMES|UOV|VTN|BREN):/i.test(
-        id,
-      )
-    )
-      continue
+    // Validate the trip key here. The national route index decides which
+    // carriers can be drawn, including new concessions and cross-border lines.
+    if (id.startsWith('rail:') || id.length > 180 || !/^[^:]+:[^:]+:[^:]+:.+$/.test(id)) continue
     const time = (vehicle[5] || header?.[3]) * 1000
     if (!Number.isFinite(time) || time < header[3] * 1000 - 180000) continue
     const trip = vehicle[1] ? Object.fromEntries(fields(vehicle[1])) : {}
@@ -216,11 +241,13 @@ onmessage = async ({ data: { file, feed, request, sites } }) => {
   if (sites) meters = sites
   try {
     if (file.size > 100000000) throw new Error('Bestand te groot')
-    const result = await (feed === 'alerts'
-      ? situations(file)
-      : feed === 'ndw'
-        ? traffic(file, meters)
-        : buses(file, true))
+    const result = await (feed === 'railTimes'
+      ? trainUpdates(file)
+      : feed === 'alerts'
+        ? situations(file)
+        : feed === 'ndw'
+          ? traffic(file, meters)
+          : buses(file))
     postMessage({ result, feed, request })
   } catch {
     postMessage({ error: true, feed, request })

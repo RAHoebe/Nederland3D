@@ -129,6 +129,9 @@ test('Lokale documentatielinks, screenshot en bestanden in het releasepakket bes
     'doc/voorjaar.md',
     'doc/repocontrole.md',
     'doc/handleiding.md',
+    'doc/live-ov.md',
+    'doc/tijdreis.md',
+    'doc/licenties.md',
     'doc/release-notes.md',
     'doc/kaartlocaties.md',
     'doc/kastelen-en-kaartcijfers.md',
@@ -149,6 +152,9 @@ test('Lokale documentatielinks, screenshot en bestanden in het releasepakket bes
   const workflow = readFileSync('.github/workflows/release.yml', 'utf8')
   for (const file of [
     'doc/handleiding.md',
+    'doc/live-ov.md',
+    'doc/tijdreis.md',
+    'doc/licenties.md',
     'doc/release-notes.md',
     'doc/luchtfotocontrole.md',
     'screenshots/naarden-vesting.jpg',

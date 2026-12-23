@@ -170,6 +170,7 @@ export function activities(scene, locate, aim, match, seek) {
     yaw,
     phase = 0,
     scale = reliefScale
+  let suspended = false
   let zoomFactor = 1,
     cameraTilt = null,
     selection = 0,
@@ -193,7 +194,7 @@ export function activities(scene, locate, aim, match, seek) {
   function redraw() {
     remove(route)
     route = null
-    if (chosen) {
+    if (!suspended && chosen) {
       route = stroke([chosen], cache.color, 4.7, false)
       scene.add(route)
     }
@@ -202,7 +203,7 @@ export function activities(scene, locate, aim, match, seek) {
   function drawHeat() {
     remove(heat)
     heat = null
-    if (active && heatData?.size) {
+    if (!suspended && active && heatData?.size) {
       heat = stroke([], cache.color, Math.max(1.7, cache.width * 8), true, heatData)
       scene.add(heat)
       if (!chosen) {
@@ -226,7 +227,7 @@ export function activities(scene, locate, aim, match, seek) {
   }
   async function densityLayer() {
     const n = ++revision
-    if (!active || !cache?.tracks.length || heatData) {
+    if (suspended || !active || !cache?.tracks.length || heatData) {
       note()
       drawHeat()
       return
@@ -527,6 +528,14 @@ export function activities(scene, locate, aim, match, seek) {
   window.postMessage({ type: 'nl3d-catalogue' }, '*')
   return {
     pause,
+    suspend(value) {
+      if (value === suspended) return
+      suspended = value
+      selection++
+      pause()
+      redraw()
+      densityLayer()
+    },
     tilt(dy) {
       if (!playing) return false
       cameraTilt = clamp(
@@ -545,6 +554,7 @@ export function activities(scene, locate, aim, match, seek) {
       return playing ? lookAhead : null
     },
     step(dt, draw) {
+      if (suspended) return
       if (scale !== reliefScale) {
         redraw()
         drawHeat()

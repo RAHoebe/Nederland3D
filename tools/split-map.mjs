@@ -123,7 +123,16 @@ export async function splitMap(html, tiles, plots, version, simulation) {
     await script(
       id,
       'document.getElementById("' + id + '").textContent="' + data + '"',
-      !['gazetteer', 'tijden', 'horizon', 'busRegion', 'backdrop'].includes(id),
+      ![
+        'gazetteer',
+        'tijden',
+        'horizon',
+        'peiljaren',
+        'grondtoen',
+        'wegentoen',
+        'busRegion',
+        'backdrop',
+      ].includes(id),
     )
   }
   page = page.replace(packed, (_, id) => '<script id="' + id + '" type="application/octet-stream"></script>')
@@ -133,11 +142,21 @@ export async function splitMap(html, tiles, plots, version, simulation) {
     await script(id, 'document.getElementById("' + id + '").textContent=' + JSON.stringify(body))
     page = page.replace(body, '')
   }
+  // Keep the full attribution text in the single-file export. In the compact
+  // loader it travels with the app, before the settings dialog is enabled.
+  const credits = page.match(/<div id="mapCredits">([\s\S]*?)<\/div>/)[1]
+  page = page.replace(credits, '')
   const i = page.lastIndexOf('<script>'),
     end = page.indexOf('</script>', i)
   if (i < 0 || end < i || !page.includes('window.nlAssetRoot') || !page.includes('id="cells"'))
     throw Error('Ongeldige simulatielader')
-  await script('app', page.slice(i + 8, end))
+  await script(
+    'app',
+    'document.getElementById("mapCredits").innerHTML=' +
+      JSON.stringify(credits) +
+      ';' +
+      page.slice(i + 8, end),
+  )
   page = page.slice(0, i) + scripts.join('\n') + page.slice(end + 9)
   if (page.length > 500000 || page.includes('src="./kaart/'))
     throw Error('Onverwachte kaartgegevens in startbestand')

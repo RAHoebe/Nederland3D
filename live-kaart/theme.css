@@ -1015,6 +1015,21 @@ body:has(#info:not([hidden])) #location {
 #tourBar button {background:#e5f1ed;padding:0 12px}
 @media(max-width:680px){#tourBar {bottom:132px}}
 #calendarPanel{z-index:6;right:var(--pad);top:calc(var(--pad) + 60px);max-height:calc(100dvh - var(--pad) - 74px);width:min(352px,calc(100vw - 2 * var(--pad)));overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:100%;padding:16px 19px 19px;gap:7px;box-shadow:0 12px 42px #082b3747}
+#periodPicker{display:grid;gap:4px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--sea) 8%,var(--paper))}
+#calendarPanel #period{height:20px;width:100%;margin:5px 0 0;padding:0;cursor:pointer;accent-color:var(--sea)}
+#periodYears{position:relative;margin:0 8px;height:29px}
+#periodYears button{position:absolute;background:transparent;transform:translateX(-50%);height:26px;padding:0 6px;font-size:12px;min-width:0;border-radius:8px}
+#periodYears button:first-child{transform:none;left:-8px}
+#periodYears button:last-child{transform:none;right:-8px;left:auto}
+#periodYears button:hover{background:var(--paper)}
+.yearStep{display:flex;gap:4px;align-items:center;text-align:center}
+#periodPicker .yearStep button{width:30px;height:30px;padding:0;background:var(--paper);font-size:19px;border-radius:50%}
+#periodPicker .yearStep button:disabled{opacity:.42}
+#calendarPanel #periodValue{width:80px;text-align:center;padding:0 4px;height:34px;background:var(--paper);border:0;border-radius:10px;font-size:17px;font-variant-numeric:tabular-nums;cursor:pointer}
+#periodYears button[aria-pressed=true],#location #periodBadge{background:var(--sea);color:var(--paper)}
+#location #periodBadge{font-size:13px;height:29px;padding:0 8px;white-space:nowrap;color:white}
+#periodValue{color:var(--sea);font-weight:950}
+#periodNote{font-size:12px;line-height:1.35;font-weight:680;min-height:32px}
 #calendarPanel h2{font-size:20px;letter-spacing:-.4px}
 #calendarPanel .row{display:flex;align-items:center;justify-content:space-between;margin:0}
 #calendarPanel .yearFields{display:grid;grid-template-columns:1.55fr 1fr;gap:10px}
@@ -1086,6 +1101,7 @@ body.yearRunning #yearBar{top:auto;bottom:30px}
 #panel.measure .prefPage[hidden]{display:block!important;visibility:hidden}
 
 /* National figures are local to the build. Keep the dialog size stable while filtering. */
+#statYear{font-weight:900;font-size:18px;margin:0 0 8px}
 #statHighlights,.statFilters,#statRows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
 #statHighlights{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 #statHighlights div{padding:12px 15px;border-radius:14px;background:color-mix(in srgb,var(--sea) 10%,var(--paper));font-size:14px;font-weight:750}
@@ -1098,7 +1114,7 @@ body.yearRunning #yearBar{top:auto;bottom:30px}
 #panel .statFilters input::placeholder{color:inherit;opacity:.75}
 #statRows{margin:0;font-size:15px;max-height:288px;overflow:auto;align-content:start}
 #statRows div{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:35px;border-bottom:1px solid var(--line)}
-#statRows dd{margin:0;color:#08766e;font-weight:900;font-variant-numeric:tabular-nums}
+#statRows dd{white-space:nowrap;margin:0;color:#08766e;font-weight:900;font-variant-numeric:tabular-nums}
 .night #statRows dd{color:#92e6d9}
 .night .statFilters input{color-scheme:dark}
 #panel .prefPage .statNote{font-size:13px;line-height:1.42;margin:13px 0 0;opacity:.9}

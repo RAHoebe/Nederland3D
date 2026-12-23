@@ -1,6 +1,6 @@
 # Controle van Nederland3D
 
-Deze controle betreft versie 1.13.0. De aantallen zijn een momentopname.
+Deze controle betreft versie 1.14.0. De aantallen zijn een momentopname.
 
 Voor een nieuwe computer beschrijft [de overdracht](verder-werken.md) hoe je de broncode opent en met een nieuwe chat begint.
 
@@ -9,16 +9,17 @@ Voor een nieuwe computer beschrijft [de overdracht](verder-werken.md) hoe je de 
 | Map | Bestanden | Functie | In Git |
 | --- | ---: | --- | --- |
 | `kaart/` | 194 | Landelijke bronpakketten van 20 bij 20 km die de build verder opdeelt | Ja |
-| `live-kaart/` | 3.568 | Lokale kaart met ondersteuning voor de browserextensie, naast `Nederland3D.html` | Ja |
-| `sim-kaart/` | 3.566 | Zelfstandige simulatie voor de lokale simversie, de download en GitHub Pages | Nee |
+| `live-kaart/` | 3.570 | Lokale kaart met ondersteuning voor de browserextensie, naast `Nederland3D.html` | Ja |
+| `sim-kaart/` | 3.568 | Zelfstandige simulatie voor de lokale simversie, de download en GitHub Pages | Nee |
 
-Van de twee uitvoermappen zijn 3.556 bestanden byte voor byte gelijk, samen 686.076.691 bytes. De liveversie heeft ook `feeds.js` en `meters.js`. De applicatiecode en de stijl verschillen. Bij acht andere bestanden verschilt de gecomprimeerde weergave. Een gezamenlijke uitvoermap zou de onafhankelijke distributie bemoeilijken. De build en de mappen blijven gescheiden.
+De aantallen gaan uit van een schone bouw. Elke uitvoermap bevat 1.651 tuinbestanden en de drie historische lagen `peiljaren.js`, `grondtoen.js` en `wegentoen.js`. De liveversie heeft ook `feeds.js` en `meters.js`. De applicatiecode en de stijl verschillen. Bij een release bouwt GitHub de simulatie in een lege map.
 
 ## Controles vanuit de projectmap
 
 - `npm run build` bouwt de vier startbestanden en maakt het lokale rapport `doc/kaartcontrole.md`. De controle vond 39.339 kaartcellen, 104.363 brugdelen, 12.618 tunneldelen en 324.060 fietspaden. Alle 207 eerder beoordeelde locaties werden herkend. Geen van de ingestelde regels leverde een nieuw open signaal op.
-- Alle 346 tests van `npm test` slaagden. De controles voor [beeld en beweging](beeld-en-beweging.md) toetsen onder meer de treinrichting, het loopritme, de vangst tussen beide handen, fietsmodellen, draaiende wielen, oeverafstanden, kroonvormen en wegdek.
-- De vier lokale startbestanden zijn in Chrome geopend. De controles bekeken onder meer het versienummer, de instellingentabs, de zoekfunctie van Statistieken, de afmetingen van Verkennen en de WebGL-instellingen. De simulaties deden hierbij geen externe netwerkverzoeken.
+- Alle 430 tests van `npm test` slaagden. De controles voor [beeld en beweging](beeld-en-beweging.md) toetsen onder meer de treinrichting, het loopritme, de vangst tussen beide handen, fietsmodellen, draaiende wielen, oeverafstanden, kroonvormen en wegdek.
+- De vier lokale startbestanden zijn in Chrome geopend. De controles bekeken onder meer het versienummer, de instellingentabs, de zoekfunctie van Statistieken in het verleden en nu, het laden van de tijdlagen en WebGL 2. De simulaties deden hierbij geen externe netwerkverzoeken.
+- De [landelijke tijdcontrole](tijdreis.md#lokale-controle) verwerkt per jaar 40.771 tegels, inclusief historische aanvullingen. De statistiektests bestrijken alle 194 historische jaren.
 - De lokale voorbeeldpagina’s staan in `doc/`. De bijbehorende screenshots staan in `screenshots/`. Bestanden met `.local.` in hun naam blijven buiten Git. De [vaste proefvluchten](proefvluchten.md) gebruiken de map [screenshots/referentie](../screenshots/referentie/).
 
 De automatische controles kunnen niet bepalen of elk gebouw en ieder pad er in werkelijkheid precies zo uitziet.

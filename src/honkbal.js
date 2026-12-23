@@ -1,8 +1,33 @@
 import * as T from 'three'
 import { geometries } from './geometry.js'
+const redCaps = [1697, 3225, 2.77, 87, 110]
+export function pitchOrigin(field) {
+  if (field[7] !== 'practice') return [field[1], field[2]]
+  const [x, z, a, L] = redCaps
+  return [x + 0.5 * L * Math.cos(a), z + 0.5 * L * Math.sin(a)]
+}
 // Distances in metres from the plate along the line towards second base.
 // The two short fields in Amersfoort share a site with a regulation diamond.
 export function clubFields(key, game) {
+  if (key === '1,3' && game) {
+    // Red Caps, Leusden. Only the main diamond hosts a match at a time.
+    return game.map((row) => {
+      if (row[0] !== 'baseball') return row
+      const main = Math.hypot(row[1] - 1652.1, row[2] - 3242.6) < 2
+      if (!main && Math.hypot(row[1] - 1620.9, row[2] - 3228.7) >= 2) return row
+      const [x, z, a, L, W] = main ? redCaps : [1592, 3218, 0.319, 54, 73]
+      return [
+        main ? 'baseball' : 'softball',
+        x + 0.5 * L * Math.cos(a),
+        z + 0.5 * L * Math.sin(a),
+        L,
+        W,
+        a,
+        Number(main),
+        main ? 'redCaps' : 'practice',
+      ]
+    })
+  }
   if (!game || !['0,1', '1,1'].includes(key)) return game
   return game.map((row) => {
     if (row[0] !== 'baseball') return row
@@ -33,6 +58,27 @@ const fan = Array.from({ length: 41 }, (_, j) => {
     r = 1 - 0.108 * (Math.abs(j - 20) / 20) ** 2
   return [r * Math.cos(a), r * Math.sin(a)]
 })
+// Single mapped pitch boundary (OpenStreetMap), shared by both diamonds.
+const perimeter = [
+  [1622.9, 3185.6],
+  [1621, 3189.8],
+  [1614.8, 3194.6],
+  [1611.3, 3196],
+  [1610.7, 3198.2],
+  [1587.8, 3208.9],
+  [1582.1, 3211.3],
+  [1580.5, 3215.3],
+  [1581.4, 3220.2],
+  [1639.6, 3324.5],
+  [1645.8, 3325],
+  [1652, 3323.6],
+  [1656.8, 3318.3],
+  [1710.4, 3230.9],
+  [1708.8, 3223.2],
+  [1702.5, 3214.9],
+  [1693.3, 3211.6],
+]
+geometries.redCaps = outline(perimeter.map(([x, z]) => [x - 1645, z - 3250]))
 geometries.outfield = outline([[0, 0], ...fan])
 geometries.infield = outline([
   [0, 0],
@@ -70,7 +116,22 @@ export function ballpark(b, f, line, field, turf) {
       dir + a,
       turf,
     )
-  surface('outfield', 0, -0.014, radius, radius)
+  const shared = field[7] === 'redCaps',
+    practice = field[7] === 'practice'
+  if (shared) {
+    b.add('redCaps', 0x459043, 1645, 0.196, 3250, 1, 1, 1, 0, turf)
+    for (const [j, [X, Z]] of perimeter.entries()) {
+      const [U, V] = perimeter[(j + 1) % perimeter.length]
+      const angle = Math.atan2(V - Z, U - X),
+        len = Math.hypot(U - X, V - Z)
+      const n = Math.ceil(len / 4.5)
+      for (let i = 0; i < n; i++)
+        b.box(steel, X + ((U - X) * i) / n, 1.08, Z + ((V - Z) * i) / n, 0.1, 2.04, 0.1)
+      for (const y of [0.53, 1.06, 1.59, 2.1])
+        b.box(y === 2.1 ? 0xf9cd45 : steel, (X + U) / 2, y, (Z + V) / 2, len, 0.065, 0.076, angle)
+      if (len > 18) b.box(0x29544b, (X + U) / 2, 0.48, (Z + V) / 2, len, 0.85, 0.14, angle)
+    }
+  } else if (!practice) surface('outfield', 0, -0.014, radius, radius)
   h(clay, 0, 0.005, 0, d, 1, d, 0, 'infield')
   const grass = d * Math.SQRT2 - 3.7
   b.box(
@@ -106,8 +167,9 @@ export function ballpark(b, f, line, field, turf) {
   h(clay, mound, 0.112, 0, 5.28, 0.177, 5.28, 0, 'pillar')
   h(white, mound, 0.218, 0, 0.2, 0.04, 0.77)
   for (const side of [-1, 1]) {
-    line(home, 0, home + edge, side * edge, 0.155, white, 0.091)
-    h(0xffc936, edge, 4.35, side * edge, 0.18, 8.7, 0.18, 0, 'pillar')
+    const end = shared ? (side < 0 ? 103.5 : 84.5) * Math.SQRT1_2 : practice ? 19 : edge
+    line(home, 0, home + end, side * end, 0.155, white, 0.091)
+    if (!practice) h(0xffc936, end, 4.35, side * end, 0.18, 8.7, 0.18, 0, 'pillar')
     for (const s of [-1, 1]) {
       h(white, 0.07, 0.092, side * 1.16 + s * 0.62, 2.06, 0.02, 0.072)
       h(white, 0.07 + s * 1.03, 0.092, side * 1.16, 0.071, 0.02, 1.3)
@@ -136,6 +198,7 @@ export function ballpark(b, f, line, field, turf) {
         side * angle + Math.PI / 2,
       )
     }
+    if (practice) continue
     // Dugouts outside the foul lines with covered benches.
     const A = (side * Math.PI) / 4,
       u = d * 0.54 - 3.12,
@@ -174,8 +237,9 @@ export function ballpark(b, f, line, field, turf) {
         h(steel, u + ((U - u) * i) / 5, height / 2, v + ((V - v) * i) / 5, 0.023, height, 0.023)
     }
   }
-  for (let i = 1; i < fan.length; i++)
-    fence(...fan[i - 1].map((q) => q * radius), ...fan[i].map((q) => q * radius), 2.13, true)
+  if (!shared && !practice)
+    for (let i = 1; i < fan.length; i++)
+      fence(...fan[i - 1].map((q) => q * radius), ...fan[i].map((q) => q * radius), 2.13, true)
   let prev
   for (let j = -4; j <= 4; j++) {
     const q = [-6 * Math.cos(j * 0.28), 6 * Math.sin(j * 0.28)]

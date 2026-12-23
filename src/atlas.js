@@ -1,3 +1,8 @@
+import { trainReports, regionalFixes, timedRoutes, timedPosition, simulationRail } from './rail.js'
+import { yardEdge } from './emplacement.js'
+import { futureRoad } from './tijdreis.js'
+import { closedSegments } from './jaartal.js'
+import { consist, drawCoaches } from './materieel.js'
 import { railMotion, railPose } from './ovbeweging.js'
 import { motorwayGraph } from './motorways.js'
 import { registerMotorways } from './lanes.js'
@@ -177,10 +182,15 @@ export function national(scene, data, places, state, onLocation) {
   const highwayGraph = motorwayGraph(items)
   installHighways(highwayGraph.roads)
   registerMotorways(items)
-  const sidings = []
+  const sidings = [],
+    sidingIDs = []
+  let railIndex = 0,
+    sidingYear
   for (const [kind, , points, special] of data.routes) {
-    if (kind !== 40 || !special) continue
+    if (kind !== 40) continue
     for (let i = 1; i < points.length; i++) {
+      const index = railIndex++
+      if (!special) continue
       const [x, z] = points[i - 1],
         [u, v] = points[i]
       if (inCore(x, z)) continue
@@ -188,6 +198,7 @@ export function national(scene, data, places, state, onLocation) {
       for (const side of [-0.86, 0.86]) {
         const a = ((v - z) * side) / len,
           b = ((x - u) * side) / len
+        sidingIDs.push(index)
         sidings.push(x + a, 0.245, z + b, u + a, 0.245, v + b)
       }
     }
@@ -313,11 +324,12 @@ export function national(scene, data, places, state, onLocation) {
   const activeLabels = new Set()
   const labelProjection = new T.Matrix4(),
     labelView = new T.Matrix4()
-  let labelWidth, labelHeight, labelDistance
+  let labelWidth, labelHeight, labelDistance, labelYear
+  const edge = { value: new T.Vector3() }
   let atlas,
+    transition,
     prior,
-    live = [],
-    sampleTime = 0
+    live = []
   function update(view, camera, night, goal = view, renderer) {
     const { x, z, d } = view
     const far = d >= OVERVIEW_DISTANCE
@@ -334,6 +346,7 @@ export function national(scene, data, places, state, onLocation) {
     const refresh =
       active &&
       (!atlas ||
+        atlas.userData.year !== state.period?.year ||
         atlas.userData.span !== next ||
         atlas.userData.size !== size ||
         (next < 300000 && distance(atlas.position.x, atlas.position.z, x, z) > next * 0.19))
@@ -346,16 +359,32 @@ export function national(scene, data, places, state, onLocation) {
         lines: localLines,
       })
     const done = painter?.(
-      refresh ? { x: next >= 300000 ? -8000 : x, z: next >= 300000 ? 3000 : z, span: next, size } : null,
+      refresh
+        ? {
+            x: next >= 300000 ? -8000 : x,
+            z: next >= 300000 ? 3000 : z,
+            span: next,
+            size,
+            year: state.period?.year,
+          }
+        : null,
+      state.period?.ground,
+      state.period?.roads?.streets,
     )
     if (done) {
       if (atlas) {
+        if (transition) {
+          transition.removeFromParent()
+          transition.material.dispose()
+          transition = null
+        }
         atlas.removeFromParent()
         atlas.geometry.dispose()
         atlas.material.map.dispose()
         atlas.material.dispose()
       }
       atlas = overview(done.image, done.x, done.z, done.span)
+      atlas.userData.year = done.year
       atlas.userData.size = done.size
       if (renderer) {
         const start = performance.now()
@@ -363,14 +392,56 @@ export function national(scene, data, places, state, onLocation) {
         timing('upload', performance.now() - start)
       }
       scene.add(atlas)
+      if (done.year && done.span < 300000) {
+        // Reuse the active texture. A radial fade conceals the straight edges of
+        // the 1 km detail cells, also during the final zoom to the regional map.
+        transition = new T.Mesh(
+          atlas.geometry,
+          overviewMaterial(
+            new T.MeshBasicMaterial({
+              map: atlas.material.map,
+              fog: false,
+              depthTest: false,
+              depthWrite: false,
+              transparent: true,
+            }),
+            edge,
+          ),
+        )
+        transition.position.copy(atlas.position)
+        transition.rotation.copy(atlas.rotation)
+        transition.renderOrder = -84
+        scene.add(transition)
+      }
     }
     const showAtlas = !!atlas && d > BACKDROP_DISTANCE
-    cityscape(x, z, d)
-    lines(d, night)
+    cityscape(x, z, d, state.period)
+    lines(d, night, state.period)
+    if (!far && sidingYear !== state.period?.year) {
+      sidingYear = state.period?.year
+      if (sidingYear) {
+        const closed = closedSegments(state.period, 40)
+        const indices = []
+        for (let i = 0; i < sidingIDs.length; i++) {
+          const j = i * 6
+          if (
+            !closed(sidingIDs[i]) &&
+            !yardEdge((sidings[j] + sidings[j + 3]) / 2, (sidings[j + 2] + sidings[j + 5]) / 2, sidingYear)
+          )
+            indices.push(i * 2, i * 2 + 1)
+        }
+        geo.setIndex(indices)
+      } else geo.setIndex(null)
+    }
     stationRails.visible = !far
     if (atlas) {
       atlas.visible = d > BACKDROP_DISTANCE
       atlas.material.color.setHex(night ? 0x6982a1 : 0xffffff)
+      if (transition) {
+        transition.visible = showAtlas && !far && atlas.userData.year === state.period?.year
+        transition.material.color.copy(atlas.material.color)
+        edge.value.set(x, z, T.MathUtils.smoothstep(d, OVERVIEW_DISTANCE * 0.75, OVERVIEW_DISTANCE))
+      }
     }
 
     ocean.visible = far
@@ -405,6 +476,7 @@ export function national(scene, data, places, state, onLocation) {
       return far
     }
     if (
+      labelYear === state.period?.year &&
       labelDistance === d &&
       labelWidth === innerWidth &&
       labelHeight === innerHeight &&
@@ -412,6 +484,7 @@ export function national(scene, data, places, state, onLocation) {
       labelProjection.equals(camera.projectionMatrix)
     )
       return far
+    labelYear = state.period?.year
     labelDistance = d
     labelWidth = innerWidth
     labelHeight = innerHeight
@@ -424,6 +497,7 @@ export function national(scene, data, places, state, onLocation) {
       if (used.length >= 28) break
       const [, name, px, pz] = item.place
       if ((d < 210000 || order(item.place) < 50) && distance(px, pz, x, z) < d * 1.35) {
+        if (state.period && futureRoad(state.period, px, pz, 'land')) continue
         project.set(px, 0, pz).project(camera)
         const left = (project.x + 1) * innerWidth * 0.5,
           top = (1 - project.y) * innerHeight * 0.5 + (name === 'Amersfoort' && d > 210000 ? -28 : 0)
@@ -456,19 +530,32 @@ export function national(scene, data, places, state, onLocation) {
     for (const item of previousLabels) item.btn.hidden = true
     return far
   }
-  const followRail = railMotion()
+  const followRail = railMotion(),
+    reports = trainReports()
+  let snapshot,
+    timed = new Map(),
+    simulate,
+    lastOV,
+    fixes = new Map()
   let priorBoard,
     lastBoardSample = 0
-  function traffic(draw, view, clock, targets) {
+  function traffic(draw, view, clock, targets, selected) {
+    const rows = reports(state.expectNS ? state.trains : null, clock)
+    if (!state.train) return
+    const refresh = snapshot !== state.railTimes
+    if (refresh) {
+      snapshot = state.railTimes
+      timed = snapshot ? timedRoutes(snapshot, state.trainSchedule()) : new Map()
+    }
     const far = view.d >= OVERVIEW_DISTANCE,
-      now = Date.now()
-    if (
-      prior !== state.trains ||
-      priorBoard !== state.boards ||
-      (state.trains && now - lastBoardSample > 3000)
-    ) {
-      if (prior !== state.trains) sampleTime = clock
-      prior = state.trains
+      now = Date.now(),
+      active = state.expectNS || (state.publicRail && snapshot && now - snapshot.time < 180000)
+    if (refresh || lastOV !== state.ov) {
+      lastOV = state.ov
+      fixes = regionalFixes(lastOV, timed, now)
+    }
+    if (prior !== rows || priorBoard !== state.boards || (rows && now - lastBoardSample > 3000)) {
+      prior = rows
       priorBoard = state.boards
       lastBoardSample = now
       live = []
@@ -482,7 +569,7 @@ export function national(scene, data, places, state, onLocation) {
           const [sx, sz] = stop.pos
           const at = matchRail(grid, { lng: sx / 68430 + 5.387, lat: 52.154 - sz / 111270 })
           if (at) {
-            const route = connectedRoute(grid, at, 860)
+            const route = connectedRoute(grid, at, 2100)
             const m = route.path.project(x, z)
             const angle = route.path.at(route.d).angle
             const sign = Math.cos(((row.richting - 90) * Math.PI) / 180 - angle) < 0 ? -1 : 1
@@ -496,20 +583,22 @@ export function national(scene, data, places, state, onLocation) {
         if (!match && Math.abs(x) < 150000 && Math.abs(z) < 175000) {
           const a = (((+row.richting || 0) - 90) * Math.PI) / 180
           match = {
-            path: new Path([-1, 1].map((s) => [x + s * 31 * Math.cos(a), z + s * 31 * Math.sin(a)])),
-            d: 31,
+            path: new Path([-1, 1].map((s) => [x + s * 310 * Math.cos(a), z + s * 310 * Math.sin(a)])),
+            d: 310,
             sign: 1,
             isolated: true,
           }
         }
         if (!match) continue
         const speed = Math.max(0, +row.snelheid || 0) / 3.6
-        const type = row.type === 'SPR' ? 'spr' : 'ic'
+        const type = /^(SPR|S|ST|RS|RE)/.test(row.type) ? 'spr' : 'ic'
         live.push({
-          ...connectedRoute(grid, match, Math.min(800, 100 + speed * 20)),
+          ...connectedRoute(grid, match, Math.min(2800, 350 + speed * 36)),
           ...(mark != null ? match : {}),
           mark,
           stop,
+          sample: row.sampleTime ?? clock,
+          missing: !!row.until,
           id: 'ns' + row.treinNummer,
           title: (row.estimate ? 'Geschat' : row.type || 'NS') + ' ' + row.treinNummer,
           speed: match.isolated ? 0 : speed,
@@ -517,80 +606,104 @@ export function national(scene, data, places, state, onLocation) {
         })
       }
     }
-    function train(path, id, title, d, sign, type, stop, mark, speed = 20) {
-      if (targets.has(id) || (prior && targets.has('rs' + id.slice(2)))) return
-      const p = railPose(path, d)
+    const updates = active && snapshot && now - snapshot.time < 180000
+    function train(t, d, speed, source, stopped = false, simulation = false) {
+      const { id, title, type } = t
+      let { path, sign = 1 } = t
+      let dx = 0,
+        dz = 0
+      if (!simulation) {
+        const next = followRail(
+          id,
+          path,
+          clamp(d, 0, path.length),
+          sign,
+          speed,
+          clock,
+          stopped,
+          () => (updates && timed.get(id)?.path) || (id === selected ? state.railInfo?.route?.path : null),
+        )
+        if (next.waiting) {
+          if (clock - next.time > 60) return
+          source = 'Wachten op aansluitende treinpositie'
+        }
+        ;({ draw: d, velocity: speed, path, sign, dx, dz } = next)
+      }
+      const p = path.at(d)
+      if (id !== selected && distance(p.x, p.z, view.x, view.z) > view.d * 2.7 + 1250) return
+      if (state.period && futureRoad(state.period, p.x, p.z, 'rail')) return
       if (
-        (!prior && !far && inCore(p.x, p.z) && mark == null && !(p.z < -1180 && p.x < 3300)) ||
-        distance(p.x, p.z, view.x, view.z) > view.d * 2.7 + 1250
+        (simulation || t.stops) &&
+        id !== selected &&
+        !onLand(p) &&
+        !grid.get(gridKey(p.x, p.z))?.some((r) => r.kind === 40 && r.path.project(p.x, p.z).error < 45)
       )
         return
-      const coaches = []
-      if (!far)
-        for (let i = -1; i <= 1; i++) {
-          const s = d + i * 20.25
-          if (s < 0 || s > path.length) continue
-          const car = railPose(path, s)
-          car.y = 0.31
-          draw.place(type + (i ? 'Front' : ''), car, car.angle + (i < 0 ? Math.PI : 0))
-          coaches.push(car)
-        }
-      targets.set(id, {
-        ...p,
+      const pose = railPose(path, d)
+      const target = {
+        ...pose,
+        x: pose.x + dx,
+        z: pose.z + dz,
+        dx,
+        dz,
         kind: 'train',
         path,
         d,
-        angle: p.angle + (sign < 0 ? Math.PI : 0),
+        angle: pose.angle + (sign < 0 ? Math.PI : 0),
         title,
-        short: title,
+        short: (source.includes('geschat') && t.stops ? '≈ ' : '') + title,
         speed,
-        source: prior
-          ? title.startsWith('Geschat')
-            ? 'Stationsbord · positie geschat'
-            : mark != null
-              ? 'NS · ' + stop.label
-              : 'NS · gemelde positie · spoor geschat'
-          : 'Simulatie',
-        coaches: coaches.length ? coaches : [p],
-      })
+        source: state.period ? 'Simulatie · huidige dienstregeling' : source,
+        coaches: [],
+        formation: consist(state, id, type),
+        simulatedStops: simulation ? t.stops : undefined,
+        estimate: (!!t.stops && source.includes('geschat')) || title.startsWith('Geschat'),
+      }
+      if (!far) drawCoaches(draw, target, sign, 0.31)
+      targets.set(id, target)
     }
-    if (state.train && prior)
+    const occupied = new Set()
+    if (prior)
       for (const t of live) {
-        let d = t.d + t.sign * t.speed * clamp(clock - sampleTime, 0, 20)
-        if (t.mark != null) {
-          if (
-            t.stop.dwell ||
-            (now < t.stop.dep && (t.mark - t.d) * t.sign >= 0 && (d - t.mark) * t.sign >= 0)
-          )
-            d = t.mark
-        }
-        const next = followRail(
-          t.id,
-          t.path,
-          clamp(d, 0, t.path.length),
-          t.sign,
-          t.speed,
-          clock,
-          t.stop?.dwell || t.speed === 0 || clock - sampleTime > 20,
+        occupied.add(t.id)
+        const age = clock - t.sample
+        let d = t.d + t.sign * t.speed * clamp(age, 0, 20)
+        if (
+          t.mark != null &&
+          (t.stop.dwell || (now < t.stop.dep && (t.mark - t.d) * t.sign >= 0 && (d - t.mark) * t.sign >= 0))
         )
-        train(t.path, t.id, t.title, next.draw, t.sign, t.type, t.stop, t.mark, next.velocity)
+          d = t.mark
+        const source = t.missing
+          ? 'Laatste NS-meting · wachten op nieuwe positie'
+          : t.title.startsWith('Geschat')
+            ? 'Stationsbord · positie geschat'
+            : t.mark != null
+              ? 'NS · ' + t.stop.label
+              : 'NS · gemelde positie · spoor geschat'
+        train(t, d, t.speed, source, t.stop?.dwell || t.speed === 0 || age > 20)
       }
-    if (prior || state.expectNS || !state.train) return
-    if (far) {
-      for (const { kind, path, seed } of items)
-        if (kind === 40 && path.length > 800 && seed % 9 === 1)
-          train(path, 'region' + seed, 'Intercity', (seed * 37 + clock * 20) % path.length, 1, 'ic')
-      return
-    }
-    const local = new Set()
-    for (let a = -2; a <= 2; a++)
-      for (let b = -2; b <= 2; b++) {
-        for (const t of grid.get(gridKey(view.x + a * 2000, view.z + b * 2000)) || []) local.add(t)
-      }
-    for (const { kind, path, seed } of local) {
-      if (kind === 40 && !prior && state.train && path.length > 370 && seed % 3 === 0) {
-        train(path, 'region' + seed, 'Intercity', (seed * 37 + clock * 20) % path.length, 1, 'ic')
-      }
+    if (active && !updates) return
+    if (!active) simulate ??= simulationRail(state.trainSchedule())
+    const { routes, time } = active ? { routes: timed, time: now } : simulate(clock)
+    for (const t of routes.values()) {
+      if (occupied.has(t.id)) continue
+      const position = timedPosition(t.stops, time)
+      if (!position) continue
+      const fix = active && fixes.get(t.id)
+      if (fix && now - fix.time < 90000) {
+        const age = (now - fix.time) / 1000
+        const stop = t.stops.find((s) => s.d >= fix.d && s.dep > now / 1000)
+        const d = Math.min(stop?.d ?? t.path.length, fix.d + clamp(age, 0, 20) * fix.speed)
+        train(t, d, fix.speed, 'OVapi · regiotrein · gemelde positie', !fix.speed || age > 20)
+      } else
+        train(
+          t,
+          position.d,
+          position.speed,
+          active ? 'OVapi · positie geschat uit rittijden' : 'Simulatie · dienstregeling',
+          position.speed === 0,
+          !active,
+        )
     }
   }
   // Cut detailed Dutch traffic at the border of the schematic map.

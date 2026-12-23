@@ -1,4 +1,5 @@
-import {mappedMarket} from './schoolplein.js'
+import { shopWindow, supermarkets } from './etalage.js'
+import { mappedMarket } from './schoolplein.js'
 import { gunzipSync, strFromU8 } from 'fflate'
 import { painted } from './geometry.js'
 import { local } from './figures.js'
@@ -69,13 +70,9 @@ const brands = [
   [/tinq/i, 'TinQ', '#274d8c', '#fac628'],
   [/avia/i, 'AVIA', '#c72a29'],
   [/tamoil/i, 'Tamoil', '#1947b3'],
-  [/albert heijn|^ah\b/i, 'AH', '#0089cf'],
-  [/jumbo/i, 'JUMBO', '#ffc629', '#1d1b19'],
-  [/^plus\b/i, 'PLUS', '#4f9f25'],
+  ...supermarkets,
   [/^hema/i, 'HEMA', '#e4232c'],
   [/media ?markt/i, 'MediaMarkt', '#d91a29'],
-  [/lidl/i, 'LIDL', '#154599', '#ffdd18'],
-  [/aldi/i, 'ALDI', '#184caa'],
   [/ikea/i, 'IKEA', '#1158a8', '#ffe847'],
   [/shell/i, 'Shell', '#ffd72d', '#ca3324'],
   [/^bp\b/i, 'bp', '#00864a'],
@@ -130,26 +127,8 @@ function edgeAt(b, row, x, z) {
   return best
 }
 function shop(tile, e, name, mall = false) {
-  const [title, color, ink] = brand(name)
-  const w = Math.min(e.l - 0.2, mall ? 16 : 9),
-    h = Math.min(1.7, w * 0.29)
-  const f = local(tile.basic, e.x, 0, e.z, e.a)
-  f(0x24414f, 0, 1.52, 0.23, w, 2.95, 0.32)
-  for (const i of [-0.47, -0.18, 0.18, 0.47]) f(0xe6e1d0, w * i, 1.56, 0.43, 0.12, 3, 0.13)
-  f(parseInt(color.slice(1), 16), 0, 3.01, 0.6, w + 0.19, 0.2, 1.4)
-  f(0x343f4a, 0, 3.05 + h * 0.5, 0.34, w, h, 0.47)
-  sign(
-    tile,
-    title,
-    e.x - 0.62 * Math.sin(e.a),
-    3.05 + h * 0.5,
-    e.z + 0.62 * Math.cos(e.a),
-    w,
-    h,
-    e.a,
-    color,
-    ink,
-  )
+  const w = Math.min(e.l - 0.2, mall ? 16 : 9)
+  shopWindow(tile, e.x, e.z, e.a, w, 'winkel', brand(name))
 }
 function station(part, x, z, name, angle) {
   const [label, color, ink] = brand(name || 'FUEL'),
@@ -337,7 +316,7 @@ export function facilities(key, extra, blocks, part, skip, roofs, paths, traits 
       if (extra.bedrijf?.some(([u, v]) => x === u && z === v)) info.style = 'company'
       else if (!extra.visitor?.some(([u, v]) => x === u && z === v)) info.style = 'retail'
     }
-    if(mappedMarket(x,z,name))continue
+    if (mappedMarket(x, z, name)) continue
     const e = edgeAt(b, roof.get(i), x, z)
     if (e) {
       const t = part(b[0], b[1])

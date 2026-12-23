@@ -31,7 +31,7 @@
       "featured": true
     },
     {
-      "name": "Flint",
+      "name": "Flint", "since": 1977,
       "type": "theatre",
       "x": 372,
       "z": -612,
@@ -81,7 +81,7 @@
       "osm": 13096113233
     },
     {
-      "name": "Zusterhuis · Onze Lieve Vrouw",
+      "name": "Zusterhuis · Onze Lieve Vrouw", "since": 1847,
       "type": "convent",
       "x": 393,
       "z": -60,
@@ -102,7 +102,7 @@
       "camera": [-122, -311, 94, -0.69, 0.67]
     },
     {
-      "name": "De Lichtkring",
+      "name": "De Lichtkring", "since": 1990,
       "type": "modern",
       "x": 697.5,
       "z": -3370.5,
@@ -113,7 +113,7 @@
       "osm": 42248991
     },
     {
-      "name": "Johanneskerk",
+      "name": "Johanneskerk", "since": 1962,
       "type": "chapel",
       "x": -75.6,
       "z": -204.6,
@@ -124,7 +124,7 @@
       "osm": 57965080
     },
     {
-      "name": "De Bron",
+      "name": "De Bron", "since": 1973,
       "type": "modern",
       "x": 1456.6,
       "z": -1316.9,
@@ -146,7 +146,7 @@
       "osm": 57977797
     },
     {
-      "name": "Christelijke Gereformeerde Kerk - Ichthuskerk",
+      "name": "Christelijke Gereformeerde Kerk - Ichthuskerk", "since": 1965,
       "type": "chapel",
       "x": 156.1,
       "z": 69.1,
@@ -157,7 +157,7 @@
       "osm": 57979166
     },
     {
-      "name": "Sint Joris op 't Zand",
+      "name": "Sint Joris op 't Zand", "since": 1899,
       "type": "neo",
       "x": 117.1,
       "z": -503.4,
@@ -168,7 +168,7 @@
       "osm": 57979726
     },
     {
-      "name": "De Brug",
+      "name": "De Brug", "since": 1970,
       "type": "modern",
       "x": 1468.4,
       "z": 140.9,
@@ -179,7 +179,7 @@
       "osm": 57983226
     },
     {
-      "name": "Elimkerk",
+      "name": "Elimkerk", "since": 1992,
       "type": "steeple",
       "x": 34.7,
       "z": 1673.2,
@@ -189,7 +189,7 @@
       "osm": 57998534
     },
     {
-      "name": "Nieuwe Kerk",
+      "name": "Nieuwe Kerk", "since": 1998,
       "type": "steeple",
       "x": -328.4,
       "z": 1033.1,
@@ -200,7 +200,7 @@
       "osm": 57999109
     },
     {
-      "name": "Appèlkerk",
+      "name": "Appèlkerk", "since": 1927,
       "type": "chapel",
       "x": -617.1,
       "z": 603.8,
@@ -211,7 +211,7 @@
       "osm": 58000477
     },
     {
-      "name": "RK St. Joseph",
+      "name": "RK St. Joseph", "since": 1925,
       "type": "basilica",
       "x": 3123.6,
       "z": -3748.3,
@@ -222,7 +222,7 @@
       "osm": 185289845
     },
     {
-      "name": "Martuskerk",
+      "name": "Martuskerk", "since": 1977,
       "type": "steeple",
       "x": -347.7,
       "z": 1244.8,
@@ -233,7 +233,7 @@
       "osm": 258541089
     },
     {
-      "name": "Van Diestkapel",
+      "name": "Van Diestkapel", "since": 1912,
       "type": "chapel",
       "x": 278.2,
       "z": 293.8,
@@ -244,7 +244,7 @@
       "osm": 258547107
     },
     {
-      "name": "Katholiek Apostolische Gemeente",
+      "name": "Katholiek Apostolische Gemeente", "since": 1910,
       "type": "chapel",
       "x": 371.2,
       "z": 196.3,
@@ -255,7 +255,7 @@
       "osm": 261661198
     },
     {
-      "name": "De Kandelaar",
+      "name": "De Kandelaar", "since": 1972,
       "type": "modern",
       "x": 868.5,
       "z": 109.5,
@@ -266,7 +266,7 @@
       "osm": 261661370
     },
     {
-      "name": "Evangelisch-Lutherse kerk",
+      "name": "Evangelisch-Lutherse kerk", "since": 1838,
       "type": "chapel",
       "x": 197,
       "z": -162.1,
@@ -321,7 +321,7 @@
       "osm": 261681189
     },
     {
-      "name": "Pinkstergemeente Immanuel",
+      "name": "Pinkstergemeente Immanuel", "since": 1960,
       "type": "modern",
       "x": 1464.1,
       "z": -1477.4,
@@ -332,7 +332,7 @@
       "osm": 261818189
     },
     {
-      "name": "De Hoeksteen",
+      "name": "De Hoeksteen", "since": 1975,
       "type": "modern",
       "x": 154.1,
       "z": -2101.3,
@@ -343,7 +343,7 @@
       "osm": 261858064
     },
     {
-      "name": "Brandpunt",
+      "name": "Brandpunt", "since": 1994,
       "type": "modern",
       "x": 919.6,
       "z": -3649.2,
@@ -354,7 +354,7 @@
       "osm": 261890509
     },
     {
-      "name": "Sint Ansfriduskerk",
+      "name": "Sint Ansfriduskerk", "since": 1900,
       "type": "basilica",
       "x": -992,
       "z": 1138.6,
@@ -365,7 +365,7 @@
       "osm": 262634589
     },
     {
-      "name": "Bergkerk",
+      "name": "Bergkerk", "since": 1951,
       "type": "berg",
       "x": -1367.5,
       "z": 617.2,
@@ -376,7 +376,7 @@
       "osm": 262644638
     },
     {
-      "name": "Nieuw-Apostolische Kerk",
+      "name": "Nieuw-Apostolische Kerk", "since": 1937,
       "type": "modern",
       "x": -601.2,
       "z": 386.7,
@@ -387,7 +387,7 @@
       "osm": 262644742
     },
     {
-      "name": "Westerkerk",
+      "name": "Westerkerk", "since": 1932,
       "type": "steeple",
       "x": -1129.4,
       "z": -731.6,
@@ -398,7 +398,7 @@
       "osm": 262695915
     },
     {
-      "name": "Emmaüskerk",
+      "name": "Emmaüskerk", "since": 1968,
       "type": "steeple",
       "x": -1480.3,
       "z": -704.5,
@@ -409,7 +409,7 @@
       "osm": 262696068
     },
     {
-      "name": "Sint-Henricuskerk · Sint-Cornelius",
+      "name": "Sint-Henricuskerk · Sint-Cornelius", "since": 1908,
       "type": "basilica",
       "x": -968.9,
       "z": -443.2,
@@ -420,7 +420,7 @@
       "osm": 262709338
     },
     {
-      "name": "De Adventkerk",
+      "name": "De Adventkerk", "since": 1960,
       "type": "modern",
       "x": 1062.3,
       "z": -1044.7,
@@ -431,7 +431,7 @@
       "osm": 262742125
     },
     {
-      "name": "Heilig Kruiskerk",
+      "name": "Heilig Kruiskerk", "since": 1957,
       "type": "steeple",
       "x": 647.9,
       "z": -1081,
@@ -442,7 +442,7 @@
       "osm": 262776211
     },
     {
-      "name": "Apostolisch Genootschap",
+      "name": "Apostolisch Genootschap", "since": 1970,
       "type": "modern",
       "x": 3.5,
       "z": -1133.2,
@@ -464,7 +464,7 @@
       "osm": 262818252
     },
     {
-      "name": "River Church",
+      "name": "River Church", "since": 1961,
       "type": "modern",
       "x": -1626.3,
       "z": -1396.2,
@@ -475,7 +475,7 @@
       "osm": 262818570
     },
     {
-      "name": "de Inham",
+      "name": "de Inham", "since": 1970,
       "type": "modern",
       "x": -835.9,
       "z": -2773.6,
@@ -486,7 +486,7 @@
       "osm": 263054545
     },
     {
-      "name": "De Schaapskooi · De Oase",
+      "name": "De Schaapskooi · De Oase", "since": 1967,
       "type": "modern",
       "x": 1054.5,
       "z": -707.4,

@@ -1,5 +1,8 @@
+import { sleepers, gaugeOffset, tieHeight } from './spoor.js'
 import urban from '../data/singelbruggen.json' with { type: 'json' }
 import { inside } from './grounds.js'
+import { stationArea } from './emplacement.js'
+import localDecks from '../data/lokaleviaducten.json' with { type: 'json' }
 import railRamps from '../data/spoordijken.json' with { type: 'json' }
 import { riverFrame } from './rivierbruggen.js'
 import { drawHighways, motorHeight } from './highways.js'
@@ -21,7 +24,7 @@ export function districtData(key) {
   }
   return row
 }
-import { matchingRoad, lanesAt, pavementWidth, laneWidth, dividers } from './lanes.js'
+import { onMotorway, matchingRoad, lanesAt, pavementWidth, laneWidth, dividers } from './lanes.js'
 const widths = [
   12.2, 6.6, 10.3, 6.6, 9.25, 6.6, 9, 6.2, 7.75, 5.8, 6.7, 5.2, 6.6, 6.5, 6.55, 3.2, 2.4, 2.17, 4.84, 0, 4.38,
 ]
@@ -50,13 +53,19 @@ export function profile([k, p, name, up, down]) {
   if (up != null) {
     const ring = !up && !down
     const span = n - up - down
-    const rise = ramps
-      ? ramps[0] === 555577668
-        ? 7.2
-        : 8.6
-      : ring || name === 'oprit'
-        ? 5.7
-        : Math.min(span > 120 ? 8 : 5.8, Math.max(1.7, Math.min(up || n * 0.32, down || n * 0.32) * 0.062))
+    const rise =
+      name === 'viaduct'
+        ? 6.1
+        : ramps
+          ? ramps[0] === 555577668
+            ? 7.2
+            : 8.6
+          : ring || name === 'oprit'
+            ? 5.7
+            : Math.min(
+                span > 120 ? 8 : 5.8,
+                Math.max(1.7, Math.min(up || n * 0.32, down || n * 0.32) * 0.062),
+              )
     const smooth = (f) => f * f * (3 - 2 * f)
     const height = (d) =>
       start +
@@ -186,6 +195,9 @@ function spans(key) {
     row.major = major
     row.scale = reliefScale
     const slabs = urbanDecks(key)
+    // Share the measured approach across all affected cells. The old
+    // short deck must be replaced, never drawn below a second viaduct.
+    const roads = [...(major || []), ...(localDecks.cells[key] || []).map((i) => localDecks.spans[i])]
     const remaining = (row.brug || [])
       .filter(([, p]) => {
         if (!slabs.length) return true
@@ -197,7 +209,7 @@ function spans(key) {
       })
       .filter(
         ([k, p]) =>
-          !major?.some(
+          !roads.some(
             ([t, , , , , a, b]) =>
               t === k && a[0] === p[0][0] && a[1] === p[0][1] && b[0] === p.at(-1)[0] && b[1] === p.at(-1)[1],
           ),
@@ -213,7 +225,7 @@ function spans(key) {
           extra.push(row)
     }
     row.spans = remaining
-      .concat(major || [], extra)
+      .concat(roads, extra)
       .map(profile)
       .filter((b) => b.n > 1)
     row.bins = new Map()
@@ -298,12 +310,30 @@ export function underDeck(x, z, u, v, rail = false) {
   const margin = at.span.foot ? 1.18 : Math.min(3.2, at.span.width * 0.46)
   return at.span.path.project(x, z).error <= margin && at.span.path.project(u, v).error <= margin
 }
-export function drawBridges(key, group, distant = false) {
-  drawHighways(key, group, distant)
+export function drawBridges(key, group, distant = false, era) {
+  const later = era?.later
+  drawHighways(key, group, distant, later, era?.year)
   const batch = new Batch()
   const row = spans(key)
   riverFrame(key, batch, row.spans)
   for (const span of row.spans) {
+    if (later && span.k <= 40) {
+      const p = span.path.at(span.n / 2)
+      if (
+        (era.streets &&
+          span.k >= 22 &&
+          span.k < 40 &&
+          ((era.year < 1937 && (span.name === 'viaduct' || span.name === 'oprit')) ||
+            [0.08, 0.5, 0.92].some((t) => {
+              const q = span.path.at(t * span.n)
+              return !era.onStreet(q.x, q.z, 16)
+            }))) ||
+        later(p.x, p.z, span.k === 40 ? 1 : span.k <= 21 ? 2 : 0) ||
+        (span.k >= 30 && span.k < 40 && era.cleared(p.x, p.z)) ||
+        (era.year < 1982 && span.foot && stationArea(p.x, p.z, era.year))
+      )
+        continue
+    }
     const { n, path, k, foot, width: w, height, rhine, kwekersweg, owner, up, down } = span
     if (owner !== key || (distant && n < 28)) continue
     const motor = k === 20 || k === 21 ? matchingRoad(path, k) : null
@@ -348,6 +378,11 @@ export function drawBridges(key, group, distant = false) {
     const paint = wood ? 0xa57a4c : k === 35 ? 0xb9684c : rail ? 0x847971 : 0x626e76
     const beam = wood ? 0x603f2a : rhine ? 0x3f6478 : 0x687d82
     const railing = wood ? 0xf2e5c4 : rhine ? 0xc0dfdd : 0xb9c6bc
+    if (rail && !distant) {
+      sleepers(path, (p, d) => {
+        batch.box(0x5e493e, p.x, height(d) + 0.15 + tieHeight / 2, p.z, 0.26, tieHeight, 2.77, p.angle)
+      })
+    }
     const slices = Array.from({ length: steps + 1 }, (_, i) => (i * n) / steps)
     if (motor) {
       for (const { lo, hi } of span.ramps) slices.push(lo, hi)
@@ -418,12 +453,6 @@ export function drawBridges(key, group, distant = false) {
             strip(0xe4d2b2, 0.028, 0.29, (side ? 1 : -1) * e.error * 0.5, 0.02)
         }
       }
-      if (rail && !distant) {
-        for (let d = Math.ceil(a / 0.93) * 0.93; d < b; d += 0.93) {
-          const p = path.at(d)
-          batch.box(0x5e493e, p.x, height(d) + 0.192, p.z, 0.25, 0.07, 2.77, p.angle)
-        }
-      }
       if (wood && !distant) {
         const p = path.at(a)
         batch.box(0x825c3b, p.x, height(a) + 0.158, p.z, 0.05, 0.024, w, p.angle)
@@ -434,7 +463,10 @@ export function drawBridges(key, group, distant = false) {
           strip(0xb46051, 0.025, 1.12, side * (w * 0.5 - 0.7), 0.018)
           strip(0xffedcd, 0.025, 0.09, side * (w * 0.5 - 1.31), 0.018)
         }
-        if (rail) strip(0x344355, 0.136, 0.19, side * 0.85, 0.066)
+        if (rail) {
+          strip(0x41494e, 0.08, 0.19, side * gaugeOffset, tieHeight + 0.04)
+          if (!distant) strip(0xd3cbbd, 0.02, 0.115, side * gaugeOffset, tieHeight + 0.09)
+        }
         if (rhine) {
           strip(0xbe6b54, 0.042, 2.25, side * 5.7, 0.015)
           strip(0xffedc4, 0.03, 0.13, side * 3.47, 0.015)
@@ -477,6 +509,7 @@ export function drawBridges(key, group, distant = false) {
         y = height(d) - thickness + 0.16,
         h = Math.max(0.65, y - elevationAt(p.x, p.z) + 1.4)
       const thick = wood ? 0.18 : rhine ? 2.45 : clamp(w * 0.14, 0.38, 1.62)
+      if (onMotorway(p.x, p.z, thick + 0.6)) continue
       batch.box(
         wood ? beam : 0xc2b6a2,
         p.x,

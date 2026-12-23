@@ -81,6 +81,8 @@ export const geometries = {
   ball: new T.IcosahedronGeometry(0.55, 1),
   body: new T.CapsuleGeometry(0.5, 0.8, 2, 7).scale(1, 1 / 1.8, 1),
   pine: new T.ConeGeometry(0.54, 1, 7),
+  octagon: new T.CylinderGeometry(0.5, 0.5, 1, 8).rotateY(Math.PI / 8),
+  spire: new T.ConeGeometry(0.5, 1, 8).rotateY(Math.PI / 8),
   pillar: new T.CylinderGeometry(0.5, 0.5, 1, 10),
   cap: new T.ConeGeometry(0.71, 1, 4).rotateY(Math.PI / 4),
   disc: new T.CircleGeometry(0.5, 12).rotateX(-Math.PI / 2),
@@ -176,9 +178,45 @@ export function loadModels(data) {
         if (color !== 0x445b65 && color !== 0xf0b547) keep.push(index[j], index[j + 1], index[j + 2])
       }
       geo.setIndex(keep)
+    } else if (/^huis[0-3]$/.test(type)) {
+      // These planters are part of the prefab, on both sides of each house.
+      const planter = new Set([0x6d514a, 0x4e9241, 0xffbb26, 0xfb5952])
+      geometries[type + 'Bloemen'] = geo.clone().setIndex(index)
+      const keep = []
+      for (let j = 0; j < index.length; j += 3)
+        if (!planter.has(buffer[index[j] * 7 + 6])) keep.push(index[j], index[j + 1], index[j + 2])
+      geo.setIndex(keep)
     } else geo.setIndex(index)
     geo.computeBoundingSphere()
     geometries[type] = geo
+    // Derive two single-deck Intercity variants from the same bogies and
+    // glazing. Keep the higher Koploper cab distinct from the sloping ICNG.
+    if (type === 'spr' || type === 'sprFront') {
+      for (const model of ['icm', 'icng']) {
+        const body = geo.clone()
+        const points = body.attributes.position,
+          paint = body.attributes.color
+        for (let i = 0; i < points.count; i++) {
+          const x = points.getX(i),
+            y = points.getY(i),
+            hex = buffer[7 * i + 6]
+          if (hex === 0xf7f9ee) {
+            color.setHex(model === 'icng' && y > 2.5 && x < 6 ? 0x104493 : 0xffbd05)
+            paint.setXYZ(i, color.r, color.g, color.b)
+          }
+          if (type === 'sprFront' && x > 7.5 && y > 2.2) {
+            const f = Math.min(1, (x - 7.5) * 1.3) * (y - 2.2)
+            if (model === 'icm') {
+              points.setY(i, y + 0.42 * f)
+              points.setX(i, Math.min(10.08, x + 0.63 * f))
+            } else points.setX(i, x - 0.46 * f)
+          }
+        }
+        body.computeVertexNormals()
+        body.computeBoundingSphere()
+        geometries[model + type.slice(3)] = body
+      }
+    }
   }
 }
 export const roofPaint = new T.MeshLambertMaterial({ flatShading: true })

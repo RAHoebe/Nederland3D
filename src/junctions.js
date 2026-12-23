@@ -41,6 +41,45 @@ export function junctions() {
         }
       }
   }
+  // A line clipped at a km boundary may continue in an unloaded tile. A
+  // junction in the middle of a polyline ends a spur, even on a long road.
+  function blind(link, dir) {
+    const { road, i } = link
+    if (!road.links || road.mtb || (road.kind !== 35 && (road.kind < 28 || road.kind > 32))) return false
+    const points = road.path.points
+    for (let j = i + dir; j >= 0 && j < points.length; j += dir) {
+      if (nodes.get(road.links[j].key)?.size > 1) return false
+      if (points[j + dir]) continue
+      return !points[j].some((v, axis) => v % 1000 === 0 && points[j - dir][axis] !== v)
+    }
+    return false
+  }
+  function volume(road) {
+    if (
+      !road.links ||
+      road.links.length < 2 ||
+      !road.path.length ||
+      road.mtb ||
+      (road.kind !== 35 && (road.kind < 28 || road.kind > 32))
+    )
+      return 1
+    const links = road.links
+    // A long isolated line without any junction can be part of a different
+    // network. There is no evidence for a quiet side street in this case.
+    if (road.path.length > 200 && links.every((l) => nodes.get(l.key)?.size === 1)) return 1
+    let quiet = 0
+    for (const dir of [-1, 1]) {
+      const end = dir === 1 ? links.length - 1 : 0
+      if (nodes.get(links[end].key)?.size !== 1) continue
+      let i = end - dir
+      while (i > 0 && i < links.length - 1 && nodes.get(links[i].key)?.size === 1) i -= dir
+      if (blind(links[i], dir)) quiet += Math.abs(road.path.distances[i] - road.path.distances[end])
+    }
+    // Retain some local access on long residential streets even when the
+    // entire visible network ends at the edge of the loaded area.
+    const local = Math.min(140, Math.max(0, (road.path.length - 100) * 1.4))
+    return Math.max(local / road.path.length, 1 - 0.86 * Math.min(1, quiet / road.path.length))
+  }
   function advance(a, step) {
     let { road, dir, d, seed } = a
     for (let hops = 0; step > 0 && hops < 32; hops++) {
@@ -75,7 +114,7 @@ export function junctions() {
           if (!to || (road === link.road && i === link.i && sign === -dir)) continue
           const delta = Math.cos(Math.atan2(to[1] - z, to[0] - x) - angle)
           if (delta < (road.mtb ? -0.98 : -0.78) || Math.hypot(to[0] - x, to[1] - z) < 0.01) continue
-          total += delta > 0.85 ? 4 : 1
+          total += (delta > 0.85 ? 4 : 1) * (bucket.size > 1 && blind(link, sign) ? 0.08 : 1)
           options.push({ link, sign, total })
         }
       if (road.mtb && road.route && options.some((o) => o.link.road.route === road.route)) {
@@ -126,8 +165,20 @@ export function junctions() {
       const gap = (distances[i] - a.d) * a.dir
       if (gap <= (car ? 3 : 1.9)) continue
       const k = a.road.links[i].key.slice(1)
-      if (!['0', '1'].some((m) => nodes.get(m + k)?.size > (m === String(mode(a.road.kind)) ? 1 : 0)))
-        continue
+      const self = a.road.links[i]
+      const other = nodes.has((car ? '1' : '0') + k)
+      const same = nodes.get(self.key)
+      if (!other && same.size === 1) continue
+      // Opposite copies of the same line share vertices. Reserve only
+      // genuine crossings and merges, so oncoming traffic can pass.
+      if (!other && same.size === 2) {
+        const [first, second] = same
+        const link = first === self ? second : first
+        const own = a.road.links
+        const theirs = link.road.links
+        if (own[i - 1]?.key === theirs[link.i + 1]?.key && own[i + 1]?.key === theirs[link.i - 1]?.key)
+          continue
+      }
       const grant = grants.get(k)
       if (grant && grant.owner !== a) return false
       if (!grant) grants.set(k, { owner: a, ttl: (gap + (car ? 4 : 1.5)) / a.speed + 0.2 })
@@ -156,15 +207,25 @@ export function junctions() {
     begin,
     mayEnter,
     rideDirection,
+    volume,
     limit: (agent, step) => diversions?.limit(agent, step) ?? step,
   }
 }
 
 // Keep lateral lane changes bounded as the tangent rotates around a corner.
-export function position(cursor, side, last, step) {
+export function position(cursor, side, last, step, shift) {
   const { road, dir, d } = cursor
-  const p = road.path.at(d, road.edge ?? side * dir)
+  const offset =
+    road.kind === 35 && road.edge != null && !road.mtb ? Math.abs(road.edge) * dir : (road.edge ?? side * dir)
+  const p = road.path.at(d, offset)
   if (dir < 0) p.angle += Math.PI
+  if (shift != null) {
+    const c = Math.cos(p.angle),
+      s = Math.sin(p.angle)
+    p.passLine = { x: p.x, z: p.z, c, s, shift }
+    p.x -= s * shift
+    p.z += c * shift
+  }
   if (last) {
     const dx = p.x - last.x,
       dz = p.z - last.z
@@ -181,9 +242,10 @@ export function position(cursor, side, last, step) {
 
 // Round a corner by sampling the same route ahead of the front axle.
 // The cursor and its deterministic branch choice stay on the original line.
-export function drivingPose(net, next, side, last, step) {
+export function drivingPose(net, next, side, last, step, shift) {
   const ahead = net.advance(next, 2.4)
-  const p = last && ahead.ended ? position(next, side, last, step) : position(next, side)
+  const p =
+    last && ahead.ended ? position(next, side, last, step, shift) : position(next, side, null, 0, shift)
   // Only taper at a genuine dead end, never at a shared tile edge or turn.
   const exit = next.dir > 0 ? next.road.path.length - next.d : next.d
   if (exit < 6) {
@@ -192,7 +254,7 @@ export function drivingPose(net, next, side, last, step) {
   }
   if (!last || !step || ahead.ended) return p
 
-  const q = position(ahead, side)
+  const q = position(ahead, side, null, 0, shift)
   const dx = q.x - last.x,
     dz = q.z - last.z
   const len = Math.hypot(dx, dz)
@@ -207,9 +269,23 @@ export function drivingPose(net, next, side, last, step) {
   return p
 }
 
+// Only local traffic follows an adjustable line. Keep the route cursor
+// unchanged so a passing manoeuvre cannot change the exit at a junction.
+export function streetPose(draw, network, next, agent, step, car) {
+  if (!step && agent.last) return { ...agent.last }
+  const shift = agent.busShift ?? draw.passing?.(agent, step) ?? 0
+  return car
+    ? drivingPose(network, next, agent.side, agent.last, step, shift)
+    : position(next, agent.side, agent.last, step, shift)
+}
+
 // A gridlock must never trigger a U-turn. If a route remains obstructed,
 // release one slot at a time and retry from the original road after a pause.
 export function delayed(a, dt) {
+  if (a.nearBus) {
+    a.wait = 0
+    return false
+  }
   a.wait = (a.wait || 0) + dt
   const car = mode(a.road.kind) === 0
   if (a.wait < (car ? 2.3 : 0.55) + ((a.seed >>> 0) % 150) * (car ? 0.01 : 0.004)) return false
@@ -221,6 +297,7 @@ export function restart(a) {
   a.dir = a.initialDir
   a.d = mode(a.home.kind) === 0 ? (a.initialDir > 0 ? 0 : a.home.path.length) : a.startD
   a.last = null
+  a.passingBus = a.busShift = null
   a.wait = 0
   a.cooldown = 0.6 + ((a.seed >>> 0) % 120) / 100
 }

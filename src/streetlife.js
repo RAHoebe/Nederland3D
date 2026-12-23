@@ -1,8 +1,9 @@
 import { crowd as bustle } from './stadsleven.js'
 import { survey } from './amenities.js'
-import { excludeSingletrack, cycleDensity, cycleOffset, outdoors } from './trails.js'
+import { markDirections, orientTraffic, trafficStarts } from './rijrichting.js'
+import { excludeSingletrack, cycleDensity, outdoors } from './trails.js'
 import { cargo, sky } from './freight.js'
-import { delayed, drivingPose, junctions, position, restart, sidestep } from './junctions.js'
+import { delayed, junctions, restart, sidestep, streetPose } from './junctions.js'
 import { bridgeTraffic } from './streetDetail.js'
 import { elevationAt } from './relief.js'
 import { dimensions } from './vessels.js'
@@ -20,11 +21,14 @@ export function streetLife(data, state, draw, camera, targets, local) {
   const rand = generator(2181),
     people = []
   const env = outdoors(data.land || [], true)
-  const segments = data.streets.map(([type, p]) => ({
-    type,
-    path: new Path(p),
-    kind: type === 'auto' ? 30 : type === 'fiets' ? 35 : 36,
-  }))
+  markDirections(data.streets, data.directions?.home)
+  const segments = data.streets.map(([type, p]) =>
+    orientTraffic({
+      type,
+      path: new Path(p),
+      kind: type === 'auto' ? 30 : type === 'fiets' ? 35 : 36,
+    }),
+  )
   const trails = []
   for (let i = -3; i <= 5; i++)
     for (let j = -4; j <= 1; j++) trails.push(...(survey(i + ',' + j).routes || []))
@@ -39,13 +43,15 @@ export function streetLife(data, state, draw, camera, targets, local) {
       cycle = type === 'fiets'
     const spacing = { auto: 560, fiets: 320, voet: 285, winkel: 18 }[type]
 
-    const count = Math.floor((route.length * 4) / cycleDensity(spacing, cycle && env.rural(route)) + rand())
+    const seed = rand()
+    const count = Math.floor(
+      (route.length * 4 * network.volume(road)) / cycleDensity(spacing, cycle && env.rural(route)) + seed,
+    )
+    const starts = walk ? null : trafficStarts(road, count, seed)
     for (let i = 0; i < count; i++) {
-      const sign = walk && rand() < 0.48 ? -1 : 1
+      const sign = walk ? (rand() < 0.48 ? -1 : 1) : starts[i].dir
       const speed = (walk ? 1.05 : cycle ? 3.7 : 6.4) * (1 + rand() * 0.45)
-      const startD = cycle
-        ? route.length * cycleOffset(i, count, rand())
-        : (route.length * (i + rand() * 0.55)) / count
+      const startD = walk ? (route.length * (i + rand() * 0.55)) / count : starts[i].offset
       people.push({
         road,
         home: road,
@@ -105,15 +111,10 @@ export function streetLife(data, state, draw, camera, targets, local) {
       model: 'sloep' + Math.floor(rand() * 3),
     })
   }
-  const busPositions = []
   function crowd(dt, clock) {
     const view = camera()
     if (view.d > 3050 || view.x < -5000 || view.x > 8200 || view.z < -6800 || view.z > 4500) return
     network.begin(dt, state.roadAlerts?.sites)
-    busPositions.length = 0
-    for (const t of targets.values())
-      if (t.kind === 'bus' && Math.abs(t.x - view.x) < 2700 && Math.abs(t.z - view.z) < 2700)
-        busPositions.push(t)
     const cells = new Map()
     const own = (x, z) => Math.floor(x / 9) * 65536 + Math.floor(z / 9)
     const { shoppers } = bustle(state)
@@ -133,6 +134,7 @@ export function streetLife(data, state, draw, camera, targets, local) {
       let permitted =
         state.signals?.limit(item.last, travel, car ? 'car' : cycle ? 'bike' : 'walk', item, dt) ?? travel
       if (car) permitted = network.limit(item, permitted)
+      permitted = draw.busLimit?.(item, permitted, car) ?? permitted
       const paused =
         (strolling && Math.sin(clock * 0.31 + item.speed * 168) > 0.96) ||
         (permitted < travel && permitted < 0.0001)
@@ -142,35 +144,16 @@ export function streetLife(data, state, draw, camera, targets, local) {
         restart(item)
         continue
       }
-      let p =
-        paused && item.last
-          ? { ...item.last }
-          : car
-            ? drivingPose(network, next, item.side, item.last, step)
-            : position(next, item.side, item.last, step)
+      let p = paused && item.last ? { ...item.last } : streetPose(draw, network, next, item, step, car)
       p.y = 0.18
       if (Math.hypot(view.x - p.x, view.z - p.z) > (car ? Math.max(860, view.d * 1.6) : 620)) {
         Object.assign(item, next)
         item.last = null
         continue
       }
-      // Buses have priority. Test a swept capsule along the vehicle, including
-      // the space it is about to occupy. Other road users yield before entering.
       function clearance(p) {
         let danger = false,
           overlap = false
-        for (const bus of busPositions) {
-          const dx = p.x - bus.x,
-            dz = p.z - bus.z
-          if (Math.abs(dx) > 25 || Math.abs(dz) > 25) continue
-          const c = Math.cos(bus.angle),
-            s = Math.sin(bus.angle)
-          const along = dx * c + dz * s,
-            lateral = Math.abs(-dx * s + dz * c)
-          if (along < -6.5 - radius || along > 15 + radius || lateral > 1.82 + radius) continue
-          danger = true
-          if (along < 6.45 + radius && lateral < 1.6 + radius) overlap = true
-        }
         const cell = own(p.x, p.z)
         for (let x = -1; x <= 1; x++)
           for (let z = -1; z <= 1; z++) {
@@ -361,8 +344,8 @@ export function streetLife(data, state, draw, camera, targets, local) {
     if (state.air && !state.flights?.length) sky(eye, clock, draw, targets)
   }
   return (dt, clock, now) => {
-    crowd(dt, clock)
-    waterAir(dt, clock, now)
+    if (!state.period) crowd(dt, clock)
+    if (!(state.period?.year < 1958)) waterAir(dt, clock, now)
   }
 }
 

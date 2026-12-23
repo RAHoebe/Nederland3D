@@ -984,7 +984,7 @@ export function swingSet(x, z, models) {
       x,
       z,
       (root) => {
-        root.position.set(x - 2.5, elevationAt(x, z) + 2.14, z)
+        root.position.set(x, elevationAt(x, z) + 2.14, z)
         const swings = [-1, 1].map((s, i) => {
           const p = object(root, (b) => {
             for (const j of [-0.25, 0.25]) b.box(steel, 0, -0.74, j, 0.034, 1.49, 0.034)

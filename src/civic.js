@@ -1,3 +1,4 @@
+import { shopAt } from './etalage.js'
 import { local } from './figures.js'
 import { inside } from './grounds.js'
 import { facadeLevels } from './facades.js'
@@ -426,7 +427,7 @@ export function civicBuildings(rows, getTile, blocks, skip, traits = [], home = 
           angle,
         )
       }
-    } else if (main) opening(b, main, kind)
+    } else if (main && !shopAt(getTile(main.a, main.c), main.a, main.c)) opening(b, main, kind)
     if (sky) {
       const { x: u, z: v, radius: r, h } = sky,
         angle = main?.angle || 0

@@ -8,10 +8,26 @@ const nightPower = { value: 0 }
 const season = { value: 0 },
   time = { value: 0 }
 // The same uniform drives the detailed tiles, permanent city layer and cached overview.
-export function overviewMaterial(material) {
+export function overviewMaterial(material, edge) {
+  material.customProgramCacheKey = () => (edge ? 'overview-blend' : 'overview')
   material.onBeforeCompile = (shader) => {
     shader.uniforms.season = season
     Object.assign(shader.uniforms, climateUniforms)
+    if (edge) {
+      shader.uniforms.mapEdge = edge
+      shader.vertexShader =
+        'varying vec2 tileXZ;\n' +
+        shader.vertexShader.replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\n tileXZ=(modelMatrix*vec4(transformed,1.)).xz;',
+        )
+      shader.fragmentShader =
+        'varying vec2 tileXZ; uniform vec3 mapEdge;\n' +
+        shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          'diffuseColor.a *= mix(smoothstep(3200.,5550.,distance(tileXZ,mapEdge.xy)),1.,mapEdge.z);\n #include <opaque_fragment>',
+        )
+    }
     shader.fragmentShader =
       'uniform float season; uniform vec4 airState,jaar;\n' +
       shader.fragmentShader.replace(
@@ -297,7 +313,7 @@ export function scenery(scene, state) {
     if (state.waves) time.value += dt
     const [dir, windSpeed] = forecast(
       view,
-      state.wind && state.auto && !state.climate?.live && view.d < 24000,
+      state.wind && state.auto && !state.past && !state.climate?.live && view.d < 24000,
     )
     const yaw = Number.isFinite(state.climate?.live?.wind_direction_10m)
       ? rotorYaw(state.climate.live.wind_direction_10m)
@@ -307,10 +323,16 @@ export function scenery(scene, state) {
       (['storm', 'thunder'].includes(state.climate?.type) ? 19 : windSpeed)
     clock += dt * (speed < 3 || speed >= 25 ? 0 : Math.min(1.35, speed / 7))
     for (const m of parts) m.count = 0
-    if (!state.wind || view.d > 24000) return
+    if (!state.wind || view.d > 24000 || state.period?.year < 1980) return
     const range = Math.min(22500, Math.max(1200, view.d * 1.35))
     for (const [x, z, height, diameter] of wind) {
       if (Math.abs(x - view.x) > range || Math.abs(z - view.z) > range || pole.count >= 600) continue
+      // Approximate commissioning era when a turbine lacks a date.
+      if (
+        state.period &&
+        state.period.year < (height >= 120 ? 2014 : height >= 75 ? 2002 : height >= 45 ? 1992 : 1980)
+      )
+        continue
       const h = Math.max(3, Math.min(180, height || 89)),
         l = diameter > 0 ? Math.min(h * 0.95, diameter / 2) : h * 0.53,
         visibility = Math.min(2.6, Math.max(1, view.d / 2100))

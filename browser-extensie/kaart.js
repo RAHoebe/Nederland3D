@@ -14,7 +14,8 @@ if (document.querySelector('meta[name="application-name"][content="Nederland3D"]
     active = false
     allowed.clear()
     ++epoch
-    for (const key of ['garmin', 'stations', 'luchtWater', 'verkeer', 'meldingen']) delete markers[key]
+    for (const key of ['garmin', 'stations', 'luchtWater', 'verkeer', 'meldingen', 'treintijden'])
+      delete markers[key]
     if (document.getElementById('nl3d-extension-refresh')) return
     const refresh = document.createElement('button')
     refresh.id = 'nl3d-extension-refresh'
@@ -110,7 +111,7 @@ if (document.querySelector('meta[name="application-name"][content="Nederland3D"]
     const { rail, id } = e.data
     if (
       typeof rail !== 'string' ||
-      !/^(?:trains|journey[0-9]{1,8}|(?:dep|arr)[A-Z]{1,5})$/.test(rail) ||
+      !/^(?:trains|stock[0-9]{0,8}|journey[0-9]{1,8}|(?:dep|arr)[A-Z]{1,5})$/.test(rail) ||
       !Number.isInteger(id)
     )
       return
@@ -122,7 +123,7 @@ if (document.querySelector('meta[name="application-name"][content="Nederland3D"]
     if (e.data?.type === 'nl3d-check-ns') inform()
     if (e.data?.type === 'nl3d-catalogue') routes(true)
   })
-  const last = { alerts: 0, ndw: 0, ov: 0, boats: 0, flights: 0 }
+  const last = { railTimes: 0, alerts: 0, ndw: 0, ov: 0, boats: 0, flights: 0 }
   listen(window, 'message', async (event) => {
     if (event.source !== window || event.data?.type !== 'nederland3d-request') return
     const feed = event.data.feed
@@ -150,6 +151,7 @@ if (document.querySelector('meta[name="application-name"][content="Nederland3D"]
       luchtWater: 'nederland',
       verkeer: 'beschikbaar',
       meldingen: 'ndw',
+      treintijden: 'ovapi',
     })
     api.onMessage.addListener((data) => {
       if (data?.type === 'ns-changed') inform(true)

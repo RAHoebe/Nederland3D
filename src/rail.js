@@ -1,135 +1,153 @@
-import { Path, clamp } from './geometry.js'
-import routes from '../data/sporen.json' with { type: 'json' }
+import stations from '../data/stations.json' with { type: 'json' }
+import { Path } from './geometry.js'
 
-// Centre of each stopping zone, derived from the OSM platform edges at Amersfoort.
-// The splits on tracks 4 and 5 are at different chainages.
-export const zones = {
-  1: [-1050, 79],
-  2: [-1050, 55],
-  4: [-990, 43],
-  '4a': [-1115, 50],
-  '4b': [-839, 31],
-  5: [-985, 19],
-  '5a': [-1054, 23],
-  '5b': [-744, -11],
-  6: [-1048, 18],
-  7: [-1048, 1],
+// A new snapshot is not necessarily a new measurement. Never restart the
+// extrapolation clock just because the server returns the same point.
+export function trainReports() {
+  let input,
+    rows,
+    expiry = Infinity
+  return (current, time) => {
+    if (input === current && time < expiry) return rows
+    input = current
+    expiry = Infinity
+    if (!current) return (rows = null)
+    const old = new Map(rows?.map((r) => [String(r.treinNummer), r]))
+    const next = new Map()
+    for (const r of current) {
+      const id = String(r.treinNummer),
+        p = old.get(id)
+      const repeated = p && p.lat === r.lat && p.lng === r.lng && p.snelheid === r.snelheid
+      next.set(id, { ...r, sampleTime: repeated ? p.sampleTime : time })
+      old.delete(id)
+    }
+    for (const [id, p] of old) {
+      const until = p.until ?? time + 60
+      if (time >= until) continue
+      expiry = Math.min(expiry, until)
+      next.set(id, { ...p, until })
+    }
+    return (rows = [...next.values()])
+  }
 }
-const paths = routes.map(([ref, west, east, points]) => Object.assign(new Path(points), { ref, west, east }))
-const normal = (s) =>
-  String(s || '')
-    .toLowerCase()
-    .replace(/\s/g, '')
-export function platformBoard(departures, arrivals) {
-  const result = new Map()
-  for (const [rows, field] of [
-    [arrivals, 'arr'],
-    [departures, 'dep'],
-  ]) {
-    for (const r of rows) {
-      if (!r.product?.number || r.cancelled) continue
-      const id = String(r.product.number)
-      const ref = normal(r.actualTrack || r.plannedTrack)
-      const time = Date.parse(r.actualDateTime || r.plannedDateTime)
-      if (!Object.hasOwn(zones, ref) || !Number.isFinite(time)) continue
-      const stop = result.get(id) || {}
-      stop[field] = time
-      stop[field + 'Ref'] = ref
-      stop[field + 'City'] = r.direction || r.origin
-      result.set(id, stop)
+
+// Match the operating day and station sequence once per TripUpdate batch.
+// Only interpolate between two known points of this service.
+export function timedRoutes(snapshot, db) {
+  const routes = new Map(),
+    paths = new Map()
+  for (const { nr, day, type, calls } of snapshot.rows) {
+    for (const [service, shape] of db.lines[Number(nr)] || []) {
+      if (!db.cal[service]?.includes(day) || !(db.shapes[shape]?.length > 1)) continue
+      if (!paths.has(shape)) paths.set(shape, new Path(db.shapes[shape]))
+      const path = paths.get(shape)
+      const stops = []
+      for (const [code, arr, dep] of calls) {
+        const station = stations[code]
+        if (!station) continue
+        const { distance: d, error } = path.project(station[1], station[2])
+        if (error > 600 || (stops.length && (stops.at(-1).d >= d || stops.at(-1).dep > arr))) continue
+        stops.push({ d, arr, dep: Math.max(arr, dep) })
+      }
+      const id = 'ns' + nr
+      if (stops.length > Math.max(1, routes.get(id)?.stops.length || 0))
+        routes.set(id, {
+          id,
+          path,
+          stops,
+          type: /^(SPR|ST|S|RS|RE)$/.test(type) ? 'spr' : 'ic',
+          title: (type || 'Trein') + ' ' + nr,
+        })
     }
   }
-  return result
+  return routes
 }
-function callAt(board, id, now) {
-  const row = board?.get(id)
-  if (!row) return null
-  const arr = row.arr ?? row.dep - 75000
-  const dep = row.dep ?? row.arr + 75000
-  if (now < Math.min(arr, dep) - 720000 || now > Math.max(arr, dep) + 720000) return null
-  const ref = now < arr ? row.arrRef || row.depRef : row.depRef || row.arrRef
-  return { ...row, ref, arr, dep: Math.max(arr, dep) }
-}
-export function lineFor(ref, east, west = -2689) {
-  return paths.find((t) => t.ref === ref[0] && t.east === east && t.west === west)
-}
-export function stationDistance(path, ref) {
-  return path.project(...zones[ref]).distance
-}
-export function valleyRoute(trip) {
-  const ref = Object.hasOwn(zones, normal(trip.track)) ? normal(trip.track) : '4b'
-  const east = trip.hvl ? (normal(trip.hvl) === '1' ? 13741 : 13682) : trip.forward ? 13682 : 13741
-  const path = lineFor(ref, east)
-  return { path, ref, from: stationDistance(path, ref), to: path.project(4786, -1392).distance }
-}
-export function trainPositions(rows, old, clock, board, now) {
-  const next = new Map()
-  for (const row of rows) {
-    const x = (row.lng - 5.387) * 68430,
-      z = (52.154 - row.lat) * 111270
-    if (!(x > -2190 && x < 5330 && z > -3850 && z < 1680)) continue
-    const id = String(row.treinNummer)
-    const previous = old.get(id)
-    const stop = callAt(board, id, now)
-    const heading = ((row.richting - 90) * Math.PI) / 180
-    const speed = Math.max(0, +row.snelheid || 0)
-    const atStation = x > -1370 && x < -620 && z > -90 && z < 125
-    let best
-    for (const track of paths) {
-      if (stop && track.ref !== stop.ref[0]) continue
-      const match = track.project(x, z)
-      const align = Math.cos(heading - track.at(match.distance).angle)
-      let sign = speed < 2 && previous ? previous.sign : align < 0 ? -1 : 1
-      if (atStation && stop && speed < 2) {
-        const east =
-          /Enschede|Deventer|Zwolle|Groningen|Leeuwarden|Schothorst|Vathorst|Ede|Barneveld|Berlin|Hengelo/i
-        sign = stop.depCity ? (east.test(stop.depCity) ? 1 : -1) : east.test(stop.arrCity) ? -1 : 1
-      }
-      const eastDest = sign > 0 ? stop?.depCity : stop?.arrCity
-      const towardHvl = /Barneveld|Ede|Deventer|Enschede|Apeldoorn|Hengelo|Berlin/i.test(eastDest)
-      const branch = eastDest && towardHvl !== track.east > 10000 ? 5 : 0
-      const right = (track.east > 10000 ? track.east === 13682 : track.east === 3297) === sign > 0
-      const score =
-        match.error +
-        (previous && previous.track !== track ? 2 : 0) +
-        (speed > 3 && Number.isFinite(align) ? (1 - Math.abs(align)) * 24 : 0) +
-        branch +
-        (right ? 0 : 1.6) +
-        (track.west === (sign > 0 ? -2689 : -2640) ? 0 : 0.6)
-      if (!best || score < best.score) best = { track, score, distance: match.distance, sign }
+export function timedPosition(stops, ms) {
+  const t = ms / 1000
+  if (t < stops[0].dep || t > stops.at(-1).arr) return
+  for (let i = 1; i < stops.length; i++) {
+    const a = stops[i - 1],
+      b = stops[i]
+    if (t > b.dep) continue
+    if (t >= b.arr) return { d: b.d, speed: 0 }
+    const dt = b.arr - a.dep,
+      elapsed = t - a.dep
+    const ramp = Math.min(20, dt / 5)
+    const speed = (b.d - a.d) / (dt - ramp)
+    if (speed > 95 || dt <= 0) return
+    const edge = Math.min(elapsed, dt - elapsed)
+    const covered = edge < ramp ? (edge * edge) / (2 * ramp) : edge - ramp / 2
+    return {
+      d: elapsed <= dt / 2 ? a.d + speed * covered : b.d - speed * covered,
+      speed: speed * Math.min(1, edge / ramp),
     }
-    if (!best || best.score > 85) continue
-    const mark = stop && stationDistance(best.track, stop.ref)
-    const dwell = stop && atStation && (speed < 2 || (now >= stop.arr && now <= stop.dep && speed < 13))
-    if (dwell) best.distance = mark
-    const same = previous?.track === best.track
-    const repeated = same && previous.x === x && previous.z === z && previous.speed === speed
-    next.set(id, {
-      ...best,
-      x,
-      z,
-      speed,
-      stop,
-      mark,
-      dwell,
-      clock: repeated ? previous.clock : clock,
-      draw: same && !dwell ? previous.draw : best.distance,
-      type: row.type === 'SPR' ? 'spr' : 'ic',
+  }
+}
+// Some regional rail operators also publish VehiclePositions. A number
+// alone is ambiguous: require a rail trip, a nearby shape and the right time.
+export function regionalFixes(rows, routes, now) {
+  const found = new Map()
+  for (const row of rows || []) {
+    if (now - row.time > 90000 || row.time > now + 10000) continue
+    const nr = /^[^:]+:[^:]+:[^:]+:(\d{5,6})$/i.exec(row.id)?.[1]
+    if (!nr) continue
+    const trip = routes.get('ns' + nr)
+    if (!trip) continue
+    const expected = timedPosition(trip.stops, row.time)
+    if (!expected) continue
+    const match = trip.path.project(row.x, row.z)
+    if (match.error > 55 || Math.abs(expected.d - match.distance) > 5000) continue
+    found.set(trip.id, {
+      d: match.distance,
+      speed: row.stopped ? 0 : (row.speed ?? expected.speed),
+      time: row.time,
     })
   }
-  return next
+  return found
 }
-export function advanceTrain(t, dt, clock, now) {
-  let desired = t.distance + ((t.sign * t.speed) / 3.6) * clamp(clock - t.clock, 0, 25)
-  if (t.stop && now < t.stop.dep && (t.mark - t.distance) * t.sign >= 0 && (desired - t.mark) * t.sign >= 0)
-    desired = t.mark
-  if (t.dwell) return (t.draw = t.mark)
-  const error = desired - t.draw
-  if (Math.abs(error) > 600) t.draw = desired
-  else if (error * t.sign > 0) {
-    const cruise = t.speed / 3.6
-    const limit = cruise + clamp((Math.abs(error) - cruise * dt) * 0.33, 0, 9)
-    t.draw += t.sign * Math.min(Math.abs(error), limit * dt)
+// Use a single representative service day and an afternoon simulation clock.
+// No wall-clock time, network access or city-specific demonstration runs.
+export function simulationRail(db) {
+  const days = new Map()
+  for (const rows of Object.values(db.lines))
+    for (const [service] of rows)
+      for (const date of db.cal[service]) days.set(date, (days.get(date) || 0) + 1)
+  const day = [...days].sort((a, b) => b[1] - a[1])[0][0]
+  const services = []
+  for (const [nr, rows] of Object.entries(db.lines)) {
+    const trip = rows.find(
+      ([service, shape]) => db.cal[service].includes(day) && db.shapes[shape]?.length > 1,
+    )
+    if (trip) services.push([nr, ...trip.slice(1)])
   }
-  return t.draw
+  let active = new Map(),
+    minute = -1
+  return (clock) => {
+    const seconds = 14 * 3600 + (clock % (6 * 3600))
+    if (Math.floor(seconds / 60) !== minute) {
+      minute = Math.floor(seconds / 60)
+      const next = new Map()
+      for (const [nr, shape, calls] of services) {
+        if (calls.length < 2 || minute < calls[0][2] || minute > calls.at(-1)[1]) continue
+        const id = 'dienst' + nr
+        if (active.has(id)) {
+          next.set(id, active.get(id))
+          continue
+        }
+        const path = new Path(db.shapes[shape])
+        const stops = []
+        for (const [stop, a, b] of calls) {
+          const [name, x, z, platform] = db.stops[stop],
+            m = path.project(x, z)
+          if (m.error > 600 || stops.at(-1)?.d >= m.distance) continue
+          stops.push({ name, platform, d: m.distance, arr: a * 60, dep: b * 60 })
+        }
+        if (stops.length < 2) continue
+        const type = path.length / stops.length < 10000 ? 'spr' : 'ic'
+        next.set(id, { id, path, stops, type, title: 'Trein ' + nr })
+      }
+      active = next
+    }
+    return { routes: active, time: seconds * 1000 }
+  }
 }

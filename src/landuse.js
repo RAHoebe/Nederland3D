@@ -1,5 +1,8 @@
 import { poultryRun } from './fields.js'
-import { windowGlass } from './geometry.js'
+import { shopWindow } from './etalage.js'
+import { storefrontPoints } from './buurtpunten.js'
+import { nearbyRoads } from './streetDetail.js'
+import { Path, windowGlass } from './geometry.js'
 import { extraData } from './facilities.js'
 
 export function mergeSurvey(rows, local) {
@@ -135,7 +138,13 @@ function countryInn(b, [x, z, w, d, a], side) {
     }
   }
 }
-export function storefronts(local, blocks, part, skip, roofs, rural = false) {
+export function storefronts(local, blocks, part, skip, roofs, rural = false, shops = [], streets = []) {
+  const fronts = []
+  if (!shops.length && !local.p?.some(([k]) => k >= 15 && k <= 18)) return fronts
+  const streetsAt = nearbyRoads(
+    streets.map((p) => [new Path(p), 0]),
+    22,
+  )
   const edges = new Map(),
     placed = new Set()
   const rows = new Map(roofs.map((r) => [r[0], r]))
@@ -193,23 +202,42 @@ export function storefronts(local, blocks, part, skip, roofs, rural = false) {
         grid.get(key).push(id)
       }
   }
-  for (const [type, px, pz] of local.p || []) {
+  const tenants = shops.map(([x, z, kind]) => [17, x, z, kind])
+  for (const [index, [type, px, pz, category]] of [...tenants, ...(local.p || [])].entries()) {
+    const exact = index < tenants.length
     if (type < 15 || type > 18) continue
+    const store = type === 17
+    if (store && !exact && shops.some(([u, v]) => Math.hypot(u - px, v - pz) < 9)) continue
     let nearest,
-      best = 21
+      best = store ? 29 : 21
     for (const id of grid.get(code(px, pz)) || []) {
       const [x, z, w, d] = blocks[id]
       if (Math.abs(x - px) > w + d + 10 || Math.abs(z - pz) > w + d + 10 || skip.has(id) || w * d < 19)
         continue
       for (const [u, v, a, l] of outline(id)) {
-        const off = Math.max(0, l * 0.5 - 2),
+        const width = Math.min(store ? 8.2 : 5.3, l - 0.3)
+        const off = Math.max(0, (l - width - 0.2) * 0.5),
           t = Math.max(-off, Math.min(off, (px - u) * Math.cos(a) + (pz - v) * Math.sin(a)))
         const q = u + t * Math.cos(a),
           r = v + t * Math.sin(a),
           dist = Math.hypot(q - px, r - pz)
-        if (dist < best) {
-          best = dist
-          nearest = [q, r, a, Math.min(5.3, l - 0.3), id]
+        if (dist > 21 || dist >= best) continue
+        // A shop node is usually inside the building. Prefer a wall
+        // opening onto a street over a closer shared party wall.
+        let penalty = 0
+        if (store) {
+          penalty = 8
+          for (const [path] of streetsAt(q, r)) {
+            const hit = path.project(q, r)
+            if (hit.error > 21) continue
+            const point = path.at(hit.distance)
+            if ((point.x - q) * Math.sin(a) - (point.z - r) * Math.cos(a) > 0.42 * hit.error)
+              penalty = Math.min(penalty, hit.error * 0.23)
+          }
+        }
+        if (dist + penalty < best) {
+          best = dist + penalty
+          nearest = [q, r, a, width, id]
         }
       }
     }
@@ -217,7 +245,13 @@ export function storefronts(local, blocks, part, skip, roofs, rural = false) {
     const [x, z, a, w, id] = nearest,
       key = Math.round(x / 3) + ',' + Math.round(z / 3)
     if (placed.has(key)) continue
+    if (fronts.some(([u, v, span]) => Math.hypot(u - x, v - z) < (w + span) * 0.48)) continue
     placed.add(key)
+    if (store) {
+      shopWindow(part(x, z), x, z, a + Math.PI, w, exact ? category : 'winkel')
+      fronts.push([x, z, w])
+      continue
+    }
     const building = blocks[id]
     if (
       rural &&
@@ -256,8 +290,9 @@ export function storefronts(local, blocks, part, skip, roofs, rural = false) {
       for (const i of [-1, 1]) f(tint, 1 + i * 0.7, 0.32, -1.24, 0.396, 0.47, 0.44)
     }
   }
+  return fronts
 }
-export function coreServices(data, part, protectedIds, roofs) {
+export function coreServices(data, part, protectedIds, roofs, shopFaces) {
   const local = extraData('home'),
     traits = []
   farmBuildings(local, data.blocks, part, protectedIds, traits, roofs)
@@ -275,6 +310,15 @@ export function coreServices(data, part, protectedIds, roofs) {
           (poi[0] !== 17 || Math.hypot(poi[1], poi[2]) > 500)
         )
           p.push(poi)
-  storefronts({ p }, data.blocks, part, protectedIds, roofs)
+  const shops = []
+  for (let i = -3; i <= 5; i++)
+    for (let j = -4; j <= 1; j++)
+      for (const row of storefrontPoints(i, j)) {
+        const [x, z] = row
+        if (x > -2180 && x < 5320 && z > -3840 && z < 1670) shops.push(row)
+      }
+  const streets = [...data.streets, ...data.roads.filter(([w]) => w > 0)].map(([, p]) => p)
+  const fronts = storefronts({ p }, data.blocks, part, protectedIds, roofs, false, shops, streets)
+  shopFaces?.push(...fronts)
   return traits
 }

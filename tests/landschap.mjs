@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Path, generator } from '../src/geometry.js'
+import { Path } from '../src/geometry.js'
 import { trackCamera } from '../src/activities.js'
 import { centre, dividers, laneWidth, paintLanes, lanesAt, registerMotorways } from '../src/lanes.js'
 import { motorways } from '../src/motorways.js'
-import { cycleDensity, cycleOffset, outdoors } from '../src/trails.js'
+import { trafficStarts } from '../src/rijrichting.js'
+import { cycleDensity, outdoors } from '../src/trails.js'
 import { junctions } from '../src/junctions.js'
 import { aircraftAt } from '../src/raceways.js'
 import { pitchMask } from '../src/sport.js'
@@ -79,8 +80,9 @@ test('Forest mask preserves clearings. Cyclists have variable gaps and half dens
     ),
   )
   assert.equal(cycleDensity(90, true), 2 * cycleDensity(90, false))
-  const rand = generator(3),
-    p = Array.from({ length: 9 }, (_, i) => cycleOffset(i, 9, rand()))
+  const p = trafficStarts({ kind: 35, path: { length: 1000 } }, 9, 0.314)
+    .map((a) => a.offset)
+    .sort((a, b) => a - b)
   const gaps = p.slice(1).map((x, i) => x - p[i])
   assert.ok(Math.max(...gaps) > Math.min(...gaps) * 1.5)
 })

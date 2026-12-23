@@ -47,6 +47,12 @@ De map `kaart/` is invoer voor de build. Bewerk broncode in `src/` en de extensi
 
 Controleer ook de [nieuwe 3D-details en bewegingen](beeld-en-beweging.md). Voor een snelle deelcontrole na de build kun je `node --test tests/renderdetail.mjs tests/extra-rendering.mjs` gebruiken. De volledige tests blijven onderdeel van de oplevering.
 
+## Tijdreis controleren
+
+Open de kalender naast **Verkennen** en wissel tussen 1900 en **Nu**. Controleer of het uitzicht behouden blijft en of een gedeelde link ook het jaar herstelt. Bij een historische kaart blijven de livebronnen uit. De snelle versies laden `peiljaren.js`, `grondtoen.js` en `wegentoen.js` pas bij het eerste historische uitzicht.
+
+Met `node tools/tijdcontrole.mjs` controleer je de locaties van steden, dorpen en stations. Voeg `--landelijk` toe voor alle kaarttegels. Met `--landelijk --wegen` meet je voor 1903 hoeveel wegdelen niet aansluiten. Zie [metingen en beperkingen](tijdreis.md#lokale-controle) en [tijdlagen opnieuw maken](tijdreis.md#tijdlagen-opnieuw-maken).
+
 ## Problemen opsporen
 
 - Ontbreekt de kaart, controleer dan of het startbestand naast de juiste map staat. Pak downloads volledig uit.

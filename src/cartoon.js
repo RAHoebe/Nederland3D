@@ -12,7 +12,7 @@ export function vehicleFit(name) {
   if (name.startsWith('fiets')) return fit(1.7, 2.65, 1.35)
   if (name === 'vliegtuig') return fit()
   // The models already include mirrors. Keep their footprint inside a lane.
-  if (name === 'bus') return fit(1, 1.62, 1)
+  if (name === 'bus') return fit(1, 1.62, 0.86)
   if (name === 'car8') return fit(1, 1.56, 0.83)
   if (name.startsWith('car')) return fit(1.04, 1.85, 1)
   if (/^(ic|spr|valley)/.test(name)) return fit(1, 1.53, 1.1)

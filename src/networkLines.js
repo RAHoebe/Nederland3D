@@ -1,3 +1,4 @@
+import { closedSegments } from './jaartal.js'
 import * as T from 'three'
 import { BACKDROP_DISTANCE } from './mapScale.js'
 
@@ -90,8 +91,43 @@ export function networkLines(scene, data) {
       layers.push({ mesh, width, min, kind })
     }
   }
-  return (d, night) => {
+  const originals = new Map()
+  let shown
+  return (d, night, period) => {
     if (!layers.length && d > BACKDROP_DISTANCE) setup()
+    if (d > BACKDROP_DISTANCE && shown !== period?.year) {
+      shown = period?.year
+      for (const kind of [20, 21, 40, 41, 0]) {
+        const geo = batches.get(kind)
+        if (!geo) continue
+        let attr = geo.getAttribute('segment')
+        if (!originals.has(kind)) originals.set(kind, attr.array.slice())
+        const all = originals.get(kind)
+        const closed = closedSegments(period, kind)
+        let kept = 0
+        for (let i = 0; i < all.length; i += 4) {
+          if (closed(i / 4)) continue
+          for (let j = 0; j < 4; j++) attr.array[kept++] = all[i + j]
+        }
+        if (kind === 40 && period?.roads.railHistory) {
+          const extra = []
+          for (const [a, b, points] of period.roads.railHistory)
+            if (shown >= a && shown < b)
+              for (let j = 1; j < points.length; j++) extra.push(...points[j - 1], ...points[j])
+          if (attr.array.length < kept + extra.length) {
+            const expanded = new Float32Array(all.length + extra.length)
+            expanded.set(attr.array.subarray(0, kept))
+            geo.dispose()
+            attr = new T.InstancedBufferAttribute(expanded, 4)
+            geo.setAttribute('segment', attr)
+          }
+          attr.array.set(extra, kept)
+          kept += extra.length
+        }
+        geo.instanceCount = kept / 4
+        attr.needsUpdate = true
+      }
+    }
     size.set(innerWidth, innerHeight)
     tint.setHex(night ? 0x9eb7d5 : 0xffffff)
     for (const { mesh, width, min, kind } of layers) {

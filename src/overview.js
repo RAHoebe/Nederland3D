@@ -1,15 +1,18 @@
+import { landClass } from './jaartal.js'
 import { loadAsset } from './lazy.js'
 import { gunzipSync } from 'fflate'
 // This function also runs in a Blob worker in the single-file builds.
 // Keep its inputs explicit so the fallback and the worker paint identical maps.
-export function paint(c, data, x0, z0, span, localLines, size = 2560) {
+export function paint(c, data, x0, z0, span, localLines, size = 2560, year, classify = landClass) {
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi))
   const large = span >= 300000
   c.width = c.height = span > 1000000 ? 1536 : large ? Math.max(2560, size) : size
   const ctx = c.getContext('2d', { willReadFrequently: true })
   ctx.scale(c.width / span, c.height / span)
   ctx.translate(span / 2 - x0, span / 2 - z0)
-  ctx.fillStyle = '#77b8c2'
+  const close = year && span <= 32768
+  const sea = close ? '#579bb0' : '#77b8c2'
+  ctx.fillStyle = sea
   ctx.fillRect(x0 - span / 2, z0 - span / 2, span, span)
   const scale = clamp(span / 352000, 0.038, 1.4)
   function line(pts) {
@@ -47,11 +50,11 @@ export function paint(c, data, x0, z0, span, localLines, size = 2560) {
     }
     ctx.restore()
   }
-  for (const [i, p] of data.coast.entries()) fill(p, data.sand[i] ? '#e4cc94' : '#b4cf88')
+  for (const [i, p] of data.coast.entries()) fill(p, data.sand[i] ? '#e4cc94' : close ? '#9ebf7e' : '#b4cf88')
   // The actual lake shores are present in overviewWater and the closed OSM ways.
   const woods = [
     '',
-    '#77b8c2',
+    sea,
     '#78af70',
     '#adab8d',
     '#ecd7a8',
@@ -64,6 +67,12 @@ export function paint(c, data, x0, z0, span, localLines, size = 2560) {
     '#c4bab0',
     '#87bc7b',
   ]
+  if (close) {
+    woods[2] = '#71a77e'
+    woods[3] = '#ab90aa'
+    woods[7] = '#9dbc75'
+    woods[8] = '#b8c180'
+  }
   function layer(pass) {
     const records = data.summary
     for (let i = 0, end; i < records.length; i = end) {
@@ -84,19 +93,87 @@ export function paint(c, data, x0, z0, span, localLines, size = 2560) {
       }
     }
   }
+  // Paint changes in the same order as the detail meshes. Save the selected
+  // polygons once, since the archive also contains every other survey year.
+  const surfaces = [[], [], []]
+  function selectLand() {
+    if (!year || !data.ground) return
+    for (const key in data.ground) {
+      const [tx, tz] = key.split(',').map(Number)
+      if (Math.abs(tx * 1000 + 500 - x0) > span / 2 + 500 || Math.abs(tz * 1000 + 500 - z0) > span / 2 + 500)
+        continue
+      for (const [types, ...paths] of data.ground[key]) {
+        const k = classify(types, year)
+        if (!k) continue
+        if (k === 1 && types.length === 7 && tx >= -35 && tx <= -33 && tz >= -26 && tz <= -25) continue
+        surfaces[types.length === 7 && k !== 1 ? 0 : k === 1 && types.length !== 8 ? 2 : 1].push([
+          tx,
+          tz,
+          k,
+          types,
+          paths,
+        ])
+      }
+    }
+  }
+  function historic(pass) {
+    for (const [tx, tz, k, types, paths] of surfaces[pass]) {
+      ctx.fillStyle = woods[k]
+      ctx.beginPath()
+      for (const p of paths) {
+        ctx.moveTo(tx * 1000 + p[0], tz * 1000 + p[1])
+        for (let i = 2; i < p.length; i += 2) ctx.lineTo(tx * 1000 + p[i], tz * 1000 + p[i + 1])
+        ctx.closePath()
+      }
+      ctx.fill('evenodd')
+      // Tile clipping creates coincident antialiased edges. Seal the
+      // water outlines with a one-pixel stroke in the same colour.
+      if (k === 1 && (types.length === 2 || types.length === 7)) {
+        ctx.strokeStyle = woods[1]
+        ctx.lineWidth = (1.2 * span) / c.width
+        ctx.stroke()
+      }
+    }
+  }
+  selectLand()
   layer(0)
+  historic(0)
   layer(1)
   for (const [[a, b, u, v], rings] of data.water)
     if (large || (a < x0 + span / 2 && u > x0 - span / 2 && b < z0 + span / 2 && v > z0 - span / 2))
       fill(rings, woods[1])
-  if (span < 130000) {
+  historic(1)
+  const early = year < 1982 && data.streets
+  if (early && span < 300000) {
+    ctx.beginPath()
+    for (const key in data.streets) {
+      const [tx, tz] = key.split(',').map(Number)
+      if (Math.abs(tx * 1000 + 500 - x0) > span / 2 + 500 || Math.abs(tz * 1000 + 500 - z0) > span / 2 + 500)
+        continue
+      for (const p of data.streets[key]) {
+        if (
+          Array.isArray(p[0])
+            ? year < p[0][0] || year >= p[0][1]
+            : Math.abs(p[0]) > year || (p[0] < 0 && span > 50000)
+        )
+          continue
+        ctx.moveTo(tx * 1000 + p[1], tz * 1000 + p[2])
+        for (let i = 3; i < p.length; i += 2) ctx.lineTo(tx * 1000 + p[i], tz * 1000 + p[i + 1])
+      }
+    }
+    ctx.lineJoin = ctx.lineCap = 'round'
+    ctx.lineWidth = Math.max(7, span / 3200)
+    ctx.strokeStyle = span > 50000 ? '#e7daba' : year < 1950 ? '#ab9d89' : '#90908d'
+    ctx.stroke()
+  }
+  if (!early && span < 130000) {
     ctx.beginPath()
     layer(2)
     ctx.lineWidth = Math.max(9, scale * 126)
     ctx.strokeStyle = '#f8efd9'
     ctx.stroke()
   }
-  if (span < 135000 && localLines) {
+  if (!early && span < 135000 && localLines) {
     ctx.lineJoin = ctx.lineCap = 'round'
     ctx.lineWidth = Math.max(9, span / 2800)
     ctx.strokeStyle = '#fbf1d8'
@@ -109,10 +186,11 @@ export function paint(c, data, x0, z0, span, localLines, size = 2560) {
     ctx.stroke()
   }
 
+  historic(2)
   return c
 }
 
-function runPainter(draw) {
+function runPainter(draw, classify) {
   const source = {}
   self.onmessage = async ({ data }) => {
     if (data.encoded) {
@@ -129,19 +207,24 @@ function runPainter(draw) {
       }
       return
     }
+    if (data.ground) {
+      source.streets = data.streets
+      source.ground = data.ground
+      return
+    }
     if (data.field) {
       const rows = (source[data.field] ??= [])
       for (const row of data.rows) rows.push(row)
       return
     }
-    const { x, z, span, size } = data
+    const { x, z, span, size, year } = data
     const start = performance.now()
-    const c = draw(new OffscreenCanvas(1, 1), source, x, z, span, source.lines, size)
+    const c = draw(new OffscreenCanvas(1, 1), source, x, z, span, source.lines, size, year, classify)
     // Transfer the packed pixels. A GPU-backed bitmap can otherwise block the
     // renderer on a synchronous readback when changing WebGL contexts.
     const pixels = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
     const image = { pixels: new Uint8Array(pixels.buffer), width: c.width }
-    self.postMessage({ image, x, z, span, size, paint: performance.now() - start }, [pixels.buffer])
+    self.postMessage({ image, x, z, span, size, year, paint: performance.now() - start }, [pixels.buffer])
   }
 }
 
@@ -175,7 +258,9 @@ export function overviewPainter(source) {
     encoded = node.textContent
     if (typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined') return fallback()
     const url = URL.createObjectURL(
-      new Blob(['(' + runPainter.toString() + ')(' + paint.toString() + ')'], { type: 'text/javascript' }),
+      new Blob(['(' + runPainter.toString() + ')(' + paint.toString() + ',' + landClass.toString() + ')'], {
+        type: 'text/javascript',
+      }),
     )
     try {
       worker = new Worker(url)
@@ -211,12 +296,22 @@ export function overviewPainter(source) {
     }
   }
   const matches = (a, b) =>
-    a && b && a.span === b.span && a.size === b.size && Math.hypot(a.x - b.x, a.z - b.z) < b.span * 0.19
-  return (request) => {
+    a &&
+    b &&
+    a.year === b.year &&
+    a.span === b.span &&
+    a.size === b.size &&
+    Math.hypot(a.x - b.x, a.z - b.z) < b.span * 0.19
+  return (request, ground, streets) => {
     if (result && !matches(result, request)) {
       result = null
     }
     if (!request) return
+    if (ground && !source.ground && (ready || failed)) {
+      source.ground = ground
+      source.streets = streets
+      worker?.postMessage({ ground, streets })
+    }
     if (result) {
       const done = result
       result = null
@@ -231,7 +326,16 @@ export function overviewPainter(source) {
       const { x, z, span } = request
       return {
         ...request,
-        image: paint(document.createElement('canvas'), source, x, z, span, source.lines, request.size),
+        image: paint(
+          document.createElement('canvas'),
+          source,
+          x,
+          z,
+          span,
+          source.lines,
+          request.size,
+          request.year,
+        ),
       }
     }
     if (ready && !pending) {

@@ -23,6 +23,8 @@ De kaart draait met JavaScript, Three.js en WebGL 2. De standaardbuild gebruikt 
 | Verkeer en OV | `src/motion.js`, `src/vehicles.js`, `src/wielen.js`, `src/ovbeweging.js`, `src/rail.js` |
 | Figuren, animaties en sport | `src/mens.js`, `src/figures.js`, `src/pasritme.js`, `src/matches.js`, `src/korfbal.js`, `src/sportkalender.js` |
 | Water, vegetatie en seizoenen | `src/flotilla.js`, `src/kielzog.js`, `src/winterbomen.js`, `src/seasons.js`, `src/jaarbeeld.js` |
+| Tijdreis, peiljaren en gewijzigde tracés | `src/tijdreis.js`, `src/jaartal.js`, `src/omgevingtoen.js`, `src/gebouwenToen.js`, `src/emplacement.js`, `src/stadsverleden.js`, `src/straatjaren.js`, `src/stoomtijd.js`, [tijdlagen opnieuw maken](doc/tijdreis.md#tijdlagen-opnieuw-maken) |
+| Statistieken per kaartjaar | `src/statistieken.js`, `tools/statistieken.mjs`, `tools/jaarreeksen.py`, [telwijze](doc/kastelen-en-kaartcijfers.md#historische-statistieken) |
 | Livegegevens en eigen activiteiten | `browser-extensie/`, `src/feeds.js`, `src/activities.js` |
 | Bouw, kaartcijfers en controles | `package.json`, `build.mjs`, `tools/split-map.mjs`, `tools/statistieken.mjs`, `tools/kaartcontrole.mjs`, `tests/` |
 

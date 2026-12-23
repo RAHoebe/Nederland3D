@@ -7,6 +7,7 @@ import * as T from 'three'
 import { lamp, floodlights } from './verlichting.js'
 import { geometries, generator } from './geometry.js'
 import { elevationAt } from './relief.js'
+import { vergeFinder } from './berm.js'
 import { localSites } from './jaarplaatsen.js'
 import { local, person } from './figures.js'
 import { climateUniforms, precipitation } from './weer.js'
@@ -343,7 +344,8 @@ function flock({ t, p, ball, f }) {
 }
 export function yearScenes(scene) {
   const b = pool(scene)
-  let sites = {},
+  let verge,
+    sites = {},
     last = -100,
     X = Infinity,
     Z = Infinity,
@@ -358,15 +360,26 @@ export function yearScenes(scene) {
     }
     const c = { ...state.climate, people: state.people, wind: climateUniforms.gust.value }
     c[state.season] = true
+    const changed = tiles.length !== visible.length || visible.some((q, i) => q !== tiles[i])
     if (
       t - last > 0.46 ||
       t < last ||
       Math.hypot(view.x - X, view.z - Z) > 22 ||
       Math.abs(view.d - D) > 25 ||
-      tiles.length !== visible.length ||
-      visible.some((q, i) => q !== tiles[i])
+      changed
     ) {
+      if (changed || !verge) verge = vergeFinder(visible)
       sites = localSites(visible, view)
+      const occupied = new Set()
+      sites.lamp = (sites.lamp || []).slice(0, 600).filter((p) => {
+        const q = verge(p.x, p.z, true)
+        if (!q) return false
+        const id = Math.round(q.x) * 1000000 + Math.round(q.z)
+        if (occupied.has(id)) return false
+        occupied.add(id)
+        Object.assign(p, q)
+        return true
+      })
       tiles = visible.slice()
       last = t
       X = view.x
@@ -388,7 +401,7 @@ export function yearScenes(scene) {
     inlineSkaters(b, view, state, t)
     parkVisitors(b, visible, view, t, state)
     state.roadAlerts?.draw(b, t)
-    state.signals?.draw(b, view)
+    state.signals?.draw(b, view, verge)
     each('lamp', view.d < 800 ? 480 : 260, lamp)
     each(
       'pitch',

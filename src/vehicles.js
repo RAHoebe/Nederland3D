@@ -1,3 +1,6 @@
+import { futureRoad } from './tijdreis.js'
+import { horseCart } from './stoomtijd.js'
+import { outfit, periodModel } from './straatjaren.js'
 import { bicycleFrame, ridingFace, roll, carAxles, truckAxles, rimGeo, rimPaint } from './wielen.js'
 import { fleetPaint } from './afwerking.js'
 import { walkCycle, contactPaint } from './pasritme.js'
@@ -93,12 +96,19 @@ export function vehicles(scene, cameraState, state = {}) {
   }
   function walker(id, phase, child, rain, stride, detail) {
     figure(humanPart, id, {
+      ...outfit(state.period?.year, id),
       phase,
       stride,
       detail,
-      pack: !rain && !child && id % 29 === 7,
-      sleeves: rain || state.season === 'winter',
+      pack: !(state.period?.year < 1960) && !rain && !child && id % 29 === 7,
+      sleeves: state.period?.year < 1958 || rain || state.season === 'winter',
     })
+    if (state.period?.year < 1958 && !child) {
+      const h = 1.77 - 0.048 * stride * Math.abs(Math.sin(phase))
+      humanPart(0x342e2a, 0, h, 0, 0.49, 0.055, 0.46)
+      humanPart(0x433936, -0.015, h + 0.086, 0, 0.34, 0.15, 0.37)
+      if (id % 3 === 0) humanPart(0x443b3c, 0, 0.72, 0, 0.43, 0.58, 0.51)
+    }
   }
   const strides = new WeakMap()
   let view, interval
@@ -117,6 +127,7 @@ export function vehicles(scene, cameraState, state = {}) {
       scene.add(mesh)
     }
     const mesh = pools.get(name)
+    if (mesh.geometry !== geometry) mesh.geometry = geometry
     if (mesh.count >= mesh.instanceMatrix.count) return
     if (tint != null) mesh.setColorAt(mesh.count, rgb.setHex(tint))
     mesh.setMatrixAt(mesh.count++, transform)
@@ -189,6 +200,11 @@ export function vehicles(scene, cameraState, state = {}) {
           0.031,
           0.13,
         )
+      }
+      if (!mtb && state.period?.year <= 1996) {
+        bicyclePart(0x313336, -0.664, 0.784, 0, 0.59, 0.035, 0.27)
+        for (const s of [-1, 1]) bicyclePart(0x694331, -0.71, 0.59, s * 0.148, 0.37, 0.33, 0.113)
+        bicyclePart(0x313336, -0.4, 0.34, 0, 0.74, 0.174, 0.085)
       }
       body.copy(pose)
       ridingFace(humanPart, name, (owner?.seed ?? owner?.id ?? 0) >>> 0, crank, detail)
@@ -270,18 +286,30 @@ export function vehicles(scene, cameraState, state = {}) {
       human.count = 0
       for (const mesh of pools.values()) mesh.count = 0
     },
+    busLimit: (owner, step, car) => previous.busLimit(owner, step, car),
+    passing: (owner, step) => previous.passing(owner, step),
     place(name, p, angle, phase = 0, owner) {
       if (view.d >= OVERVIEW_DISTANCE) return
       const person = name.startsWith('wandelaar'),
         bike = name.startsWith('fiets')
-      if ((person || bike) && belowStation(p.x, p.z, angle)) return true
+      const modernPassages = !(state.period?.year < 1982)
+      if (modernPassages && (person || bike) && belowStation(p.x, p.z, angle)) return true
       // A hidden vehicle still progresses along its route, including in queues.
-      if (person || bike || name.startsWith('car') || name.startsWith('motor') || name === 'bus') {
+      if (modernPassages && (person || bike || name.startsWith('car') || name.startsWith('motor') || name === 'bus')) {
         const tunnel = Math.abs(p.x) < 2600 && Math.abs(p.z) < 3600 ? tunnelLevel({ ...p, angle }) : null
         if (tunnel) p = tunnel
         else if (schipholTunnel(p.x, p.z, angle) || belowSurface(p.x, p.z, angle)) return true
       }
       const air = /^(vliegtuig|balloon|sportplane|rotor|glider|fighter|armyRotor|trainer)$/.test(name)
+      if (
+        state.period?.year < 1958 &&
+        (air ||
+          name === 'car8' ||
+          name === 'fietsMTB' ||
+          (bike && state.period.year < 1885) ||
+          (state.period.year < 1920 && name.startsWith('motor')))
+      )
+        return true
       if ((view.d >= 2800 && name === 'schip') || (view.d >= 6100 && name.startsWith('sloep'))) return
       const range = air
         ? 23000
@@ -289,6 +317,13 @@ export function vehicles(scene, cameraState, state = {}) {
           ? Math.min(1350, 180 + view.d * 0.94)
           : Math.max(850, view.d * 2.2)
       if (Math.hypot(view.x - p.x, view.z - p.z) > range || ((person || bike) && view.d > 2200)) return
+      if (
+        state.period &&
+        !owner?.onMap &&
+        (person || bike || /^(car|motor|bus)/.test(name)) &&
+        futureRoad(state.period, p.x, p.z, person || bike ? 'path' : p.onMotorway ? 'motorway' : 'road')
+      )
+        return true
       // Reject a move into a cordon instead of advancing an invisible car.
       // Live buses must stay on the positions supplied by the operator.
       if (
@@ -315,7 +350,8 @@ export function vehicles(scene, cameraState, state = {}) {
             p.shipBeam / size.z,
           ),
         )
-      } else if (p.scale) transform.scale(scale.setScalar(p.scale))
+      } else if (p.coachLength) transform.scale(scale.set((p.coachLength - 0.25) / dimensions(name).x, 1, 1))
+      else if (p.scale) transform.scale(scale.setScalar(p.scale))
       transform.scale(scale.set(...(air && p.surface ? [1, 1, 1] : vehicleFit(name))))
       const id = (owner?.seed ?? owner?.id ?? 0) >>> 0
       const car = /^car[0-7]$/.test(name)
@@ -329,7 +365,7 @@ export function vehicles(scene, cameraState, state = {}) {
               ? 'sweeper'
               : null
       const hill = air ? 0 : (deck?.height ?? elevationAt(p.x, p.z))
-      if (person || bike || name.startsWith('car') || name.startsWith('motor') || name === 'bus') {
+      if (modernPassages && (person || bike || name.startsWith('car') || name.startsWith('motor') || name === 'bus')) {
         const size = dimensions(name)
         const extra = accessory === 'sled' ? 2 * scale.x : 0
         const length = size.x * scale.x * (p.scale || 1) + extra
@@ -337,11 +373,33 @@ export function vehicles(scene, cameraState, state = {}) {
         const x = p.x - (Math.cos(angle) * extra) / 2,
           z = p.z - (Math.sin(angle) * extra) / 2
         if (owner && !previous.take(x, z, p.y + hill, angle, length, width, owner, true)) return false
-        if (!traffic.take(x, z, p.y + hill, angle, length, width, owner)) return false
+        if (
+          !traffic.take(
+            x,
+            z,
+            p.y + hill,
+            angle,
+            length,
+            width,
+            owner,
+            false,
+            p.passLine,
+            name === 'bus' ? { id: p.busId, speed: p.speed ?? 0 } : null,
+          )
+        )
+          return false
       }
       const gear = name === 'vliegtuig' && p.surface ? 3.5 * (p.scale || 1) : 0
       transform.setPosition(p.x, p.y + hill + gear, p.z)
       pose.copy(transform)
+      if (owner?.cart) {
+        const row = wheelStates.get(owner) ?? { x: p.x, z: p.z, distance: 0, step: 0 }
+        wheelStates.set(owner, row)
+        roll(row, p.x, p.z, Math.hypot(pose.elements[0], pose.elements[1], pose.elements[2]), interval)
+        body.copy(pose)
+        horseCart(humanPart, row.distance / 0.46)
+        return true
+      }
       if (accessory) instance(accessory, winterModel(accessory), winterPaint, 256)
       const detailed =
         person &&
@@ -364,12 +422,15 @@ export function vehicles(scene, cameraState, state = {}) {
           owner && owner.speed > 0 && accessory !== 'sled' && !darkHours(state) ? pedestrianGroup(seed) : 1
         const wide = owner?.type === 'winkel' || owner?.road?.kind === 33
         const pace = owner?.speed === 0 || phase === 0 ? 0 : p.runner ? 1.27 : 1
+        // Fall into single file when passing, including children and partners.
+        const tuck = Math.min(1, Math.abs(p.passLine?.shift || 0) / 0.32)
         const style = seed % 431
         for (let i = 0; i < family; i++) {
           const child = i === 2,
             offset = child ? -0.78 : 0.78
-          const u = !i ? 0 : wide ? (child ? -0.22 : -0.017) : i === 1 ? -0.61 : -1.42
-          const v = !i ? 0 : wide ? offset : child ? -0.09 : -0.54
+          const along = !i ? 0 : wide ? (child ? -0.22 : -0.017) : i === 1 ? -0.61 : -1.42
+          const u = along * (1 - tuck) - i * 0.87 * tuck
+          const v = (!i ? 0 : wide ? offset : child ? -0.09 : -0.54) * (1 - tuck)
           const slot = walkingOrder(seed, i, family)
           const scaleFactor = family > 1 ? (child ? 0.655 : slot === 1 ? 1.01 : 1) / (p.scale || 1) : 1
           member.makeScale(scaleFactor, scaleFactor, scaleFactor).setPosition(u, 0, v)
@@ -405,10 +466,11 @@ export function vehicles(scene, cameraState, state = {}) {
           }
         }
         transform.copy(pose)
-      } else if (pedals)
-        instance(name + '-near', bicycleFrame(geometries[name], name === 'fietsMTB'), painted)
-      else if (accessory !== 'plough' && accessory !== 'sweeper')
-        instance(name, geometries[name], /^(car|ic|valley|spr|bus|motor)/.test(name) ? fleetPaint : painted)
+      } else if (accessory !== 'plough' && accessory !== 'sweeper') {
+        const geo = periodModel(geometries[name], name, state.period?.year)
+        if (pedals) instance(name + '-near', bicycleFrame(geo, name === 'fietsMTB'), painted)
+        else instance(name, geo, /^(car|ic|valley|spr|bus|motor)/.test(name) ? fleetPaint : painted)
+      }
       if (view.d < 620) {
         const time = climateUniforms.clockSky.value
         if (person && state.season === 'winter') {
@@ -463,7 +525,7 @@ export function vehicles(scene, cameraState, state = {}) {
           instance('wheels', geometries.axle, limbMaterial, 1024)
         }
       }
-      if (pedals || (close && (car || name === 'car8') && owner))
+      if (pedals || (close && !(state.period?.year < 1958) && (car || name === 'car8') && owner))
         phase = wheels(name, bike, owner, p, phase, portrait ? 2 : true)
       if ((person && !detailed) || bike) legs(bike, phase, pedals)
       const { x: l, y: h, z: w } = dimensions(name)

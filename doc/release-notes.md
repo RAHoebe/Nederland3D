@@ -2,6 +2,38 @@
 
 [Demo](https://rahoebe.github.io/Nederland3D/) · [Downloads](https://github.com/RAHoebe/Nederland3D/releases) · [Handleiding en bronnen](handleiding.md)
 
+## 1.14.0
+
+### Tijdreis van 1832 tot nu
+
+Open de kalender naast **Verkennen** en kies een jaar. De camera blijft staan. Klik op het jaartal naast de plaatsnaam om terug te keren naar **Nu**. Een gedeelde link onthoudt het gekozen jaar.
+
+- Bekijk [Amersfoort in 1832](https://rahoebe.github.io/Nederland3D/#view=52.1538592,5.3867155,1896.844,-23.7,39.899,3,42&light=day&season=summer&year=1832) of de [Zeeuwse eilanden in 1903](https://rahoebe.github.io/Nederland3D/#view=51.612563,3.8781517,79853.345,-7.448,67.609,3,42&light=day&season=summer&year=1903). Bouwjaren, inpolderingen en de aanleg van wegen, kanalen en spoorlijnen bepalen wat je ziet.
+- Ga bij de [Afsluitdijk in 1931](https://rahoebe.github.io/Nederland3D/#view=53.0152,5.197,1180,-38,55,3,42&light=day&season=summer&year=1931) twee jaar vooruit. Bekijk in [Rotterdam in 1968](https://rahoebe.github.io/Nederland3D/#view=51.92403,4.47,429,22,25,3,42&light=day&season=summer&year=1968) de gebogen stationshal en de perrons.
+- Onder **Instellingen → Statistieken** zie je cijfers voor het gekozen jaar. Zoek bijvoorbeeld op *bos* of *spoor*. Panden tellen mee als ze nu nog op de kaart staan en hun bouwjaar bekend is. Bij grondgebruik en waterwegen staat het meetjaar.
+- De detailkaart en de overzichtskaart delen voor de jaren vóór 1982 hetzelfde historische wegennet. Op het platteland lopen bos, heide en velden vloeiender in elkaar over. Nieuwere wijken en hun vijvers verdwijnen waar de brongegevens dat ondersteunen.
+- In het verleden zie je gesimuleerd verkeer met kleding, fietsen, auto’s, bussen en treinen uit verschillende tijdvakken. Livebronnen en Garmin pauzeren tot je teruggaat naar **Nu**.
+
+De kaart gebruikt historische momentopnamen. Vooral voor de negentiende eeuw zijn wegen, oevers en verdwenen gebouwen deels geschat. Opeenvolgende jaren kunnen hetzelfde beeld geven. Lees [hoe Tijdreis werkt](tijdreis.md) en bekijk de [bronnen, DOI’s en licenties](licenties.md).
+
+### Live OV en straatbeeld
+
+- Bij een korte onderbreking houdt de camera de gekozen rit langer vast. Treinen met een geschatte positie uit actuele rittijden herken je aan **≈**. Met NS-gegevens zie je waar beschikbaar het materieel, het aantal bakken en de lengte. [Uitleg over live OV](live-ov.md)
+- Tegenliggers maken op smalle wegen meer ruimte. Auto’s kunnen een stilstaande bus passeren als de weg vrij is. Bekijk ook de winkelpuien, nieuwe speeltoestellen, watertorens en uitzichttorens.
+
+### Download en installatie
+
+Pak de zip volledig uit voor een snelle start. De drie tijdlagen laden dan bij de eerste tijdreis. In de zelfstandige HTML-bestanden zitten ze al ingebouwd.
+
+| Gebruik | Zip met kaartmap | Eén bestand |
+| --- | --- | --- |
+| Simulatie zonder extensie | `Nederland3D-sim-v1.14.0.zip` | `Nederland3D-sim-offline.html` |
+| Lokale kaart met optionele livegegevens | `Nederland3D-lokaal-v1.14.0.zip` | `Nederland3D-offline.html` |
+
+Voor de nieuwe OV-functies heb je **extensie 1.6.5** uit de lokale zip nodig. Werk de uitgepakte extensie bij, klik op **Opnieuw laden** in Chrome of Edge en vernieuw daarna de kaart. [Installatie en databronnen](handleiding.md#extensie-en-databronnen)
+
+[Online simulatie](https://rahoebe.github.io/Nederland3D/) · [Handleiding](handleiding.md) · [Volledige broncode](https://github.com/RAHoebe/Nederland3D/archive/refs/tags/v1.14.0.zip)
+
 ## 1.13.0
 
 ### Van dichtbij op de kaart

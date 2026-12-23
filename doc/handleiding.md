@@ -8,6 +8,30 @@ De twee bestanden met `-offline.html` bevatten alle kaartgegevens. Alleen de ver
 
 Wil je ook de kaart aanpassen? Open de [overdracht voor een nieuwe computer](verder-werken.md) en de [bouwinstructies](build.md). Gebruik daarvoor de volledige projectmap, inclusief `src/` en `package.json`.
 
+## Tijdreis
+
+Open de kalender naast **Verkennen**. Onder **Tijdreis** kies je elk jaar vanaf **1832** tot **Nu** (2026). Sleep de schuif voor een grote sprong. Gebruik de min- en plusknop of de pijltjestoetsen op de schuif voor één jaar verschil. Klik op het jaar boven de schuif om direct een jaartal te kiezen. De vier knoppen op de tijdlijn springen naar 1832, 1900, 1950 of Nu. De camera blijft op dezelfde plek. Met de knop naast de plaatsnaam ga je direct terug naar nu. De eerste keer dat je een ouder jaar kiest, laden de snelle versies de drie tijdlagen.
+
+Bekijk [Amersfoort in 1832](https://rahoebe.github.io/Nederland3D/#view=52.1538592,5.3867155,1896.844,-23.7,39.899,3,42&light=day&season=summer&year=1832) of de andere [voorbeelden op de kaart](tijdreis.md#voorbeelden-op-de-kaart). De oudste jaren zijn schattingen op basis van bouwjaren, historische kaarten en het ontstaan van buurten. De gegevens zijn niet voor alle straten en panden even nauwkeurig.
+
+Open de [Afsluitdijk in 1931](https://rahoebe.github.io/Nederland3D/#view=53.0152,5.197,1180,-38,55,3,42&light=day&season=summer&year=1931) in de online simulatie. Ga met twee losse stappen naar 1932 en 1933 om de sluiting en de eerste weg te vergelijken. In [Rotterdam in 1939](https://rahoebe.github.io/Nederland3D/#view=51.92153,4.48545,365,-42,38,3,42&light=day&season=summer&year=1939) kun je wisselen naar 1940, 1946 en 1956. Voor een lokale vergelijking plak je het deel vanaf `#view=` achter de naam van het geopende HTML-bestand.
+
+Probeer het bij Schipluiden. Zet achter de bestandsnaam in de adresbalk `#view=51.960956,4.345995,562,-20,52,3,42&light=day&season=summer&year=1996`. Wissel naar 2016 om de A4 door Midden-Delfland te zien. Je kunt ook een eigen camerastand delen. De link neemt het gekozen kaartjaar mee.
+
+Probeer ook `#view=52.372,5.219,1360,0,50,3,42&light=day&season=summer&year=1966`. Bekijk achtereenvolgens het water bij het huidige Almere Stad in 1966, de polder in 1976 en de bebouwing in 1986 en 2016. De plaatsnaam bovenaan helpt je oriënteren op de huidige kaart.
+
+De kaart gebruikt bouwjaren en bekende openingsjaren. Voor het landschap en veel wegen zijn er alleen gegevens uit bepaalde jaren. Twee opeenvolgende jaren kunnen er dus hetzelfde uitzien. Vooral vóór 1960 zijn de oude huizenrijen en wegen benaderingen. Sommige huidige wegen en bijzondere gebouwen blijven staan. Ook verdwenen panden kunnen ontbreken. De aparte weerkalender regelt daglicht, weer en seizoen.
+
+In een ouder jaar rijdt het OV met gesimuleerde posities op de huidige routes. De kleding, fietsen, auto’s, bussen en treinen zijn gestileerde voorbeelden uit die periode. Voor de oudste jaren zijn de huidige schepen en vliegtuigen weggelaten. Garmin en de livebronnen worden weer beschikbaar zodra je naar **Nu** teruggaat.
+
+Lees de [toelichting op de historische reconstructie en haar beperkingen](tijdreis.md) en de [bronnen, DOI’s en licenties](licenties.md). Voor de oudere landschappen gebruikt Nederland3D HGN 1900 en 1960–1990 en [LGN5](https://doi.org/10.4121/eeeecfeb-dc78-4831-823a-d857ff7bab89) van Wageningen Environmental Research onder [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.nl).
+
+### Statistieken per kaartjaar
+
+Kies een jaar en open **Instellingen → Statistieken**. Bovenaan staat bijvoorbeeld **Nederland in 1903**. Je ziet hoeveel huidige panden al bestonden volgens hun bouwjaar, hoeveel stations geregistreerd waren en hoeveel kilometer spoor in gebruik was volgens de bron. Gesloopte gebouwen ontbreken in de pandtelling.
+
+Zoek op *tram* of kies **Land en water**. Vanaf 1900 kun je ook zoeken op *bos* of **Grondgebruik** kiezen. Bij oppervlaktes en waterwegen staat het gebruikte meetjaar. Zo staat bij bos in 1903 het peiljaar 1900. Voor een onderwerp zonder historische cijfers, zoals lantaarnpalen, keer je terug naar **Nu**. Zie [telwijze en dekking](kastelen-en-kaartcijfers.md#historische-statistieken).
+
 ## Beeld en beweging
 
 Bekijk de [voorbeelden met vaste camerastanden](beeld-en-beweging.md). Bij dichtbij inzoomen verschijnen gezichten, kledingdetails en schaduwen onder de voeten. Velgen, pedalen en spaken bewegen met het voertuig. Op grotere afstand schakelt de kaart over op eenvoudiger modellen. Daken en muren tonen extra structuur, terwijl de wegtextuur de rijrichting volgt.
@@ -75,9 +99,12 @@ Zoek in **Verkennen** op **Verkeerslichten · Stadsring Amersfoort**. Zoom in vo
 
 De locaties en wegassen komen uit [OpenStreetMap](https://www.openstreetmap.org/copyright) via [Geofabrik](https://download.geofabrik.de/europe/netherlands.html). Ze zijn vereenvoudigd voor de kaart. De lichten, wachttijden, rijstrookkeuze en overstekende personen zijn een lokale simulatie. De bewegende voertuigen met een livepositie blijven de binnenkomende waarnemingen volgen. De kaart gebruikt geen live verkeerslichtstanden. [NDW beschrijft V-Log](https://docs.ndw.nu/producten/VLOG/) en [afname via DEXTER](https://docs.ndw.nu/data-uitwisseling/afnemers/afnemen-VLOG/). De kaart is geen hulpmiddel voor verkeersbeslissingen.
 
+Bij het plaatsen van verkeerslichten en lantaarnpalen controleert de kaart ook zijwegen en vrijliggende paden op aangrenzende kaarttegels. Lantaarns mogen op de buitenrand van de stoep staan. Past een paal nergens binnen acht meter, dan blijft die achterwege. De stopstreep en de verkeersregeling blijven op dezelfde plek.
+
 ### Honkbal, spel en parkeerdekken
 
 - **Honkbal Amersfoort · hoofdveld** en **Softbal Amersfoort · sportpark** tonen het slagperk, de werpplaat, honken, foutlijnen, dug-outs, achtervang en het buitenveld. Kies een middag in mei. De afstanden volgen de [KNBSB](https://www.knbsb.nl/onze-sporten/spelregels/) waar het veld groot genoeg is. Voor kleinere terreinen zijn de afstanden aangepast.
+- Speeltuinen hebben één tot drie toestellen. Waar de kaartbron de toestellen kent, krijgen die voorrang. Elders bepaalt de beschikbare ruimte mede de inrichting. De keuze blijft per plek gelijk bij opnieuw inzoomen.
 - **Speeltuin en basketbal · Elisabeth Groen** toont hoe bomen ruimte maken voor het veld en de speeltoestellen. Bij **Winter · sneeuwballengevecht Amersfoort** spelen twee groepen van drie. Dit tafereel verschijnt overdag op een deel van de vrije plekken in parken.
 - **Parkeergarage Flintplein · Amersfoort** heeft een L-vormig dek met een open hof. De kaart gebruikt bij parkeergarages de beschikbare gebouwcontour. Een losse ingang krijgt een P-bord, zonder daaruit een volledig gebouw af te leiden. De verdiepingen, geparkeerde auto’s en inrichting zijn gestileerd. De [PDOK-luchtfoto](https://www.pdok.nl/introductie/-/article/luchtfoto-pdok) is gebruikt voor de controle in Amersfoort.
 - De landelijke geometriecontrole met `python tools/parkeergarages.py` controleert de kaartregistraties op geldige contouren, overlap, losse ingangen en gebouwen binnen de oude rechthoek maar buiten het pand. `node tools/speelruimte.mjs` maakt de uitsluitingsgebieden voor de vroege kaartlagen. `python tools/oversteken.py nederland.osm.pbf werkmap` genereert de oversteekgegevens uit een Nederlands OpenStreetMap-bestand. Gebruik een lege werkmap bij een nieuwe extractie.
@@ -148,6 +175,10 @@ Zoeken werkt landelijk, ook zonder internet. Probeer **Utrecht Neude bushalte**,
 
 Voorzieningen verschijnen automatisch op de lokale 3D-kaart, zonder tekstbordjes of losse laagkeuze. Klik op een herkenbaar object, bijvoorbeeld een bank, boom, zwemplek, kerk, theater of school. Het infovenster toont het type, de locatie en waar bekend de naam en de geschatte omvang. Met **Van dichtbij bekijken** verplaats je de camera. Via **Verkennen** kun je ook zoeken naar benoemde voorzieningen. De categorieën zijn geïnspireerd op [LeefRadar](https://github.com/RAHoebe/LeefRadar/blob/main/src/leefradar/static/layer_menu.js).
 
+Winkels hebben glazen puien met dubbele schuifdeuren. Zoom in voor de kledingrekken, boekenkasten en andere uitstallingen achter het glas. De winkelsoort en de keten komen waar mogelijk uit OpenStreetMap. De etalages zijn illustratief. De kaart koppelt een winkelpunt aan een nabije gevel en geeft de voorkeur aan de straatkant. Bij meerdere huurders in één pand kan een pui ontbreken.
+
+Voor het bijwerken van de winkelsoorten en speeltoestellen maakt `python tools/winkelbron.py nederland.pbf` het bestand `data/etalages.json`. Supermarkten gebruiken de al ingemeten ingangen.
+
 ### Autoterreinen en buitenleven
 
 Zoek in **Verkennen** op **Pon Leusden** voor het overzicht of op **Voorraadterrein Pon** voor de afzonderlijke auto's. Bekijk ook **BCA Barneveld**, **Koopman Car Terminal**, **Koopman Born**, **Autosloperij Kooy**, **Autodemontage De Liede**, **De Ooyevaar Blokker** en **Van der Ven Roosendaal**. De zoekterm **autoterrein** geeft meer bedrijven.
@@ -190,6 +221,8 @@ Met `node tools/wegcontrole.mjs --lanes` controleer je alleen het rijstrooknetwe
 
 ### Bruggen, gebouwen en terrein
 
+Bij lokale viaducten boven snelwegen volgt de kaart de aansluitende wegen en paden tot maximaal 120 meter aan elke zijde. De helling eindigt uiterlijk bij een kruising of rotonde, zoals aan de Stoutenburgerlaan bij station Hoevelaken. De wegvorm komt uit OpenStreetMap. De hoogte van het dek is een schatting. Voor het vernieuwen van `data/lokaleviaducten.json` gebruikt `python tools/lokaleviaducten.py nederland.pbf` hetzelfde kaartbestand als de bruggen in `kaart/streek.js`.
+
 [Het verslag van de luchtfotocontrole](luchtfotocontrole.md) geeft per locatie de beoordeling, de aanpassing en links naar de kaart en de brongegevens. Voer in een clone `node tools/kaartcontrole.mjs --verify` uit om nieuwe signalen of gewijzigde locaties op te sporen. Met `node tools/fotoverslag.mjs` maak je het verslag opnieuw vanuit `data/luchtfotocontrole.json`.
 
 [De 19 voorbeeldlocaties](kaartlocaties.md) tonen de verbeteringen in versie 1.10.0. Voer `node tools/terreintoets.mjs` uit om de dwarsprofielen van de grote bruggen en het risico van de vroegere hoogteselectie te controleren. Het aantal risicovakken betreft de oude methode bij 1,5× reliëf. `node tools/kaartcontrole.mjs` controleert ook mogelijke overlappingen bij bruggen en korte onderbrekingen van fietspaden. Een signaal vraagt om beoordeling en betekent niet automatisch dat de verbinding ontbreekt.
@@ -198,7 +231,7 @@ De extra gegevens staan onder `data/`. De build heeft geen gegevensdownload nodi
 
 ## Extensie en databronnen
 
-1. Open in Chrome `chrome://extensions` of in Edge `edge://extensions`. Zet de ontwikkelaarsmodus aan en kies **Uitgepakte extensie laden**. Selecteer de map `browser-extensie`. Bij een bestaande installatie uit dezelfde map volstaat **Opnieuw laden** bij Nederland3D. Controleer extensieversie 1.6.4. Vernieuw daarna de geopende kaart met **Ctrl+R**. Bij volgende updates kun je hiervoor ook **Kaart vernieuwen** kiezen op de kaart. Laat de extensie geïnstalleerd om je lokale instellingen en Garmin-cache te behouden.
+1. Open in Chrome `chrome://extensions` of in Edge `edge://extensions`. Zet de ontwikkelaarsmodus aan en kies **Uitgepakte extensie laden**. Selecteer de map `browser-extensie`. Bij een bestaande installatie uit dezelfde map volstaat **Opnieuw laden** bij Nederland3D. Controleer of je minimaal extensieversie 1.6.5 gebruikt. Vernieuw daarna de geopende kaart met **Ctrl+R**. Bij volgende updates kun je hiervoor ook **Kaart vernieuwen** kiezen op de kaart. Laat de extensie geïnstalleerd om je lokale instellingen en Garmin-cache te behouden.
 2. Sta bij de details toegang tot bestands-URL’s toe. Open de lokale HTML opnieuw. De bestandsnaam moet beginnen met `Nederland3D` en eindigen op `.html`.
 3. Open **Instellingen → Livebronnen** rechtsboven. Vink de gewenste bronnen aan. De knop **Volg aangevinkte bronnen** start de verbinding. Tijdens het volgen heet de knop **Simuleer alles**. De browser onthoudt deze voorkeur per bestand waar lokale opslag beschikbaar is. Bij de eerste start met extensie zijn OVapi, NDW, Open Waters en NS geselecteerd.
 4. Voor NS heb je een eigen sleutel uit het [NS API-portaal](https://apiportal.ns.nl/) nodig met toegang tot voertuigposities en Reisinformatie (ritten en stationsborden). Open **Instellingen → Garmin en NS** en scroll naar **Treinen**. Vul de sleutel in of kies een lokaal tekstbestand met `NS_API_KEY=...`. De extensie controleert de waarde en bewaart alleen de NS-sleutel in `chrome.storage.local`, afgeschermd voor contentscripts, zonder extra versleuteling. Gebruik een vertrouwd profiel. Verwijder de sleutel met **Sleutel wissen**. Bewaar sleutelbestanden buiten de repository. De kaart ontvangt geen sleutel.
@@ -232,11 +265,13 @@ Klik op een rit voor het nummer en, indien beschikbaar, snelheid, bestemming, vo
 
 De extensie haalt elke 20 seconden landelijke treinposities op en vraagt bij inzoomen de borden bij het dichtstbijzijnde station op. Ze beperkt het aantal aanvragen en hergebruikt borden ongeveer 105 seconden. De lijst met 397 Nederlandse stations en de stopposities komen uit de NS-stationslijst en GTFS. Een actueel spoor gaat vóór het geplande. De kaart gebruikt waar beschikbaar ook deel a of b. Bij ontbrekende posities kan een rit tussen aankomst en vertrek als schatting op het perron verschijnen.
 
-Van de 1.230 aan kaartsporen gekoppelde stopplaatsen hebben 237 ook een overeenkomend spoornummer in OpenStreetMap. Voor de overige gebruikt de kaart de ligging van de halte ten opzichte van de sporen. Zonder passende koppeling gebruikt zij de oorspronkelijke halte of een schatting. De borden kunnen onvolledig zijn. Materieel, stopplaats en wisselkeuze blijven benaderingen. Amersfoort Centraal heeft een eigen spoorindeling. Voor de **RS34 richting Ede-Wageningen via Barneveld** berekent de kaart het traject Amersfoort–Hoevelaken uit aankomst- en vertrektijden in beide richtingen. Dit is geen GPS-meting.
+Van de 1.230 aan kaartsporen gekoppelde stopplaatsen hebben 237 ook een overeenkomend spoornummer in OpenStreetMap. Voor de overige gebruikt de kaart de ligging van de halte ten opzichte van de sporen. Zonder passende koppeling gebruikt zij de oorspronkelijke halte of een schatting. De borden kunnen onvolledig zijn. Stopplaats en wisselkeuze blijven benaderingen. Alle stations gebruiken dezelfde regels.
+
+Met extensie **1.6.5** kan de kaart ook zonder NS-sleutel treinritten tonen op basis van [actuele OVapi-rittijden](https://gtfs.ovapi.nl/nl/). Het teken **≈** bij het ritnummer duidt op een geschatte positie uit die tijden. Met toegang tot de NS-materieelgegevens zie je bij een klik ook het type, het aantal bakken en de lengte van de trein. Bij ontbrekende gegevens staat er **Samenstelling geschat**. Lees meer over de [landelijke dekking, het volgen en de meetproef](live-ov.md).
 
 [OVapi voertuigposities](https://gtfs.ovapi.nl/nl/vehiclePositions.pb) worden normaal iedere 68 seconden opgevraagd. De kaart gebruikt de GTFS-ritcode of een lijnvariant met passende richting en ligging. Ontbrekende vormgegevens, omleidingen en de tijd tussen twee metingen kunnen afwijkingen veroorzaken. Tram en metro gebruiken eigen routes en vereenvoudigde modellen op basis van het treinmaterieel.
 
-Op straatniveau volgen bussen de rijbaan in de passende richting. Bij te grote twijfel over de aansluiting verdwijnt een bus tijdelijk. Op grotere afstand gebruikt de kaart de lijnvorm. Blauw-gele halteborden verschijnen bij inzoomen als de buslaag aanstaat. Een gemelde stilstand wordt waar mogelijk aan de halte van de rit gekoppeld. In simulatie volgen bussen geselecteerde lijnvarianten en staan ze per halte acht seconden stil. Het tempo en aantal ritten zijn illustratief.
+Op straatniveau volgen bussen de rijbaan in de passende richting. Als de rijbaan onzeker is, volgt de bus de lijnroute. Bij een onderbreking houdt de camera de laatst bekende plek tijdelijk vast. Op een voldoende lang, recht en vrij weggedeelte kan een auto een stilstaande of zeer langzaam rijdende bus inhalen. Bij tegenliggers wacht de auto. Op grotere afstand gebruikt de kaart de lijnvorm. Blauw-gele halteborden verschijnen bij inzoomen als de buslaag aanstaat. Een gemelde stilstand wordt waar mogelijk aan de halte van de rit gekoppeld. In simulatie volgen bussen geselecteerde lijnvarianten en staan ze per halte acht seconden stil. Het tempo en aantal ritten zijn illustratief.
 
 ### Verkeer, landschap en bebouwing
 
@@ -417,6 +452,29 @@ npm run build
 [atelier.py](../models/atelier.py) genereert de oorspronkelijke modellen vanuit Blender Python. Het uitvoeren daarvan **overschrijft** het bewerkte Blender-bestand en de geëxporteerde geometrie. Bewaar eigen wijzigingen eerst apart.
 
 Gebruik voor ontwikkeling Node.js 24 met npm. Voer `npm ci` uit en daarna `npm run build` om de vier HTML-bestanden en de mappen `live-kaart` en `sim-kaart` te maken. Voer vervolgens `npm test` uit om de koppeling met de kaart, de geometrie, gebundelde data en verkeersverwerking te controleren. De bundel bevat de licenties van Three.js, fflate en Nunito. Wijzigingen in de extensie vereisen opnieuw laden via het extensiemenu.
+
+### Uitzichtpunten en watertorens
+
+Open **Verkennen** en zoek bijvoorbeeld op `Watertoren Amersfoort`, `De Kaap` of `Uitkijktoren Woldberg`. De hoogte in de naam van een zoekresultaat is de hoogte boven het plaatselijke maaiveld. **ca.** geeft een schatting aan. Het uitkijkplatform kan lager liggen dan de top. De modellen zijn gestileerd. Een uitzichtpunt zonder toren krijgt waar ruimte is een lage balustrade met een panoramatafel op terreinhoogte. De kaart geeft geen informatie over toegankelijkheid.
+
+De positie en beschikbare afmetingen komen van [OpenStreetMap-bijdragers](https://www.openstreetmap.org/copyright). Aanvullende bronnen zijn [Uitkijktorens.nl](https://uitkijktorens.nl/uitkijktorens/), de [lijst van watertorens in Nederland](https://nl.wikipedia.org/wiki/Lijst_van_watertorens_in_Nederland) en [3DBAG van TU Delft en 3DGI](https://docs.3dbag.nl/nl/schema/attributes/). Voor 3DBAG trekt de generator het maaiveld af van de maximale dakhoogte. Zonder bronhoogte gebruikt hij het type en waar beschikbaar de breedte van de toren.
+
+Bij een aantal locaties is de hoogte apart gecontroleerd. De [Poldertoren in Emmeloord](https://zoek.officielebekendmakingen.nl/blg-216282.pdf#page=239) is 65,3 meter hoog. Het model heeft een open klokkenverdieping en een [verguld scheepje als windwijzer](https://www.flevolanderfgoed.nl/home/windwijzers/noordoostpolder-6/emmeloord-5/windwijzer.html). De toren op de stuifwal van [Herperduin](https://www.exploremaashorst.nl/locaties-overzicht/2554395139/uitkijktoren-herperduin) is zelf 24 meter hoog en de [Belvedère in Bakkeveen](https://www.friesland.nl/nl/locaties/1559039886/uitkijktoren-bakkeveen) 23 meter. Voor de watertorens zijn onder meer gegevens gebruikt van het [Rijksmonumentenregister over Tuk](https://monumentenregister.cultureelerfgoed.nl/monumenten/508646), [Open Monumentendag over Werkhoven](https://waterliniemuseum.nl/wp-content/uploads/2018/08/Boekje-OMD-Kromme-Rijnstreek-2018.pdf#page=6), [Proef Wageningen](https://www.proefwageningen.nl/nl/locaties/1663933559/watertoren), [Visit Twente over Olst](https://www.visittwente.nl/routes-Twente/882/sallandroute/), [Wandelen in Oosterbeek](https://www.wandeleninoosterbeek.nl/wandelroutes/wandeling__wandeling_hoog_en_laag) en [Wikimedia Commons over Hoorn op Terschelling](https://commons.wikimedia.org/wiki/File:Watertoren_Hoorn,_Terschelling.jpg).
+
+### Verkeer en dieren op het platteland
+
+Auto’s en fietsen hebben afzonderlijke rijrichtingen. De simulatie gebruikt de gekoppelde eenrichtingsregels en fietsuitzonderingen uit OpenStreetMap. Op een weg in twee richtingen vertrekken bij twee of meer deelnemers de eerste twee in tegengestelde richting. De onderlinge afstanden verschillen en blijven bij herladen van dezelfde tegel herkenbaar. Doodlopende zijtakken trekken minder verkeer aan. Een weg die op een tegelrand eindigt kan op de volgende tegel doorlopen.
+
+In bos en op de hei verschijnen kleine groepen dieren. De kaart gebruikt de terreintypen en [Natura 2000-grenzen van de RVO](https://api.pdok.nl/rvo/natura2000/ogc/v1/collections/natura2000). Voorbeelden zijn [reeën](https://www.natuurmonumenten.nl/dieren/ree) in bosranden, edelherten op de Veluwe en in de Oostvaardersplassen en wilde zwijnen op de Veluwe en in de Meinweg. Dit zijn gesimuleerde groepen op geschikte plekken. Ze geven geen werkelijke waarnemingen of populatieaantallen weer.
+
+De gewone build leest de lokale bestanden `data/rijrichting.json`, `data/torens.json` en `data/wildgebieden.json`. Vernieuw de rijrichtingen na een nieuwe indeling van de kaarttegels, omdat de koppeling de volgorde van de oorspronkelijke wegen gebruikt. Gebruik een bestaande werkmap buiten Git en hetzelfde landelijke OSM-bestand als voor de kaart. De onderstaande gegevensvoorbereiding vereist Python met osmium, Shapely 2, NumPy, requests en beautifulsoup4 en gebruikt internet voor de aanvullende bronnen.
+
+```sh
+python tools/torenverkeer.py /pad/naar/nederland.pbf /pad/naar/werkmap
+python tools/rijrichting.py /pad/naar/werkmap
+python tools/torens.py /pad/naar/werkmap
+python tools/wildgebieden.py /pad/naar/werkmap
+```
 
 ### Gebouwen en natuurgebieden
 

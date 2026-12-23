@@ -425,16 +425,7 @@ export function groundsDetail(tile, blocks, features, part, skip, seed, key, rin
   if (key === '-34,-24') amstelLocks(rings, blocks, part, skip)
   const plots = (tile.sites || []).filter(([k]) => k === 'graves')
   const paths = []
-  for (const [k, p, , , , secondary] of features) {
-    if (k === 40 && secondary) {
-      const track = new Path(p)
-      for (let i = 1; i < track.length; i += 1.46) {
-        const { x, z, angle } = track.at(i)
-        part(x, z).basic.box(0x675342, x, 0.226, z, 0.3, 0.06, 2.6, angle)
-      }
-    }
-    if (k >= 20 && k <= 40 && plots.length) paths.push(new Path(p))
-  }
+  if (plots.length) for (const [k, p] of features) if (k >= 20 && k <= 40) paths.push(new Path(p))
   for (const [, name, x, z, L, W, a, r] of plots) {
     if (name.startsWith('Netherlands American')) {
       for (const [i, [u, v]] of blocks.entries()) if (Math.hypot(u - 28580, v - 148702) < 9) skip.add(i)

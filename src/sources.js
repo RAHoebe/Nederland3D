@@ -6,7 +6,6 @@ import { nearestStation, makeBoard } from './stops.js'
 import { gunzipSync, strFromU8 } from 'fflate'
 import { readNSKey } from '../browser-extensie/read-key.js'
 export { readNSKey }
-import { platformBoard } from './rail.js'
 
 const pending = new Map()
 let serialNS = 0
@@ -28,42 +27,6 @@ function extensionRequest(rail, signal) {
     window.postMessage({ type: 'nederland3d-rail', rail, id }, '*')
   })
 }
-export function valleyTrips(boards) {
-  const trips = []
-  for (const [from, to, forward] of [
-    [boards[0], boards[1], true],
-    [boards[2], boards[3], false],
-  ]) {
-    for (const dep of from) {
-      if (dep.product?.lineNumber !== 'RS34' || dep.cancelled || !dep.product.number) continue
-      const arr = to.find((row) => {
-        const duration = Date.parse(row.plannedDateTime) - Date.parse(dep.plannedDateTime)
-        return (
-          row.product?.number === dep.product.number &&
-          row.product.lineNumber === 'RS34' &&
-          row.product.operatorCode === dep.product.operatorCode &&
-          duration > 0 &&
-          duration < 20 * minute
-        )
-      })
-      if (!arr || arr.cancelled) continue
-      const start = Date.parse(dep.actualDateTime || dep.plannedDateTime)
-      const end = Date.parse(arr.actualDateTime || arr.plannedDateTime)
-      if (!(end > start && end - start < 30 * minute)) continue
-      trips.push({
-        id: dep.product.number,
-        start,
-        end,
-        forward,
-        route: dep.direction,
-        track: (forward ? dep : arr).actualTrack || (forward ? dep : arr).plannedTrack,
-        hvl: (forward ? arr : dep).actualTrack || (forward ? arr : dep).plannedTrack,
-      })
-    }
-  }
-  return trips
-}
-
 export function sources(state, view) {
   const check = (name) => byId(name + 'Live').checked
   const names = ['trains', 'ov', 'ndw', 'alerts', 'boats', 'flights']
@@ -105,7 +68,6 @@ export function sources(state, view) {
       if (feed === 'trains') {
         ns('NS · ' + text)
         if (!time) {
-          state.platforms = state.valley = null
           state.boards = new Map()
           setBoard('')
         }
@@ -163,41 +125,28 @@ export function sources(state, view) {
       return
     }
     const now = Date.now()
-    const list = code === 'AMF' || code === 'HVL' ? ['AMF', 'HVL'] : [code]
-    if (!document.documentElement.dataset.stations && !list.includes('AMF')) {
-      setBoard('Herlaad extensie 1.2 voor de landelijke stationsborden.')
+    if (!document.documentElement.dataset.stations) {
+      setBoard('Herlaad de extensie voor de landelijke stationsborden.')
       return
     }
     const seq = ++boardSequence
     try {
-      const current = await Promise.all(
-        list.map(async (id) => {
-          const entry = cache.get(id)
-          if (entry?.until > now) return entry.value
-          const promise = Promise.all(
-            ['dep', 'arr'].map((kind) => extensionRequest(kind + id, controller.signal)),
-          ).then(([dep, arr]) => [dep.departures || [], arr.arrivals || []])
-          cache.set(id, { until: now + 105000, value: promise, time: now })
-          try {
-            return await promise
-          } catch (e) {
-            cache.delete(id)
-            throw e
-          }
-        }),
-      )
+      let entry = cache.get(code)
+      if (!entry || entry.until <= now) {
+        const value = Promise.all(
+          ['dep', 'arr'].map((kind) => extensionRequest(kind + code, controller.signal)),
+        )
+        entry = { until: now + 105000, value, time: now }
+        cache.set(code, entry)
+        value.catch(() => {
+          if (cache.get(code) === entry) cache.delete(code)
+        })
+      }
+      const [dep, arr] = await entry.value
       if (token !== attempt || seq !== boardSequence) return
       const next = new Map([...state.boards].filter(([, b]) => now - b.time < 180000))
-      current.forEach(([dep, arr], i) =>
-        next.set(list[i], makeBoard(list[i], dep, arr, cache.get(list[i])?.time || now)),
-      )
+      next.set(code, makeBoard(code, dep.departures || [], arr.arrivals || [], entry.time))
       state.boards = next
-      if (list.includes('AMF')) {
-        const [[dep, arr], [back, end]] = current
-        state.platforms = platformBoard(dep, arr)
-        state.valley = valleyTrips([dep, end, back, arr])
-        state.valleyTime = cache.get('AMF')?.time || now
-      }
       const b = next.get(code)
       setBoard(b.name + ' · ' + b.calls.size + ' ritten met spoornummer · ' + stamp(b.time))
     } catch {
@@ -236,10 +185,17 @@ export function sources(state, view) {
     controller?.abort()
     attempt++
     clearTimeout(timers.trains)
+    clearTimeout(timers.stock)
+    state.stock = state.singleStock = state.getStock = state.getStops = null
+    clearTimeout(timers.railTimes)
+    pendingFeeds.delete('railTimes')
+    state.railTimes = null
+    serial.railTimes++
+    state.publicRail = false
     state.expectNS = false
     saved.trains.stop()
     cache.clear()
-    state.trains = state.platforms = state.valley = null
+    state.trains = null
     state.boards = new Map()
     ns('Treinen · simulatie')
     setBoard('')
@@ -247,19 +203,61 @@ export function sources(state, view) {
   function syncNS() {
     clearNS()
     if (!state.auto || !check('trains')) return
+    state.publicRail = !!document.documentElement.dataset.treintijden
     if (!available) {
-      ns('Voeg een NS-sleutel toe voor actuele treinposities.')
-      return
+      ns(
+        state.publicRail
+          ? 'OVapi · rittijden ophalen…'
+          : 'Voeg een NS-sleutel toe voor actuele treinposities.',
+      )
+    } else {
+      state.expectNS = true
+      controller = new AbortController()
+      state.getStops = (nr) => extensionRequest('journey' + nr, controller.signal)
+      ns('NS · ophalen…')
+      saved.trains.start()
+      positions(attempt)
     }
-    state.expectNS = true
-    controller = new AbortController()
-    state.getStops = (nr) => extensionRequest('journey' + nr, controller.signal)
-    ns('NS · ophalen…')
-    saved.trains.start()
-    positions(attempt)
+    // Keep this separate from measured NS positions. Older extensions
+    // continue to supply those without having to support trainUpdates.
+    if (state.publicRail) {
+      const token = attempt
+      async function stock() {
+        if (!document.hidden) {
+          const response = await extensionRequest('stock', controller.signal).catch((e) => ({
+            error: e.message,
+          }))
+          if (token !== attempt) return
+          if (response?.stock?.length)
+            state.stock = {
+              time: Date.now(),
+              rows: new Map(response.stock.map(([id, ...data]) => ['ns' + id, data])),
+            }
+          if (['401', '403', '404'].includes(response?.error)) return
+        }
+        schedule('stock', stock, 150000)
+      }
+      if (state.expectNS) {
+        schedule('stock', stock, 2000)
+        state.getStock = async (nr) => {
+          const response = await extensionRequest('stock' + nr, controller.signal)
+          const match = response?.stock?.find(([key]) => key === nr)
+          if (token === attempt && match)
+            state.singleStock = { id: 'ns' + nr, time: Date.now(), data: match.slice(1) }
+        }
+      }
+      function requestTimes() {
+        if (!document.hidden) {
+          pendingFeeds.add('railTimes')
+          window.postMessage({ type: 'nederland3d-request', feed: 'railTimes' }, '*')
+        }
+        schedule('railTimes', requestTimes, 125000)
+      }
+      schedule('railTimes', requestTimes, 1800)
+    }
   }
 
-  const serial = { alerts: 0, ov: 0, ndw: 0 },
+  const serial = { railTimes: 0, alerts: 0, ov: 0, ndw: 0 },
     missed = { alerts: 0, ov: 0, ndw: 0 }
   function fail(feed, reason, until) {
     pendingFeeds.delete(feed)
@@ -280,6 +278,20 @@ export function sources(state, view) {
     }
   }
   function receive({ data: { request, feed, result, error } }) {
+    if (feed === 'railTimes') {
+      if (
+        request === serial.railTimes &&
+        state.publicRail &&
+        result &&
+        result.time <= Date.now() + 10000 &&
+        Date.now() - result.time < 180000
+      ) {
+        state.railTimes = result
+        if (!state.expectNS) ns('OVapi · rittijden · ' + stamp(result.time) + ' · posities deels geschat')
+      } else if (!state.expectNS && state.publicRail)
+        ns('OVapi · geen nieuwe rittijden · simulatie bij verlopen gegevens')
+      return
+    }
     if (request !== serial[feed] || !state.auto || !check(feed)) return
     if (error) {
       fail(feed)
@@ -296,6 +308,7 @@ export function sources(state, view) {
   }
   let initialized = false
   function ask(feed) {
+    if (feed === 'ov') state.liveBus = state.auto && check(feed)
     clearTimeout(timers[feed])
     clearTimeout(timers[feed + 'Timeout'])
     pendingFeeds.delete(feed)
@@ -305,7 +318,7 @@ export function sources(state, view) {
       missed[feed] = 0
       saved[feed].stop()
       if (feed === 'ndw') updateReport()
-      status(feed, feed === 'alerts' ? (unsupported ? 'laad extensie 1.6.4 opnieuw' : 'uit') : 'simulatie')
+      status(feed, feed === 'alerts' ? (unsupported ? 'laad extensie 1.6.5 opnieuw' : 'uit') : 'simulatie')
       return
     }
     if (!document.hidden) {
@@ -339,6 +352,10 @@ export function sources(state, view) {
     const { feed, result } = data
     clearTimeout(timers[feed + 'Timeout'])
     if (!result) {
+      if (feed === 'railTimes') {
+        if (!state.expectNS) ns('OVapi · geen nieuwe rittijden · simulatie bij verlopen gegevens')
+        return
+      }
       fail(feed, data.error === 'rate' ? 'aanvraaglimiet OVapi' : 'bron niet bereikbaar', data.until)
       return
     }
@@ -365,13 +382,20 @@ export function sources(state, view) {
       localStorage.setItem(pref, JSON.stringify(choice))
     } catch {}
   }
+  const initialHelp = byId('helper').textContent
   function switchMode(on) {
     const connected = !!document.documentElement.dataset.verkeer
-    state.auto = connected && !!on
+    state.auto = !state.past && connected && !!on
     const btn = byId('extension')
     btn.textContent = state.auto ? 'Simuleer alles' : 'Volg aangevinkte bronnen'
     btn.setAttribute('aria-pressed', String(state.auto))
-    if (connected)
+    btn.disabled = state.past
+    for (const feed of names) byId(feed + 'Live').disabled = state.past
+    if (state.past)
+      byId('helper').textContent =
+        'Tijdreis gebruikt alleen simulatie. Ga terug naar Nu om livebronnen te gebruiken.'
+    else if (!connected) byId('helper').textContent = initialHelp
+    else if (connected)
       byId('helper').textContent = state.auto
         ? 'Aangevinkte bronnen zijn actief. Ontbrekende gegevens worden waar mogelijk gesimuleerd.'
         : 'Simulatie staat aan. Kies welke bronnen je live wilt volgen.'
@@ -379,6 +403,13 @@ export function sources(state, view) {
     for (const feed of ['ov', 'ndw', 'alerts']) ask(feed)
     state.boatsRefresh()
     state.flightsRefresh()
+  }
+  // A historical view is temporary. Do not overwrite the user's saved live options.
+  state.resumeSources = () => {
+    if (initialized) {
+      if (!state.past) window.postMessage({ type: 'nl3d-check-ns' }, '*')
+      switchMode(choice?.on ?? true)
+    }
   }
   byId('extension').onclick = () => {
     switchMode(!state.auto)
@@ -402,7 +433,7 @@ export function sources(state, view) {
           choice.selected.includes(feed) ||
           (feed === 'alerts' && !choice.alertsConfigured && choice.selected.includes('ndw'))
     initialized = true
-    window.postMessage({ type: 'nl3d-check-ns' }, '*')
+    if (!state.past) window.postMessage({ type: 'nl3d-check-ns' }, '*')
     switchMode(choice?.on ?? true)
   }
   document.addEventListener('visibilitychange', () => {
@@ -417,7 +448,6 @@ export function sources(state, view) {
     if (!state.auto || document.hidden) return
     if (state.ndw && byId('panel').open) updateReport()
     if (!state.trains) return
-    if (Date.now() - state.valleyTime > 180000) state.valley = state.platforms = null
     const { x, z, d } = view()
     const code = d < 9100 ? nearestStation(x, z, Math.min(4500, Math.max(1450, d)))?.code : null
     if (code !== lastCode && Date.now() - lastCheck > 1700) {

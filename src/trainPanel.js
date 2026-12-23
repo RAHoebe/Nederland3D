@@ -132,7 +132,7 @@ export function trainPanel(state, load) {
     },
     select(id) {
       ++token
-      nr = /^(?:ns|rs)([0-9]{1,8})$/.exec(id)?.[1]
+      nr = /^(?:ns|dienst)([0-9]{1,8})$/.exec(id)?.[1]
       rows = route = null
       renderAt = refresh = 0
       pane.hidden = !nr
@@ -142,10 +142,24 @@ export function trainPanel(state, load) {
       const now = Date.now()
       if (!nr || now < renderAt) return
       renderAt = now + 3500
+      if (p.simulatedStops && !route)
+        route = {
+          path: p.path,
+          calls: p.simulatedStops.map((s) => ({
+            name: s.name,
+            platform: s.platform,
+            along: s.d,
+            time:
+              String(Math.floor(s.dep / 3600)).padStart(2, '0') +
+              ':' +
+              String(Math.floor(s.dep / 60) % 60).padStart(2, '0'),
+          })),
+        }
       if (!route) route = timetableTrip((db ??= load()), nr, p) || { calls: [] }
-      if (state.expectNS && now >= refresh) {
+      if (!p.simulatedStops && state.expectNS && now >= refresh) {
         const epoch = token
         refresh = now + 65000
+        if (!p.formation?.reported) state.getStock?.(nr).catch(() => {})
         state
           .getStops(nr)
           .then((data) => {
@@ -197,8 +211,10 @@ export function trainPanel(state, load) {
         }
         list.append(li)
       }
+      const stock = document.createElement('small')
+      stock.textContent = p.formation?.label || 'Samenstelling onbekend'
       const scroll = pane.lastChild?.scrollTop || 0
-      pane.replaceChildren(label, sub, list)
+      pane.replaceChildren(label, stock, sub, list)
       list.scrollTop = scroll
     },
   }

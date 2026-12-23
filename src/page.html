@@ -15,7 +15,7 @@
 
 <div id="labels"></div>
 <div class="float" id="legend" hidden><span>Snelweg</span><span>Spoor</span><!-- connected --><span id="legendTrains" hidden>NS live</span><!-- end connected --></div>
-<div class="float" id="location"><button id="area" title="Kies een plaats">Nederland</button><span id="scale"></span></div>
+<div class="float" id="location"><button id="area" title="Kies een plaats">Nederland</button><span id="scale"></span><button id="periodBadge" hidden title="Terug naar nu"></button></div>
 <header class="float">
   <svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="14" fill="#08766e"/><path d="M6 22 17 11l8 7 5-4 7 7-11 10-10-6-5 3z" fill="#aff190"/><path d="M6 22v6l10 6 10-3-10-6-5 3z" fill="#ffb747"/><path d="m6 22 10 5 10-6 10 3" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="27" cy="10" r="4" fill="#ffb448"/></svg>
   <div><h1>Nederland<span>3D</span></h1><div id="status">Simulatie</div></div>
@@ -33,14 +33,21 @@
 </div><!-- end connected -->
 <div class="float" id="actions">
   <button id="locate" data-icon="pin" title="Zoek plaats of gebouw" aria-label="Zoek plaats of gebouw"><span>Verkennen</span></button>
+  <button id="calendarButton" title="Tijdreis, weer en kalender" aria-label="Tijdreis, weer en kalender" aria-expanded="false" aria-controls="calendarPanel"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2v4m10-4v4M3 9h18M4 20a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6"/><path d="M10 21a3 3 0 0 1-.7-5.9 4.4 4.4 0 0 1 8.5-.6 3.3 3.3 0 1 1 1 6.5Z"/></svg></button>
   <button id="day" data-icon="sun" aria-label="Schemering" title="Schemering"></button>
   <button id="seasonButton" aria-label="Seizoen kiezen" title="Seizoen kiezen"></button>
-  <button id="calendarButton" title="Weer en kalender" aria-label="Weer en kalender" aria-expanded="false" aria-controls="calendarPanel"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2v4m10-4v4M3 9h18M4 20a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6"/><path d="M10 21a3 3 0 0 1-.7-5.9 4.4 4.4 0 0 1 8.5-.6 3.3 3.3 0 1 1 1 6.5Z"/></svg></button>
   <button id="settings" data-icon="sliders" title="Databronnen en instellingen" aria-label="Databronnen en instellingen"></button>
   <button id="full" data-icon="full" aria-label="Volledig scherm" title="Volledig scherm"></button>
 </div>
 <section class="float" id="calendarPanel" aria-label="Weer en kalender" hidden>
-  <div class="row"><h2>Weer en kalender</h2><button id="calendarClose" data-icon="close" aria-label="Sluiten"></button></div>
+  <div class="row"><h2>Tijdreis</h2><button id="calendarClose" data-icon="close" aria-label="Sluiten"></button></div>
+  <div id="periodPicker">
+    <div class="row"><label for="period">Kaartjaar</label><div class="yearStep"><button id="earlier" aria-label="Een jaar terug">−</button><select id="periodValue" aria-label="Kies een kaartjaar"></select><button id="laterYear" aria-label="Een jaar verder" disabled>+</button></div></div>
+    <input id="period" type="range" min="1832" max="2026" step="1" value="2026" aria-describedby="periodNote">
+    <div id="periodYears"><button data-period="1832">1832</button><button data-period="1900">1900</button><button data-period="1950">1950</button><button data-period="2026" aria-pressed="true">Nu</button></div>
+    <div id="periodNote" role="status">Sleep door de tijd of kies een jaar. Met − en + ga je één jaar terug of verder.</div>
+  </div>
+  <h2>Weer en kalender</h2>
   <div class="yearFields"><label>Datum<input type="date" id="mapDate" min="1900-01-01" max="2099-12-31"></label><label>Tijd<input type="time" id="mapHour" step="60"></label></div>
   <div class="row"><button id="realDate">Vandaag</button><button id="calendarAuto">Los seizoen</button></div>
   <div id="sunArc"><svg viewBox="0 0 300 48" aria-hidden="true"><path d="M8 41 Q150 -30 292 41" fill="none" stroke="currentColor" stroke-opacity=".48" stroke-dasharray="3 4" stroke-width="1.5"/><path d="M5 43H295" stroke="currentColor" opacity=".3"/><circle id="sunDot" cx="150" cy="6" r="5" fill="#ee9e25"/></svg><div class="row"><span id="sunrise"></span><strong id="dayLength"></strong><span id="sunset"></span></div></div>
@@ -173,10 +180,9 @@
     <p id="helper">Laad de Nederland3D-extensie en sta toegang tot bestands-URL’s toe voor live gegevens.</p></div>
     <div class="columns"><section>
       <h3>Openbaar vervoer</h3>
-      <label class="remember"><input id="trainsLive" type="checkbox" checked>Treinen en stations · NS</label>
+      <label class="remember"><input id="trainsLive" type="checkbox" checked>Treinen en stations · NS en geschatte ritten via OVapi</label>
       <p id="railStatus" role="status">Treinen · simulatie</p>
       <p id="boardStatus"></p>
-      <div id="tripBox" hidden><p id="trip"></p></div>
       <p id="nsHelp">Bewaar je eigen NS-sleutel via de extensie.</p>
       <button hidden id="manageNS">NS-sleutel beheren</button>
       <label class="remember"><input id="ovLive" type="checkbox" checked>Bus, tram en metro · OVapi</label>
@@ -202,7 +208,8 @@
   <div id="infoPrefs" class="prefPage" hidden><section>
     <details open><summary>Bediening en kaartbronnen</summary>
     <p>Sleep om de kaart te verplaatsen. Draai en kantel met de rechtermuisknop of met twee vingers. Zoom met het muiswiel of knijp met twee vingers. Klik op een voertuig om het te volgen.</p>
-    <p>Grensgebieden, steden, wegen en rivieren naar Natural Earth. <a target="_blank" rel="noopener" href="https://api.pdok.nl/lv/bgt/ogc/v1/">BGT via PDOK</a> voor de vereenvoudigde dierentuinafrastering en de lichtmastposities. Ontbrekende verlichting is aangevuld met OpenStreetMap en gesimuleerde verlichting. Perceelvormen vereenvoudigd uit de <a href="https://www.pdok.nl/introductie/-/article/kadastrale-kaart" target="_blank" rel="noopener">Kadastrale kaart van het Kadaster via PDOK</a>. Gewassen via <a href="https://www.pdok.nl/-/brp-gewaspercelen-2025-definitief" target="_blank" rel="noopener">RVO BRP Gewaspercelen 2025</a>. Dieren en bedrijfsdetails zijn gesimuleerd. Maaiveld via AHN4 DTM, beschermde gezichten via Rijksdienst voor het Cultureel Erfgoed. Gestileerde kaart van Nederland met gebouwen en landschap, kust van OpenStreetMap, grens en meren van Natural Earth en wegen en spoor op basis van OpenStreetMap via Geofabrik. Amersfoortse hoogtes op basis van de <a href="https://www.pdok.nl/-/mijlpaal-3d-basisvoorziening-publiceert-gebouwen-en-terreinen-met-hoogtesituatie-2025" target="_blank" rel="noopener">3D Basisvoorziening 2025 van het Kadaster</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Grote gebouwen zijn vereenvoudigd uit <a href="https://3dbag.nl" target="_blank" rel="noopener">3DBAG</a> van de 3D geoinformation research group en 3DGI (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Dakranden, hoogten en gevels zijn bewerkt.</p><p><a target="_blank" rel="noopener" href="https://openwaters.io/ais/">Open Waters</a> · <a target="_blank" rel="noopener" href="https://opensky-network.org/">OpenSky</a> · <a target="_blank" rel="noopener" href="https://gtfs.ovapi.nl/nl/">OVapi, ODbL</a> · NDW · NS · BAG en BRK via PDOK</p></details>
+    <div id="mapCredits"><p>Historisch grondgebruik uit <a href="https://lgn.nl/bestanden" target="_blank" rel="noopener">HGN 1900 en 1960–1990</a> en <a href="https://doi.org/10.4121/eeeecfeb-dc78-4831-823a-d857ff7bab89" target="_blank" rel="noopener">LGN5</a> van Wageningen Environmental Research (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). De kaart toont vereenvoudigde veranderingen. Spoor, stations, snelwegen en polders, historische wegen en veren uit de Landschapsatlas van de RCE. Historische kaarten van het Kadaster via Topotijdreis.</p><p>Tijdreis gebruikt bouwjaren uit OpenStreetMap, het <a href="https://www.cbs.nl/nl-nl/dossier/nederland-regionaal/geografische-data/bestand-bodemgebruik" target="_blank" rel="noopener">CBS Bestand Bodemgebruik</a> (negen opnamen tussen 1996 en 2017) en wegvakken uit het <a href="https://www.nationaalwegenbestand.nl/nwb-downloaden" target="_blank" rel="noopener">Nationaal Wegenbestand</a> van Rijkswaterstaat (januari 1982, 1986, 1996, 2006, 2016 en 2026). De kaart is een benadering. Het OV rijdt met gesimuleerde posities op huidige routes. De weerkalender staat los van het kaartjaar.</p>
+    <p>Grensgebieden, steden, wegen en rivieren naar Natural Earth. <a target="_blank" rel="noopener" href="https://api.pdok.nl/lv/bgt/ogc/v1/">BGT via PDOK</a> voor de vereenvoudigde dierentuinafrastering en de lichtmastposities. Ontbrekende verlichting is aangevuld met OpenStreetMap en gesimuleerde verlichting. Perceelvormen vereenvoudigd uit de <a href="https://www.pdok.nl/introductie/-/article/kadastrale-kaart" target="_blank" rel="noopener">Kadastrale kaart van het Kadaster via PDOK</a>. Gewassen via <a href="https://www.pdok.nl/-/brp-gewaspercelen-2025-definitief" target="_blank" rel="noopener">RVO BRP Gewaspercelen 2025</a>. Dieren en bedrijfsdetails zijn gesimuleerd. Maaiveld via AHN4 DTM, beschermde gezichten via Rijksdienst voor het Cultureel Erfgoed. Gestileerde kaart van Nederland met gebouwen en landschap, kust van OpenStreetMap, grens en meren van Natural Earth en wegen en spoor op basis van OpenStreetMap via Geofabrik. Amersfoortse hoogtes op basis van de <a href="https://www.pdok.nl/-/mijlpaal-3d-basisvoorziening-publiceert-gebouwen-en-terreinen-met-hoogtesituatie-2025" target="_blank" rel="noopener">3D Basisvoorziening 2025 van het Kadaster</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Grote gebouwen zijn vereenvoudigd uit <a href="https://3dbag.nl" target="_blank" rel="noopener">3DBAG</a> van de 3D geoinformation research group en 3DGI (<a href="https://creativecommons.org/licenses/by/4.0/deed.nl" target="_blank" rel="noopener">CC BY 4.0</a>). Dakranden, hoogten en gevels zijn bewerkt.</p><p><a target="_blank" rel="noopener" href="https://openwaters.io/ais/">Open Waters</a> · <a target="_blank" rel="noopener" href="https://opensky-network.org/">OpenSky</a> · <a target="_blank" rel="noopener" href="https://gtfs.ovapi.nl/nl/">OVapi, ODbL</a> · NDW · NS · BAG en BRK via PDOK</p></div></details>
   </section></div>
 </dialog>
 <script id="tijden" type="application/octet-stream">TIJD_DATA</script>
@@ -221,12 +228,14 @@
 <script id="busRegion" type="application/octet-stream">REGIONAL_BUS</script>
 <script id="trainSchedule" type="application/octet-stream">TREIN_DATA</script>
 <!-- connected --><script id="meters" type="application/octet-stream">SENSOR_DATA</script><!-- end connected -->
+<script id="peiljaren" type="application/octet-stream">PERIOD_DATA</script>
+<script id="wegentoen" type="application/octet-stream">ROADTIME_DATA</script>
+<script id="grondtoen" type="application/octet-stream">LANDUSE_DATA</script>
 <script id="horizon" type="application/octet-stream">HORIZON_DATA</script>
 <script id="backdrop" type="application/octet-stream">BACKDROP_DATA</script>
 <script id="network" type="application/octet-stream">NETWORK_DATA</script>
 <script id="cells" type="application/json">REGIONAL_CELLS</script>
 <script id="models" type="application/octet-stream">MODEL_DATA</script>
-<script id="busData" type="application/octet-stream">BUS_DATA</script>
 <script id="data" type="application/octet-stream">MAP_DATA</script>
 <script id="bushaltes" type="application/octet-stream">BUSHALTE_DATA</script>
 <script id="gazetteer" type="application/octet-stream">GAZETTEER_DATA</script>

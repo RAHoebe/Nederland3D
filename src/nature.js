@@ -111,6 +111,7 @@ export function animals(spot, part, obstructs, wildlife) {
     bison: 4,
   }[type]
   const phase = rand()
+  const grouped = number > 3 || type === 'roe'
   const crowd = [],
     juveniles = []
   for (let i = 0; i < number; i++) {
@@ -119,7 +120,7 @@ export function animals(spot, part, obstructs, wildlife) {
     if (obstructs(u, v, 1.7)) continue
     const id = rand(),
       size = i && i === number - 1 ? 0.73 : 1
-    if (number > 3) crowd.push({ u, v, id, size })
+    if (grouped) crowd.push({ u, v, id, size })
     if (['cow', 'sheep', 'horse'].includes(type) && i % 3 === 0 && !obstructs(u + 0.4, v + 1.5, 1)) {
       const young = walker(type, u + 0.4, v + 1.5, i, 0.52, phase, id, 1, 245)
       juveniles.push({ u: u + 0.4, v: v + 1.5, id, size: 0.52 })
@@ -130,7 +131,7 @@ export function animals(spot, part, obstructs, wildlife) {
       }
       wildlife.push(young)
     }
-    wildlife.push(walker(type, u, v, i, size, phase, id, 1, number > 3 ? 245 : 940))
+    wildlife.push(walker(type, u, v, i, size, phase, id, 1, grouped ? 245 : 940))
   }
   if (crowd.length) wildlife.push(distantHerd(x, z, type, crowd.concat(juveniles), phase, crowd.length))
 }
@@ -154,9 +155,10 @@ function distantHerd(x, z, type, group, phase, adults) {
         heck: 0x49332b,
         boar: 0x60432f,
         deer: 0xaa7043,
+        roe: 0xb57844,
       }[type]
       for (const a of group) {
-        const s = a.size * (sheep ? 0.64 : type === 'boar' ? 0.81 : 1)
+        const s = a.size * (sheep ? 0.64 : type === 'boar' ? 0.81 : type === 'roe' ? 0.73 : 1)
         b.box(color, 0, s, 0, 1.64 * s, 0.81 * s, 0.73 * s)
         b.box(sheep || cow ? 0x48342c : color, s * 0.83, s * 1.3, 0, 0.53 * s, 0.58 * s, 0.46 * s)
         b.box(cow ? 0x2e2925 : color, -0.31 * s, s, 0, 0.48 * s, 0.86 * s, 0.78 * s)

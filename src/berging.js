@@ -1,3 +1,4 @@
+import { shopWindow } from './etalage.js'
 import usage from '../data/bijgebouwen.json' with { type: 'json' }
 import units from '../data/panddoelen.json' with { type: 'json' }
 import { plotAt } from './plots.js'
@@ -142,22 +143,12 @@ export function shed(b, [x, z, w, d, a], { kind, front: home }) {
   const f = local(b, x, 0.08, z, a),
     i = Math.abs(Math.round(x * 11 + z * 13))
   if (retail && kind !== 'kiosk') {
-    const col = { shop: 0x146e62, bakery: 0xb06330, convenience: 0x2a608b, food: 0xba3b25, cafe: 0x6d4837 }[
-      kind
-    ]
     const front = d / 2
     f(0xa56547, 0, 1.58, 0, w, 3.16, d)
     f(0x454f57, 0, 3.25, 0, w + 0.17, 0.18, d + 0.18)
-    f(0xf4ead8, 0, 1.49, front + 0.05, w * 0.94, 2.65, 0.15)
-    f(0x274758, 0, 1.43, front + 0.18, w * 0.86, 2.28, 0.14)
-    for (let j = 0; j <= 4; j++) f(0xeae3d8, (j - 2) * w * 0.215, 1.43, front + 0.27, 0.089, 2.35, 0.09)
-    f(col, 0, 2.88, front + 0.34, w + 0.12, 0.51, 0.86)
-    f(0xb7d4d7, w * 0.32, 1.43, front + 0.26, w * 0.18, 1.97, 0.057)
-    for (let j = 0; j < 7; j++) {
-      f(j % 2 ? 0xf9eed4 : col, ((j - 3) * w) / 7, 2.42, front + 0.67, w / 7, 0.13, 1.25)
-      f([0xeb9c37, 0x88af46, 0xca4e29][j % 3], (j - 4) * w * 0.093, 0.68, front + 0.33, w * 0.082, 0.28, 0.24)
-    }
-    f(0xdac195, -0.11 * w, 0.49, front + 0.27, 0.66 * w, 0.13, 0.43)
+    const display =
+      kind === 'bakery' ? 'bakker' : kind === 'convenience' || kind === 'food' ? 'buurt' : 'winkel'
+    shopWindow({ basic: b }, x - Math.sin(a) * front, z + Math.cos(a) * front, a, w * 0.97, display)
     return
   }
   const wall = [0x865f42, 0x57716a, 0x954e37, 0x675342, 0x435652][i % 5]

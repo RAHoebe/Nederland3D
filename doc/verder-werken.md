@@ -49,6 +49,8 @@ Bij een fout kun je **Instellingen → Beeld en licht → Kopieer foutlocatie** 
 | Waar moet ik in de code beginnen? | [AGENTS.md](../AGENTS.md) met de hoofdmodules en werkwijze |
 | Hoe maak ik de vier varianten? | [Bouwen en testen](build.md) |
 | Wat is er veranderd? | [Releasegeschiedenis](release-notes.md) en [beeld en beweging](beeld-en-beweging.md) |
+| Hoe werkt de historische kaart? | [Tijdreis](tijdreis.md) en [bronnen, DOI’s en licenties](licenties.md) |
+| Hoe volg ik een bus of trein? | [Live OV](live-ov.md) |
 | Hoe test ik een locatie? | [Proefvluchten](proefvluchten.md), [kaartlocaties](kaartlocaties.md) en [wegcontrole](wegcontrole.md) |
 | Welke kaartgegevens horen bij een functie? | [Landschap](landschap.md), [sport en water](voorjaar.md), [varen](varen-en-verkennen.md) en [kastelen](kastelen-en-kaartcijfers.md) |
 

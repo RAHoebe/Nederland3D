@@ -1,3 +1,4 @@
+import { futureRoad } from './tijdreis.js'
 import * as T from 'three'
 import equipment from '../data/overwegen.json' with { type: 'json' }
 import { local } from './figures.js'
@@ -38,7 +39,8 @@ export function approach(g, train) {
   if (at.error > g.half + 5.25 || Math.abs(Math.cos(at.angle - g.rail)) < 0.8) return Infinity
   const sign = Math.cos(path.at(d).angle - angle) < 0 ? -1 : 1
   const dist = (at.distance - d) * sign
-  const length = Math.max(1, train.coaches?.length || 1) * 10.15 + g.w / 2 + 2
+  const length =
+    (train.formation?.length / 2 || Math.max(1, train.coaches?.length || 1) * 10.15) + g.w / 2 + 2
   if (dist < -length) return Infinity
   if (dist <= length) return 0
   const speed = Number.isFinite(train.speed) ? train.speed : 22
@@ -138,16 +140,17 @@ export function railCrossings(data = equipment) {
     active = [],
     warning = [],
     anchor
-  function begin(view, time, targets) {
+  function begin(view, time, targets, period) {
     const dt = Math.max(0, Math.min(0.2, time - (last ?? time)))
     last = time
-    const reach = view.d > 1550 ? 0 : Math.min(1550, Math.max(310, view.d * 1.35))
+    const reach = view.d > 1550 || period?.year < 1950 ? 0 : Math.min(1550, Math.max(310, view.d * 1.35))
     if (
       !anchor ||
+      anchor.year !== period?.year ||
       Math.hypot(view.x - anchor.x, view.z - anchor.z) > 50 ||
       Math.abs(reach - anchor.reach) > 55
     ) {
-      anchor = { x: view.x, z: view.z, reach }
+      anchor = { x: view.x, z: view.z, reach, year: period?.year }
       const old = new Map(active.map((q) => [q.row, q]))
       active = []
       if (reach) {
@@ -156,7 +159,11 @@ export function railCrossings(data = equipment) {
           for (let j = Math.floor((view.z - r) / 1000); j <= Math.floor((view.z + r) / 1000); j++)
             for (const row of data[i + ',' + j] || []) {
               const distance = Math.hypot(row[0] - view.x, row[1] - view.z)
-              if (distance > r) continue
+              if (
+                distance > r ||
+                (period && (futureRoad(period, row[0], row[1]) || futureRoad(period, row[0], row[1], 'rail')))
+              )
+                continue
               const g = old.get(row) || { ...crossingGate(row), row }
               g.distance = distance
               active.push(g)

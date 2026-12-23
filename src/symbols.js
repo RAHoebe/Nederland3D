@@ -1,10 +1,38 @@
+import { OVERVIEW_DISTANCE } from './mapScale.js'
 import { elevationAt } from './relief.js'
 import * as T from 'three'
 export function routeLabels(state, focus) {
   const group = document.getElementById('routeLabels'),
     pool = [],
     v = new T.Vector3()
-  return (targets, camera, selected) => {
+  const dots = document.createElement('canvas')
+  dots.style.cssText = 'position:fixed;inset:0;pointer-events:none'
+  group.append(dots)
+  return (targets, camera, selected, distance) => {
+    dots.hidden = !(distance >= OVERVIEW_DISTANCE && state.train)
+    if (!dots.hidden) {
+      if (dots.width !== innerWidth) dots.width = innerWidth
+      if (dots.height !== innerHeight) dots.height = innerHeight
+      const ctx = dots.getContext('2d')
+      ctx.clearRect(0, 0, innerWidth, innerHeight)
+      for (const [id, p] of targets) {
+        if (p.kind !== 'train' || p.hidden) continue
+        v.set(p.x, 3, p.z).project(camera)
+        if (Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)) > 1) continue
+        ctx.beginPath()
+        ctx.arc(
+          ((v.x + 1) * innerWidth) / 2,
+          ((1 - v.y) * innerHeight) / 2,
+          id === selected ? 6 : 3.25,
+          0,
+          Math.PI * 2,
+        )
+        ctx.fillStyle = p.estimate ? '#fff9e6' : '#00736b'
+        ctx.strokeStyle = p.estimate ? '#00736b' : '#fff9e6'
+        ctx.fill()
+        ctx.stroke()
+      }
+    }
     const cells = new Set()
     let n = 0
     if (state.trainLabels || state.busLabels)

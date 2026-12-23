@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import { gunzipSync, inflateSync } from 'node:zlib'
 import { inCore } from '../src/region.js'
 import { castles } from '../src/kastelen.js'
+import { firstYear, present } from '../src/jaartal.js'
 const read = (n) => JSON.parse(fs.readFileSync('data/' + n + '.json'))
 const zip = (n) => JSON.parse(gunzipSync(fs.readFileSync('data/' + n + '.gz')))
 const rows = (n) => Object.values(read(n)).flat()
@@ -23,6 +24,19 @@ function layer(name, keys) {
   }
   return out
 }
+// The age codes follow the original tile order, including records that
+// the detailed city layer replaces. Count each displayed source only once.
+const dates = zip('peiljaren')
+if (dates.base !== firstYear) throw Error('Onbekend basisjaar')
+const age = { buildings: [], homes: [] }
+for (const k in age) age[k] = Array(present - firstYear + 1).fill(0)
+function record(home, code) {
+  buildings++
+  if (home) homes++
+  if (!code) return
+  age.buildings[code - 1]++
+  if (home) age.homes[code - 1]++
+}
 let cells = 0,
   buildings = 0,
   homes = 0,
@@ -36,19 +50,18 @@ for (const name of Object.keys(read('kaartindex'))) {
     const [tx, tz] = key.split(',').map(Number)
     const buf = inflate(value),
       end = buf.readUInt32LE(0) + 4
+    const codes = Buffer.from(dates[key] || '', 'base64')
     cells++
     for (let j = 4; j < end; j += 8) {
       if (inCore(1000 * tx + 0.5 * buf.readUInt16LE(j), 1000 * tz + 0.5 * buf.readUInt16LE(j + 2))) continue
-      buildings++
-      homes += buf[j + 7] >> 7
+      record(buf[j + 7] >> 7, codes[(j - 4) / 8])
     }
     const [features, , city] = JSON.parse(buf.toString('utf8', end))
-    if (city)
-      for (const block of [...city.houses.map((h) => h.slice(1)), ...city.extra]) {
-        const home = block[6]
-        buildings++
-        if (home) homes++
-      }
+    if (city) {
+      let i = (end - 4) / 8
+      for (const block of city.extra) record(block[6], codes[i++])
+      for (const block of city.houses) record(block[7], codes[i++])
+    }
     for (const [k] of features) {
       if (k === 35) cycle++
       if (k === 36 || k === 37) foot++
@@ -282,4 +295,5 @@ const headline = { Gebouwen: buildings, Straten: streets, Lantaarnpalen: lamps }
 for (const group of [headline, ...Object.values(stats)])
   for (const [k, v] of Object.entries(group)) if (!Number.isSafeInteger(v) || v < 1) throw Error(k + ' ' + v)
 console.log(headline, stats.Uitgelicht)
-fs.writeFileSync('data/statistieken.json', JSON.stringify({ headline, stats }, null, 2) + '\n')
+for (const counts of Object.values(age)) for (let i = 1; i < counts.length; i++) counts[i] += counts[i - 1]
+fs.writeFileSync('data/statistieken.json', JSON.stringify({ headline, stats, age }, null, 2) + '\n')

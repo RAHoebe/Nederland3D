@@ -1,5 +1,6 @@
 importScripts('stations.js', 'treinen.js', 'route.js', 'garmin.js')
 const sources = {
+  railTimes: 'https://gtfs.ovapi.nl/nl/trainUpdates.pb',
   alerts: 'https://opendata.ndw.nu/actueel_beeld.xml.gz',
   boats: 'https://ais.openwaters.io/v1/vessels?bbox=50.74,3.35,53.56,7.23&max_age=15m',
   flights:
@@ -26,17 +27,36 @@ async function sharedOV() {
   await cache.set({ ovPoll: { value, until } }).catch(() => {})
   return value
 }
+// The timetable can be several MB. Persist only a retry deadline, so we
+// respect Retry-After across tabs without crowding out the position cache.
+async function railTimes() {
+  const cache = chrome.storage.session
+  const { railRetry } = await cache.get('railRetry').catch(() => ({}))
+  if (railRetry > Date.now()) return { error: 'rate', until: railRetry }
+  try {
+    return await download('railTimes')
+  } catch (e) {
+    if (e.message !== 'HTTP 429') throw e
+    const until = Math.max(Date.now() + 125000, e.retryAt || 0)
+    await cache.set({ railRetry: until }).catch(() => {})
+    return { error: 'rate', until }
+  }
+}
 function latest(feed) {
   const prior = requests.get(feed)
   if (prior && prior.until > Date.now()) return prior.response
-  const response = (feed === 'ov' ? sharedOV() : download(feed)).catch((error) => {
-    // Don't let a failed request from before a reload mask the next reading.
-    if (requests.get(feed)?.response === response) requests.delete(feed)
-    throw error
-  })
+  const response = (feed === 'ov' ? sharedOV() : feed === 'railTimes' ? railTimes() : download(feed)).catch(
+    (error) => {
+      // Don't let a failed request from before a reload mask the next reading.
+      if (requests.get(feed)?.response === response) requests.delete(feed)
+      throw error
+    },
+  )
   requests.set(feed, {
     response,
-    until: Date.now() + { flights: 29000, boats: 55000, ov: 26000, alerts: 53000, ndw: 53000 }[feed],
+    until:
+      Date.now() +
+      { railTimes: 115000, flights: 29000, boats: 55000, ov: 26000, alerts: 53000, ndw: 53000 }[feed],
   })
   return response
 }

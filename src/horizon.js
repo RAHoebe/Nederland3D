@@ -1,3 +1,4 @@
+import { futureBuilding } from './tijdreis.js'
 import { loadAsset } from './lazy.js'
 import { OVERVIEW_DISTANCE } from './mapScale.js'
 import * as T from 'three'
@@ -5,7 +6,7 @@ import { gunzipSync } from 'fflate'
 
 // Sampled buildings maintain a real horizon above the smaller-scale basemap.
 export function skyline(scene) {
-  let raw, data, blocks, lastX, lastZ, lastBand
+  let raw, data, blocks, lastX, lastZ, lastBand, lastYear
   const grid = new Map()
   const key = (x, z) => Math.floor(x / 2000) * 1000 + Math.floor(z / 2000)
   const transform = new T.Matrix4(),
@@ -46,7 +47,7 @@ export function skyline(scene) {
     blocks.frustumCulled = false
     scene.add(blocks)
   }
-  return (x, z, d) => {
+  return (x, z, d, period) => {
     if (blocks) blocks.visible = false
     if (d < 2550 || d > 47000) return
     if (!blocks && preparing) return
@@ -62,7 +63,8 @@ export function skyline(scene) {
     // Crossing the overview boundary changes which buildings the foreground supplies.
     const step = Math.max(1, Math.floor(d / 10300))
     const band = Math.floor(3 * Math.log2(d)) * 10 + step * 2 + Number(d >= OVERVIEW_DISTANCE)
-    if (lastBand === band && Math.hypot(x - lastX, z - lastZ) < d * 0.13) return
+    if (lastYear === period?.year && lastBand === band && Math.hypot(x - lastX, z - lastZ) < d * 0.13) return
+    lastYear = period?.year
     lastBand = band
     lastX = x
     lastZ = z
@@ -80,6 +82,12 @@ export function skyline(scene) {
             const i = list[n],
               px = data.getInt16(i, true) * 6,
               pz = data.getInt16(i + 2, true) * 6
+            if (
+              period &&
+              (futureBuilding(period.sky, i / 8, period.year) ||
+                (period.year < 1982 && !period.sky.charCodeAt(i / 8)))
+            )
+              continue
             const w = raw[i + 4],
               l = raw[i + 5],
               h = raw[i + 7]

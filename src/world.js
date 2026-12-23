@@ -1,3 +1,5 @@
+import { towerAt } from './uitzicht.js'
+import { trackDetails } from './spoor.js'
 import { onRink, sledField } from './winterterrein.js'
 import { alignHomes } from './terraces.js'
 import { updateBirds, pondLife, gardenBirds } from './birds.js'
@@ -13,6 +15,7 @@ import { terrain as districtTerrain, cellKey } from './terrain.js'
 import { inside } from './grounds.js'
 import { landmark, heritageAt, flag, atHall } from './heritage.js'
 import { objectsAt } from './objectData.js'
+import { shopAt } from './etalage.js'
 import { coreServices, mergeSurvey } from './landuse.js'
 import { outsideData } from './countryside.js'
 import { onDeck } from './parkeerdek.js'
@@ -52,6 +55,14 @@ const terrain = landscapeMaterial(
 
 roadFinish(snowSurface(terrain, 'street'), true)
 function landscape(scene, data) {
+  // Keep the continuous river through Isselt above coarse land-use changes.
+  // Reference points identify the existing bank polygons, not new water.
+  const reaches = [
+    [-1467, -1804],
+    [-1737, -2037],
+    [-2059, -2241],
+  ]
+  const river = []
   const pos = [],
     tint = [],
     indices = []
@@ -69,8 +80,12 @@ function landscape(scene, data) {
       tint.push(color.r, color.g, color.b)
       return new T.Vector2(x, z)
     })
+    const eem = kind === 0 && reaches.some(([x, z]) => points.some(([u, v]) => Math.hypot(u - x, v - z) < 2))
     for (const triangle of T.ShapeUtils.triangulateShape(ring, [])) {
-      for (const i of triangle) indices.push(base + i)
+      for (const i of triangle) {
+        indices.push(base + i)
+        if (eem) river.push(base + i)
+      }
     }
   }
   const geo = new T.BufferGeometry()
@@ -96,7 +111,15 @@ function landscape(scene, data) {
   ground.material.depthWrite = false
   ground.receiveShadow = true
   scene.add(ground)
-  return ground
+  const bed = new T.BufferGeometry()
+  for (const [name, attribute] of Object.entries(geo.attributes)) bed.setAttribute(name, attribute)
+  bed.setIndex(river)
+  const eem = new T.Mesh(bed, mesh.material)
+  eem.renderOrder = -51
+  eem.receiveShadow = true
+  eem.visible = false
+  scene.add(eem)
+  return { ground, eem }
 }
 
 // Individual strips share edge normals, including the elevated section over the railway.
@@ -174,28 +197,8 @@ function ribbons(scene, data, getTile) {
     if (mode === 'winkel') strip(points, 8.35, 0.116, 0xd2ac8f)
   }
   for (const p of data.rail) {
-    const length = strip(p, 4.1, 0.24, 0x8e8071)
-    for (const side of [-1, 1]) {
-      strip(p, 0.24, 0.31, 0x343f49, side * 0.89)
-      strip(p, 0.11, 0.33, 0xe3dbc7, side * 0.89)
-    }
-    const route = new Path(p)
-    for (let i = 0.43; i < length; i += 0.93) {
-      const { x, z, angle } = route.at(i)
-      const q = route.at(i + 0.5)
-      if (underDeck(x, z, q.x, q.z, true)) continue
-      if (tunnelZone(x, z, 2)) {
-        // The map ribbons are painted before the concrete roof. Add physical track over the deck.
-        const b = getTile(x, z).basic
-        b.box(0x81796f, x, 0.214, z, 1.04, 0.061, 4.07, angle)
-        for (const side of [-1, 1]) {
-          const q = route.at(i, 0.89 * side)
-          b.box(0x41494e, q.x, 0.319, q.z, 0.98, 0.097, 0.19, angle)
-          b.box(0xd3cbbd, q.x, 0.373, q.z, 0.98, 0.025, 0.11, angle)
-        }
-      }
-      getTile(x, z).basic.box(0x5e493e, x, 0.266, z, 0.27, 0.068, 2.77, angle)
-    }
+    strip(p, 4.1, 0.24, 0x8e8071)
+    trackDetails(new Path(p), (x, z) => getTile(x, z).basic, underDeck, tunnelZone)
   }
   for (const rail of data.train.slice(0, 1)) {
     const path = new Path(rail)
@@ -218,7 +221,8 @@ function ribbons(scene, data, getTile) {
   geo.setIndex([...layers.keys()].sort((a, b) => a - b).flatMap((k) => layers.get(k)))
   geo.computeVertexNormals()
   const mesh = new T.Mesh(geo, terrain)
-  mesh.renderOrder = -39
+  // Paint the background footpaths before the tiled street surfaces, independent of camera depth.
+  mesh.renderOrder = data.streets.length ? -39.5 : -39
   mesh.receiveShadow = true
   mesh.userData.sharedMaterial = true
   scene.add(mesh)
@@ -283,7 +287,7 @@ export function town(
   if (tile.low) shell(tile.far, true)
   tile.buildings.push({ x, z, w, d, a, h, house, style, ridge })
 }
-export function detail(tile) {
+export function detail(tile, year = 2026) {
   const b = new Batch()
   for (const { x, z, w, d, a, h, house, style, ridge, traditional, village } of tile.buildings) {
     const c = Math.cos(a),
@@ -327,7 +331,15 @@ export function detail(tile) {
           }
       }
     }
-    if (traditional) {
+    if (!traditional && year < 1990 && house) {
+      // Use the same roof and wall as the mid-distance shell. Modern
+      // prefabs have integrated solar panels and aluminium window frames.
+      const [wall, roof] = housePalette[style]
+      b.box(wall, x, h * 0.5, z, w, h, d, a, officeMaterial)
+      if (style.startsWith('rij')) b.add('roof', roof, x, h, z, d + 0.5, ridge - h, w + 0.18, a + Math.PI / 2)
+      else b.add('roof', roof, x, h, z, w + 0.5, ridge - h, d + 0.55, a)
+    }
+    if (traditional || year < 1960 || (house && year < 1990)) {
       historicWindows(b, { w, d, h, village }, local)
       continue
     }
@@ -339,12 +351,14 @@ export function detail(tile) {
           local(0x567d40, w * 0.46, 0.47, sign * (d * 0.5 + 1.13), 0.44, 0.89, 2.11)
         }
       }
-      b.add(style, 0xffffff, x, 0, z, w, ridge, d, a, painted)
+      const flowers = style.startsWith('huis') && Math.abs(Math.round(x * 13 + z * 27)) % 23 === 0
+      b.add(flowers ? style + 'Bloemen' : style, 0xffffff, x, 0, z, w, ridge, d, a, painted)
     } else {
       const floors = Math.max(1, Math.round(h / 3.75))
       const size = Math.min(1.25, w / 5.6)
       const floorHeight = h / floors
       for (const sign of [-1, 1]) {
+        if (shopAt(tile, x - sign * s * d * 0.5, z + sign * c * d * 0.5)) continue
         b.add(
           'entree',
           0xffffff,
@@ -361,23 +375,24 @@ export function detail(tile) {
       local(0xbfb8a4, 0, h - 0.23, 0, w + 0.33, 0.34, d + 0.33)
       for (let j = 1; j < floors; j++) local(0xb1a791, 0, j * floorHeight, 0, w + 0.34, 0.15, d + 0.34)
       if (w > 12 && d > 18) {
-        b.add(
-          'entree',
-          0xffffff,
-          x + c * w * 0.5,
-          0.1,
-          z + s * w * 0.5,
-          1.22,
-          Math.min(1.19, floorHeight / 3.45),
-          1.2,
-          a - Math.PI / 2,
-          painted,
-        )
+        if (!shopAt(tile, x + c * w * 0.5, z + s * w * 0.5))
+          b.add(
+            'entree',
+            0xffffff,
+            x + c * w * 0.5,
+            0.1,
+            z + s * w * 0.5,
+            1.22,
+            Math.min(1.19, floorHeight / 3.45),
+            1.2,
+            a - Math.PI / 2,
+            painted,
+          )
         for (let i = 0; i < 5; i++) {
           local(0x687880, w * 0.15, h + 1.86, (i - 2) * d * 0.04, w * 0.21, 0.19, d * 0.025)
         }
       }
-      if (w > 10 && d > 14) {
+      if (year >= 2000 && w > 10 && d > 14) {
         for (let i = 0; i < 4; i++)
           local(0x294965, -w * 0.22, h + 0.77, d * (i - 1.6) * 0.16, w * 0.29, 0.14, d * 0.142)
       }
@@ -411,15 +426,22 @@ import { shed } from './berging.js'
 export function buildWorld(scene, data, inventory) {
   const sites = buildPlaces(scene, inventory)
   const backing = landscape(scene, data)
-  landmarks(scene)
-  portals(scene, data.roads)
+  const showLandmarks = landmarks(scene)
+  const infrastructure = new T.Group()
+  scene.add(infrastructure)
+  portals(infrastructure, data.roads)
+  data.specialSites = sites
   const tiles = new Map()
+  // The permanent batches combine unrelated fixtures, roofs and offices.
+  // Historical tiles draw individual dated structures in their place.
+  let since = 2026
   function getTile(x, z) {
     const tx = Math.floor(x / 160) * 160 + 80,
       tz = Math.floor(z / 160) * 160 + 80
-    const key = tx + ',' + tz
+    const key = tx + ',' + tz + ',' + since
     if (!tiles.has(key))
       tiles.set(key, {
+        since,
         x: tx,
         z: tz,
         basic: new Batch(),
@@ -434,12 +456,11 @@ export function buildWorld(scene, data, inventory) {
       })
     return tiles.get(key)
   }
-  ribbons(scene, { ...data, roads: data.busWays || [] }, getTile)
+  ribbons(infrastructure, { ...data, roads: data.busWays || [] }, getTile)
   shoppingLights(
     getTile,
     data.streets.filter(([k]) => k === 'winkel').map(([, p]) => [p, 4.55]),
   )
-  shopfronts(data, getTile)
   const roofs = mergeSurvey(roofData('home'), extraData('home'))
   const fields = [],
     play = []
@@ -495,11 +516,19 @@ export function buildWorld(scene, data, inventory) {
         }
       }
     }
+  since = 2021
   afas(getTile(2417, 1341))
+  since = 2026
   data.blocks.forEach(([x, z], i) => {
+    if (towerAt(x, z)) {
+      sites.replaced.add(i)
+      replaced.add(i)
+    }
     if (Math.hypot(x - 2417.5, z - 1340.8) < 3) replaced.add(i)
   })
+  since = 2026
   eemplein(data, getTile)
+  since = 2026
   for (const id of eemPanden.keys()) {
     protectedIds.add(id)
     replaced.add(id)
@@ -529,7 +558,9 @@ export function buildWorld(scene, data, inventory) {
   landmark(getTile(-150, -270), 'town')
   landmark(getTile(-130, -420), 'gas')
   flag(getTile(-150, -270).basic, -199, -299, 0)
-  const traits = coreServices(data, getTile, protectedIds, roofs)
+  const shopFaces = []
+  const traits = coreServices(data, getTile, protectedIds, roofs, shopFaces)
+  shopfronts(data, getTile, shopFaces)
   for (const [id, bits] of register) {
     const info = (traits[id] ??= {})
     if (bits & 1) info.historic = true
@@ -591,14 +622,17 @@ export function buildWorld(scene, data, inventory) {
     const length = sign === side ? front : back
     if (length >= 2.6) tile.gardens.push([row, id, sign, length])
   }
+  // Draw only gardens belonging to surviving houses when travelling back.
+  since = 2026
   for (const [id, row] of data.blocks.entries())
     if (row[6] && row[2] * row[3] > 55) gardenFor(getTile(...row), id, row)
+  since = 0
   // Only bespoke structures remain in the always-loaded detail layer.
-  data.drawHouse = (part, id, block, home) => {
+  data.drawHouse = (part, id, block, home, historical) => {
     if (sites.replaced.has(id) || shapes.has(id)) return
     if (home && !traits[id]?.historic && block[6] !== 2) return shed(part(...block).basic, block, home)
     const aligned = data.blocks[id]
-    if (aligned[6] && aligned[2] * aligned[3] <= 55) gardenFor(part(...block), id, aligned)
+    if (aligned[6] && (historical || aligned[2] * aligned[3] <= 55)) gardenFor(part(...block), id, aligned)
     block[4] = aligned[4]
     block.terraced = aligned.terraced
     town(part(block[0], block[1]), block, inventory.surfaces[id], inventory.historicCentre)
@@ -606,7 +640,7 @@ export function buildWorld(scene, data, inventory) {
   for (const [x, z] of data.trees) {
     if (onRink(x, z) || sledField(x, z)) continue
     if (tunnelZone(x, z, 2.1) || clearTrees(x, z) || atHall(x, z)) continue
-    if (sites.occupied(x, z)) continue
+    if (sites.occupied(x, z) || towerAt(x, z, 5)) continue
     if (Math.abs(x + 121) < 25 && Math.abs(z + 553) < 26) continue
     const { basic: ground, simple: basic, far, groves } = getTile(x, z)
     const h = (4.8 + random() * 8.5) * (x > 2260 && x < 2820 && random() < 0.48 ? 0.48 : 1)
@@ -644,14 +678,21 @@ export function buildWorld(scene, data, inventory) {
     tile.trees = tile.low.children.filter((o) => ['pine', 'farTree'].includes(o.userData.kind))
     scene.add(tile.group, tile.low)
   }
-  return (x, z, dist, uploadRadius = Infinity, treeFraction = 0.62, winter = false) => {
-    backing.visible = dist <= BACKDROP_DISTANCE
+  return (x, z, dist, uploadRadius = Infinity, treeFraction = 0.62, winter = false, period) => {
+    backing.ground.visible = dist <= BACKDROP_DISTANCE
+    backing.eem.visible = backing.ground.visible && period?.year < 1982
     shade.opacity = winter ? 0.035 : 0.2
-    sites.update(x, z, dist)
+    sites.update(x, z, dist, period?.year)
+    showLandmarks(period?.year)
+    infrastructure.visible = !period
     const now = performance.now(),
       deadline = now + 4
     let built = false
     for (const tile of tiles.values()) {
+      if (period && tile.since > period.year) {
+        tile.group.visible = tile.low.visible = false
+        continue
+      }
       const r = Math.hypot(x - tile.x, z - tile.z)
       const near =
         r < uploadRadius &&

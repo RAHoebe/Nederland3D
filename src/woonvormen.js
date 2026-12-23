@@ -12,14 +12,14 @@ const cream = 0xf5f0df,
   glass = 0x395b69
 export const addressStyle = (key, x, z) => types[key]?.[Math.round(x * 2) + ',' + Math.round(z * 2)]
 
-export function neighbourhoodHomes(key, blocks, part, skip, features) {
+export function neighbourhoodHomes(key, blocks, part, skip, features, era) {
   if (!types[key]) return []
   const streets = features.filter(([k, r]) => k >= 27 && k <= 32 && r.length > 1).map(([, r]) => new Path(r))
   const houses = []
   for (const [id, b] of blocks.entries()) {
     const [x, z] = b,
       style = addressStyle(key, x, z)
-    if (!style) continue
+    if (!style || era?.future(id)) continue
     let [, , w, d, a] = b
     if (w > d) {
       ;[w, d] = [d, w]

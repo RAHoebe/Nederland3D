@@ -1,3 +1,4 @@
+import { shopWindow, shopAt } from './etalage.js'
 import { padelCourt } from './padel.js'
 import { landscapeMaterial } from './seasons.js'
 import { schoolGround } from './schoolplein.js'
@@ -8,7 +9,7 @@ import { loadingBays } from './industry.js'
 import { syntheticSurface, turf, finishPitch, handGoal, rugbyGoal, goalNet } from './sport.js'
 import { local } from './figures.js'
 import * as T from 'three'
-import { Batch, generator, painted, Path, windowGlass } from './geometry.js'
+import { Batch, generator, painted, Path } from './geometry.js'
 import { historicMaterial, officeMaterial } from './facades.js'
 
 // One ring per building. All roofs share a buffer. Each outside segment has a
@@ -155,7 +156,8 @@ export function cityBlocks(scene, data, getTile) {
           Z = (a.y + c.y + d.y) / 3
         b.box(0xc2d0d2, X, h + 0.42, Z, Math.min(r, 14), 0.65, Math.min(r * 0.32, 3.2), door[2])
       }
-    } else if (longest > 6) b.add('entree', 0xffffff, door[0], 0.1, door[1], 1.22, 1, 1.22, door[2], painted)
+    } else if (longest > 6 && !shopAt(getTile(door[0], door[1]), door[0], door[1]))
+      b.add('entree', 0xffffff, door[0], 0.1, door[1], 1.22, 1, 1.22, door[2], painted)
     if (name === 'Historisch') {
       if (door) {
         const [u, v, a] = door
@@ -464,7 +466,7 @@ export function pitches(scene, data) {
   }
 }
 
-export function shopfronts(data, getTile) {
+export function shopfronts(data, getTile, fronts = []) {
   const paths = data.streets.filter(([kind]) => kind === 'winkel').map(([, p]) => new Path(p))
   for (const [x, z, w, d, a, h] of data.blocks) {
     if (w > 16 || d > 28 || h < 5 || Math.hypot(x - 160, z + 250) > 435) continue
@@ -482,22 +484,12 @@ export function shopfronts(data, getTile) {
         })
       )
         continue
-      const b = getTile(x, z).basic
-      function put(col, xx, y, zz, l, k, m, mat) {
-        b.box(col, u + c * xx - s * sign * zz, y, v + s * xx + c * sign * zz, l, k, m, a, mat)
-      }
-      const col = [0x28726c, 0xa63d30, 0x245174, 0xbd7539][Math.abs(Math.floor(x)) % 4]
-      put(0xcba990, 0, 0.092, 1.67, w, 0.13, 3.55)
-      put(col, 0, 1.84, 0.133, w * 0.986, 3.48, 0.57)
-      put(0x3c5961, 0, 1.51, 0.45, w * 0.895, 2.25, 0.126, windowGlass)
-      for (let i = -1; i < 2; i++) put(col, w * 0.243 * i, 1.51, 0.54, 0.097, 2.43, 0.107)
-      for (let i = 0; i < 11; i++) {
-        const tint = i % 2 ? 0xffebc6 : col
-        put(tint, ((i - 5) * w) / 11, 3.04, 0.91, w / 11, 0.18, 1.55)
-        put(tint, ((i - 5) * w) / 11, 2.88, 1.65, w / 11, 0.354, 0.112)
-      }
-      put(0xf7e4c4, -w * 0.273, 1.27, 0.576, 1.05, 2.57, 0.14)
-      put(0x2a455c, -w * 0.273, 1.55, 0.662, 0.896, 1.67, 0.031)
+      if (
+        shopAt(getTile(x, z), u, v) ||
+        fronts.some(([X, Z, span]) => Math.hypot(X - u, Z - v) < (w + span) * 0.51)
+      )
+        continue
+      shopWindow(getTile(x, z), u, v, sign === 1 ? a : a + Math.PI, w * 0.96)
     }
   }
 }

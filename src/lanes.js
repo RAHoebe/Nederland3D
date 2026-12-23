@@ -52,6 +52,24 @@ export function closestMotorway({ x, z, angle }, kind, fallback = 1) {
 // Keep through lanes centred on the original carriageway and append the
 // auxiliary lane on the right. Connector lines in OSM meet at the centre.
 export const shift = (r) => (r.aux ? laneWidth / 2 : 0)
+// Clearance for fixed objects has no heading. Check both carriageways,
+// including the extra width of auxiliary lanes and ramps.
+export function onMotorway(x, z, margin = 0) {
+  const key = cell(x, z)
+  for (let i = -1; i <= 1; i++)
+    for (let j = -1; j <= 1; j++) {
+      const roads = grid.get(key + i * 10000 + j)
+      if (!roads) continue
+      for (const road of roads) {
+        const { distance, error } = road.path.project(x, z)
+        const width = pavementWidth(road.lanes) / 2 + margin
+        if (error > width + shift(road)) continue
+        const center = road.path.at(distance, shift(road))
+        if (Math.hypot(center.x - x, center.z - z) < width) return true
+      }
+    }
+  return false
+}
 // Right-hand through traffic keeps its lane on a normal lane reduction.
 // Dedicated entry/exit lanes are on the right, with a separate block marking.
 export function leftChange(a, b) {

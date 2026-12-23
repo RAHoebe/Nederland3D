@@ -1,3 +1,4 @@
+import { futureRoad } from './tijdreis.js'
 import { railCrossings } from './overwegen.js'
 import rows from '../data/oversteken.json' with { type: 'json' }
 import * as T from 'three'
@@ -59,19 +60,22 @@ export function trafficLights(source = crossings, rail = railCrossings()) {
     cached = new Map(),
     braking = new WeakMap()
   function begin(view, state, t, targets) {
-    rail.begin(view, t, targets)
+    rail.begin(view, t, targets, state.period)
     clock = t
     showWalkers = state.people && !darkHours(state)
     queued = future
     future = new Map()
-    const distance = view.d > 3050 ? 0 : Math.min(1900, Math.max(300, view.d * 1.65))
+    const distance =
+      view.d > 3050 || state.period?.year < 1950 ? 0 : Math.min(1900, Math.max(300, view.d * 1.65))
     if (
       center &&
+      center.year === state.period?.year &&
       Math.hypot(center.x - view.x, center.z - view.z) < 55 &&
       Math.abs(center.distance - distance) < 55
     )
       return
-    center = { x: view.x, z: view.z, distance }
+    if (center?.year !== state.period?.year) queued.clear()
+    center = { x: view.x, z: view.z, distance, year: state.period?.year }
     grid.clear()
     active = []
     const wanted = new Set()
@@ -84,7 +88,7 @@ export function trafficLights(source = crossings, rail = railCrossings()) {
           if (!cached.has(key)) cached.set(key, source(key))
           for (const p of cached.get(key)) {
             const range = Math.hypot(view.x - p.x, view.z - p.z)
-            if (range > reach) continue
+            if (range > reach || (state.period && futureRoad(state.period, p.x, p.z))) continue
             insert(grid, p)
             active.push({ ...p, range, source: p })
           }
@@ -178,19 +182,19 @@ export function trafficLights(source = crossings, rail = railCrossings()) {
   return {
     begin,
     limit,
-    draw(b, view) {
+    draw(b, view, verge) {
       rail.draw(b, view)
       if (view.d > 1000) return
       const reach = Math.max(65, view.d * 1.2)
       for (const site of active.slice(0, 115)) {
         if (site.range > reach) break
-        drawCrossing(b, site, clock, showWalkers, view.d < 260)
+        drawCrossing(b, site, clock, showWalkers, view.d < 260, verge)
       }
     },
   }
 }
 const crossingDuration = (p) => Math.min(8.55, (p.w + 1.65) / 1.44)
-function drawCrossing(b, p, t, people, detail) {
+function drawCrossing(b, p, t, people, detail, verge) {
   const { x, z, w, a, flags: k, c, s } = p
   const y = elevationAt(x, z) + 0.191
   const f = local(b, x, y, z, a),
@@ -206,8 +210,12 @@ function drawCrossing(b, p, t, people, detail) {
       for (let u = -w * 0.5 + 0.34; u < w * 0.5; u += 0.93)
         f(0xfaf6df, side * 1.31, 0.014, u, 0.26, 0.022, 0.46)
   function head(u, v, angle, foot) {
-    const X = x + c * u - s * v,
-      Z = z + s * u + c * v,
+    const baseX = x + c * u - s * v,
+      baseZ = z + s * u + c * v,
+      side = Math.sign(v)
+    const spot = verge ? verge(baseX, baseZ, false, -s * side, c * side) : { x: baseX, z: baseZ }
+    if (!spot) return
+    const { x: X, z: Z } = spot,
       rot = a + angle
     const g = local(b, X, y, Z, rot),
       h = foot ? 2.22 : k & BIKE ? 2.46 : 3.37

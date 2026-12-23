@@ -7,9 +7,24 @@ export function loadCamps([areas, names]) {
   sites = areas
   return names.map(([name, x, z, d]) => [name, [x, z, d, -0.72, 0.6, 1.3]])
 }
-export function parkLodging(key, part, rings, blocked, season = 'summer') {
+export function periodPitch(type, year, draw) {
+  if (
+    year < 1914 ||
+    draw < (year < 1946 ? 0.96 : year < 1960 ? 0.82 : year < 1970 ? 0.58 : year < 1982 ? 0.28 : 0)
+  )
+    return 0
+  if (year < 1955 || (year < 1980 && type === 2)) return 1
+  return type
+}
+export function parkLodging(key, part, rings, blocked, season = 'summer', year = 2026) {
   const [cabins, units] = sites[key] || [[], []]
-  const pitches = units.filter(
+  const source =
+    year >= 1982
+      ? units
+      : units
+          .map(([x, z, a, type]) => [x, z, a, periodPitch(type, year, generator((x * 167 + z * 573) | 0)())])
+          .filter((p) => p[3])
+  const pitches = source.filter(
     ([x, z]) =>
       (season === 'summer' ||
         generator(Math.round(x * 193 + z * 993))() <
@@ -21,9 +36,13 @@ export function parkLodging(key, part, rings, blocked, season = 'summer') {
   const occupied = pitches.map(([x, z]) => [x, z, 5.1])
   return {
     pitches,
-    cabins(blocks, skip, garden) {
+    cabins(blocks, skip, garden, allow) {
       for (const i of cabins) {
         if (!blocks[i] || skip.has(i)) continue
+        if (allow && !allow(i)) {
+          skip.add(i)
+          continue
+        }
         let [x, z, w, d, a] = blocks[i]
         let depth = 0
         const seed = generator(x * 26323 + z)

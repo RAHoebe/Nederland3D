@@ -61,7 +61,7 @@ export function activeStop(boards, row, now) {
   let best,
     score = Infinity
   for (const b of boards?.values() || []) {
-    if (now - b.time > 180000 || b.code === 'AMF') continue
+    if (now - b.time > 180000) continue
     const c = b.calls.get(String(row.treinNummer))
     if (!c) continue
     const arr = c.arr?.at ?? c.dep.at - 60000
@@ -89,7 +89,7 @@ export function boardTrains(boards, observed, now) {
   const list = []
   const ids = new Set(observed.map((t) => String(t.treinNummer)))
   for (const b of boards?.values() || []) {
-    if (now - b.time > 180000 || b.code === 'AMF' || b.code === 'HVL') continue
+    if (now - b.time > 180000) continue
     for (const [id, c] of b.calls) {
       if (
         ids.has(id) ||

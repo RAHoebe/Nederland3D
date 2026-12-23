@@ -144,8 +144,46 @@ export function timetable(length, speed, calls = []) {
 // catch up at a bounded speed. The feed and timetable remain unchanged.
 export function busQueue() {
   let offsets = new Map()
+  // Allow opposite buses to meet before applying longitudinal queue offsets.
+  // Compute both movements from their original lane axes, even for the selected bus.
+  let shifts = new Map()
   return (targets, selected, dt, place, project) => {
     const next = new Map()
+    const nextShifts = new Map()
+    const nearby = new Map()
+    const key = (x, z) => Math.floor(x / 40) * 100000 + Math.floor(z / 40)
+    for (const [id, b] of targets) {
+      if (b.mode !== 'bus' || !b.path || b.onMotorway) continue
+      const k = key(b.x, b.z)
+      if (!nearby.has(k)) nearby.set(k, [])
+      nearby.get(k).push([id, b])
+    }
+    for (const [k, rows] of nearby)
+      for (const [id, b] of rows) {
+        const c = Math.cos(b.angle),
+          s = Math.sin(b.angle)
+        let desired = 0
+        for (let i = -1; i <= 1; i++)
+          for (let j = -1; j <= 1; j++) {
+            const others = nearby.get(k + i * 100000 + j)
+            if (!others) continue
+            for (const [, q] of others) {
+              if (Math.cos(b.angle - q.angle) > -0.92 || Math.abs((b.y || 0) - (q.y || 0)) > 2) continue
+              const dx = q.x - b.x,
+                dz = q.z - b.z,
+                along = dx * c + dz * s,
+                lateral = dz * c - dx * s
+              if (along < -15 || along >= 40 || Math.abs(lateral) > 4) continue
+              const space = (4 - Math.abs(lateral)) * 0.5
+              const d = space * Math.min(1, (40 - along) / 16) * (lateral > 0.1 ? -1 : 1)
+              if (Math.abs(d) > Math.abs(desired)) desired = d
+            }
+          }
+        const prev = shifts.get(id) || 0
+        const shift = prev + clamp(desired - prev, -dt * 2, dt * 2)
+        if (shift) nextShifts.set(id, shift)
+      }
+    shifts = nextShifts
     const reserve = (id, bus) => {
       if (bus?.mode !== 'bus' || !bus.path) return
       const old = offsets.get(id)
@@ -155,7 +193,15 @@ export function busQueue() {
       for (let lag = Math.min(start, limit); lag <= limit; lag += 2) {
         const d = bus.d - sign * lag
         const at = lag > 0 ? project(bus.path, d, sign) : bus
-        if (!at || place(at) === false) continue
+        if (!at) continue
+        const shift = shifts.get(id)
+        if (shift) {
+          at.x -= Math.sin(at.angle) * shift
+          at.z += Math.cos(at.angle) * shift
+        }
+        at.busId = id
+        at.speed = bus.speed
+        if (place(at) === false) continue
         if (lag > 0) {
           next.set(id, { path: bus.path, lag })
           Object.assign(bus, at, { d })

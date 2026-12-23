@@ -2,6 +2,7 @@ import { statistics } from './statistieken.js'
 import { castles } from './kastelen.js'
 import { graphicsControls } from './beeld.js'
 import { roadAlerts } from './wegmeldingen.js'
+import { viewDestinations } from './uitzicht.js'
 import { schoolPlaces } from './schoolplein.js'
 import { yearControls, yearPlaces } from './jaar.js'
 import { atmosphere } from './weer.js'
@@ -11,6 +12,7 @@ import { bridgeViews } from './rivierbruggen.js'
 import { leisureDirectory } from './leisureSites.js'
 import { tourControls, readTour } from './tour.js'
 import { loadAsset } from './lazy.js'
+import { timeControls } from './tijdreis.js'
 import { readView, shareView } from './viewLink.js'
 import { loadParkDetails } from './objectData.js'
 import { setRouteRange } from './routeFade.js'
@@ -34,6 +36,7 @@ import { normal, localList, coordinates, pdok, roadNear } from './explore.js'
 import { localMap, inRegion } from './region.js'
 import { national, catalog, nearest, cameraFor, settlementAt } from './atlas.js'
 import { attractions, heritage } from './attractions.js'
+import { followSelection } from './ovbeweging.js'
 import { routeLabels } from './symbols.js'
 import { radar } from './radar.js'
 import * as T from 'three'
@@ -89,7 +92,7 @@ function icon(button, name) {
   )
 }
 document.querySelectorAll('[data-icon]').forEach((button) => icon(button, button.dataset.icon))
-statistics(el, icon)
+const updateStatistics = statistics(el, icon)
 const canvas = el('view')
 let busStops,
   catalogNL,
@@ -123,6 +126,7 @@ let view = cameraState(startCamera),
   goal = { ...view },
   selected = null
 const state = {
+  past: !!readView(location.hash)?.year,
   season: 'summer',
   light: 'day',
   moment: '6',
@@ -136,7 +140,6 @@ const state = {
   bus: true,
   car: true,
   trains: null,
-  valley: null,
   ov: null,
   ndw: null,
   auto: false,
@@ -574,6 +577,7 @@ function placePicker() {
   const sites = [
     ...extra,
     ...schoolPlaces(),
+    ...viewDestinations(),
     ...outsideData('index').map(([name, x, z, d]) => [
       name,
       name === 'Efteling · ingang' ? [x, z, d, 2.95, 0.36, 16] : [x, z, d, -0.44, 0.58, d * 0.082],
@@ -588,10 +592,7 @@ function placePicker() {
   const towns = catalogNL.settlements
     .filter((p) => inRegion(p[2], p[3]))
     .map((p) => [p[1], p[1] === 'Amersfoort' ? presets.city : cameraFor(p)])
-  const stations = catalogNL.stations.map((p) => [
-    p[1] + ' · station',
-    p[4] === 'AMF' ? presets.station : p[4] === 'HVL' ? presets.hoevelaken : [p[2], p[3], 440, -0.52, 0.68],
-  ])
+  const stations = catalogNL.stations.map((p) => [p[1] + ' · station', [p[2], p[3], 440, -0.52, 0.68]])
   const stops = busStops
     .filter(([x, z]) => inRegion(x, z))
     .map(([x, z, a, name]) => [name + ' · bushalte', [x, z, 46, -a - 0.78, 0.645, 1.9]])
@@ -1038,7 +1039,8 @@ function mapControls(moving) {
     let best = 36,
       hit = null
     for (const [id, p] of moving.targets) {
-      for (const pos of p.coaches || [p]) {
+      if (p.hidden || (view.d >= OVERVIEW_DISTANCE && p.kind === 'bus' && !state.busLabels)) continue
+      for (const pos of p.coaches?.length ? p.coaches : [p]) {
         const point = new T.Vector3(
           pos.x,
           (pos.y || 0) + elevationAt(pos.x, pos.z) + (p.kind === 'train' ? 3 : 1.5),
@@ -1064,36 +1066,6 @@ function mapControls(moving) {
   }
 }
 
-function tripControl(moving) {
-  const box = el('tripBox')
-  box.hidden = !state.valley
-  if (box.hidden) return
-  const now = Date.now()
-  const trip = state.valley.filter((t) => t.end > now).sort((a, b) => a.start - b.start)[0]
-  const time = (ms) =>
-    new Date(ms).toLocaleTimeString('nl-NL', {
-      timeZone: 'Europe/Amsterdam',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-  const label = trip
-    ? 'RS34 · ' +
-      trip.id +
-      ' naar ' +
-      trip.route +
-      ' · ' +
-      (trip.forward ? 'Amersfoort' : 'Hoevelaken') +
-      ' ' +
-      time(trip.start) +
-      ' → ' +
-      (trip.forward ? 'Hoevelaken' : 'Amersfoort') +
-      ' ' +
-      time(trip.end) +
-      (trip.track ? ' · Amersfoort spoor ' + trip.track : '')
-    : 'Geen RS34-rit gevonden op de actuele stationsborden.'
-  if (el('trip').textContent !== label) el('trip').textContent = label
-}
-
 function readPacked(id) {
   const node = el(id)
   const data = JSON.parse(
@@ -1114,9 +1086,6 @@ function start() {
     }
   data.busWays = busWays
   data.roads.push(...busWays)
-  data.lines = JSON.parse(
-    strFromU8(gunzipSync(Uint8Array.from(atob(el('busData').textContent), (c) => c.charCodeAt(0)))),
-  )
   const haltData = el('bushaltes')
   const [sites, calls] = JSON.parse(
     strFromU8(gunzipSync(Uint8Array.from(atob(haltData.textContent), (c) => c.charCodeAt(0)))),
@@ -1224,9 +1193,11 @@ function start() {
   graphics.connect(
     resize,
     qualityControl.onchange,
-    () => new URL(shareView(view, el('lightMode').value, state.season, state.climate)).hash,
+    () =>
+      new URL(shareView(view, el('lightMode').value, state.season, state.climate, state.period?.year)).hash,
   )
   window.addEventListener('resize', resize)
+  const trackSelection = followSelection()
   const moving = motion(scene, data, state, () => view, local, atlas)
   state.journeys = journeys(scene, camera, state, data, moving, readPacked, focus, (cam) => {
     goal = cameraState(cam)
@@ -1236,7 +1207,9 @@ function start() {
     state.roadAlerts = roadAlerts(state, chooseLocation)
     sources(state, () => view)
   }
-  state.railInfo = trainPanel(state, () => readPacked('trainSchedule'))
+  let timetable
+  state.trainSchedule = () => (timetable ??= readPacked('trainSchedule'))
+  state.railInfo = trainPanel(state, state.trainSchedule)
   const labels = routeLabels(state, (id) => {
     focus(id)
     goal.d = 127
@@ -1252,27 +1225,47 @@ function start() {
     },
     chooseLocation,
   )
-  if (!__SIM_ONLY__)
-    state.activity = activities(
-      scene,
-      (name, cam, immediate) => {
-        chooseLocation(name, cam)
-        if (immediate) view = { ...goal }
-      },
-      (point) => {
-        Object.assign(goal, point)
-        view.x = point.x
-        view.z = point.z
-        view.yaw = goal.yaw + Math.atan2(Math.sin(view.yaw - goal.yaw), Math.cos(view.yaw - goal.yaw))
-      },
-      local.match,
-      (point) => {
-        // A seek translates the current view, including a manually framed paused view.
-        goal = { ...view, ...point }
-        view = { ...goal }
-        return view.yaw
-      },
-    )
+  const setPeriodMode = __SIM_ONLY__
+    ? () => {}
+    : (past) => {
+        el('garmin').hidden = past
+        state.activity?.suspend(past)
+        if (!past && !state.activity)
+          state.activity = activities(
+            scene,
+            (name, cam, immediate) => {
+              chooseLocation(name, cam)
+              if (immediate) view = { ...goal }
+            },
+            (point) => {
+              Object.assign(goal, point)
+              view.x = point.x
+              view.z = point.z
+              view.yaw = goal.yaw + Math.atan2(Math.sin(view.yaw - goal.yaw), Math.cos(view.yaw - goal.yaw))
+            },
+            local.match,
+            (point) => {
+              // A seek translates the current view, including a manually framed paused view.
+              goal = { ...view, ...point }
+              view = { ...goal }
+              return view.yaw
+            },
+          )
+      }
+  setPeriodMode(state.past)
+  const showPeriod = timeControls(
+    state,
+    readPacked,
+    () => {
+      if (selected || state.ride) {
+        focus(null)
+        goal = { ...view }
+      }
+      resetArea()
+    },
+    setPeriodMode,
+    updateStatistics,
+  )
   mapControls(moving)
   chooseLocation('Amersfoort', startCamera)
   goal.d = startCamera[2]
@@ -1306,7 +1299,7 @@ function start() {
   )
   const report = el('reportView')
   report.onclick = async () => {
-    const url = shareView(view, el('lightMode').value, state.season, state.climate)
+    const url = shareView(view, el('lightMode').value, state.season, state.climate, state.period?.year)
     const text = [
       url,
       'Nederland3D ' + el('releaseTag').textContent,
@@ -1338,12 +1331,13 @@ function start() {
     }
     lighting(link.light)
     calendar.apply(link)
+    showPeriod(link.year ?? 2026)
     view = { ...goal }
   }
   openView()
   window.addEventListener('hashchange', openView)
   el('copyView').onclick = async () => {
-    const url = shareView(view, el('lightMode').value, state.season, state.climate)
+    const url = shareView(view, el('lightMode').value, state.season, state.climate, state.period?.year)
     const button = el('copyView')
     try {
       await navigator.clipboard.writeText(url)
@@ -1381,10 +1375,18 @@ function start() {
     }
     const dt = clamp((now - previous) / 1000, 0, 0.2)
     previous = now
-    if (!__SIM_ONLY__) {
-      const live = ['trains', 'ov', 'ndw', 'alerts', 'flights', 'boats'].some(
-        (name) => state[name] && !state.backup?.has(name),
-      )
+    if (state.past) {
+      if (el('status').textContent !== 'Tijdreis · simulatie')
+        el('status').textContent = 'Tijdreis · simulatie'
+      el('status').classList.remove('active')
+    } else if (__SIM_ONLY__) {
+      if (el('status').textContent !== 'Simulatie') el('status').textContent = 'Simulatie'
+    } else {
+      const live =
+        (state.publicRail && Date.now() - state.railTimes?.time < 180000) ||
+        ['trains', 'ov', 'ndw', 'alerts', 'flights', 'boats'].some(
+          (name) => state[name] && !state.backup?.has(name),
+        )
       const status = state.backup?.size
         ? live
           ? 'Live en laatste meting'
@@ -1399,9 +1401,9 @@ function start() {
     calendar.update(view, now)
     updateScenery(view, dt)
     moving.step(dt, selected)
-    if (!__SIM_ONLY__ && el('panel').open) tripControl(moving)
+    const followed = trackSelection(selected, moving.targets.get(selected), Date.now(), state)
     if (selected) {
-      const p = moving.targets.get(selected)
+      const p = followed
       if (!p) focus(null)
       else {
         goal.height = 3
@@ -1443,7 +1445,6 @@ function start() {
       )
         anchor = null
     }
-    const followed = selected && moving.targets.get(selected)
     const flying = followed?.kind === 'flight'
     flightHeight += ((flying ? followed.y : 0) - flightHeight) * blend
     if (flying) {
@@ -1483,7 +1484,7 @@ function start() {
     if (home.visible) {
       // Avoid uploading the entire high-detail city on the first frame after launch or recovery.
       const radius = d < 2400 ? Infinity : Math.min(recovering ? 1100 : 2150, 340 + warmup * 265)
-      tiles(x, z, d, radius, quality.trees, state.season === 'winter')
+      tiles(x, z, d, radius, quality.trees, state.season === 'winter', state.period)
       warmup = Math.min(8, warmup + 1)
     }
     const rebuilt = local.update(
@@ -1497,7 +1498,7 @@ function start() {
     if (now - lastCheck > 220 || !lastArea) {
       lastCheck = now
       nearby = settlementAt(catalogNL, x, z)
-      const area = d > 195000 ? 'Nederland' : nearby[1]
+      const area = d > 195000 ? 'Nederland' : state.period?.year < 1876 && nearby[1] === 'IJmuiden' ? 'Velsen' : nearby[1]
       const level =
         d > 195000
           ? 'Snelwegen en spoor'
@@ -1519,6 +1520,7 @@ function start() {
     if (rebuilt) shadowPending = true
     if (
       !lastShadow ||
+      lastShadow.year !== state.period?.year ||
       (shadowPending && !rebuilt && d < 2400 && now - lastShadow.time > 220) ||
       lastShadow.season !== state.season ||
       (d < 2400 &&
@@ -1540,6 +1542,7 @@ function start() {
       renderer.shadowMap.needsUpdate = true
       shadowPending = rebuilt
       lastShadow = {
+        year: state.period?.year,
         time: now,
         x,
         z,
@@ -1553,7 +1556,7 @@ function start() {
     sun.castShadow = renderer.shadowMap.enabled && !far && d < 2400
     ice(view, now / 1000, state.iceHistory, state.people, state.season === 'winter', state)
     renderer.render(scene, camera)
-    labels(moving.targets, camera, selected)
+    labels(moving.targets, camera, selected, view.d)
     el('loading').hidden = true
     requestAnimationFrame(frame)
   }

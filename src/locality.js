@@ -5,7 +5,7 @@ import { landscapeMaterial } from './seasons.js'
 import { woodChalet } from './chalet.js'
 import { appartementen } from './appartementen.js'
 import * as T from 'three'
-import {parkPath} from './sneeuwpad.js'
+import { parkPath } from './sneeuwpad.js'
 import { generator, painted, windowGlass, Path } from './geometry.js'
 import { officeMaterial } from './facades.js'
 import { inside } from './grounds.js'
@@ -367,6 +367,12 @@ function avenue(data, part, surveyed) {
   }
   return ids
 }
+export function parkSurfaceHeight(kind) {
+  if (kind === 'cycleway') return 0.161
+  if (kind === 'footway' || kind === 'path') return 0.134
+  return 0.108
+}
+
 export function locality(data, part, surveyed = new Set(), clearTrees = () => false) {
   const seed = generator(14353)
   const ids = avenue(data, part, surveyed)
@@ -384,12 +390,14 @@ export function locality(data, part, surveyed = new Set(), clearTrees = () => fa
         b.box(
           river ? 0x348b9c : kind === 'cycleway' ? 0xb58365 : 0xe6c78d,
           (x + u) / 2,
-          river ? 0.108 : 0.134,
+          // Keep overlapping path surfaces on distinct planes, including the junction caps.
+          parkSurfaceHeight(kind),
           (z + v) / 2,
           Math.hypot(u - x, v - z) + 0.58,
           0.025,
           river ? (kind === 'river' ? 9 : kind === 'ditch' ? 1.85 : 5) : 2,
-          Math.atan2(v - z, u - x),river||kind==='cycleway'?undefined:parkPath,
+          Math.atan2(v - z, u - x),
+          river || kind === 'cycleway' ? undefined : parkPath,
         )
       }
       if (!river && path.length > 65)

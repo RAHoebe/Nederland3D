@@ -79,11 +79,25 @@ export function directory(index, normal) {
   for (const [i, name, x, z, r] of extraData('names'))
     index.push([normal(name + ' ' + titles[i]), [name + ' · ' + titles[i], cam(i, x, z, r)]])
 }
+// The furniture layer rounds coordinates to metres. The detailed, clickable
+// board may therefore be stored just across a tile boundary.
+function detailedBoard(x, z) {
+  for (let i = Math.floor((x - 0.6) / 1000); i <= Math.floor((x + 0.6) / 1000); i++)
+    for (let j = Math.floor((z - 0.6) / 1000); j <= Math.floor((z + 0.6) / 1000); j++)
+      if (
+        excursions(i + ',' + j).some(
+          ([k, u, v]) => k === 'bord' && Math.abs(u - x) <= 0.6 && Math.abs(v - z) <= 0.6,
+        )
+      )
+        return true
+  return false
+}
 // Objects are built once with their neighbourhood. No DOM labels or layers.
 export function furniture(sites, part, features) {
   const paths = features.filter(([k]) => k >= 30 && k <= 38).map(([, p]) => new Path(p))
   for (const [type, x, z] of sites || []) {
-    if (![0, 1, 2, 3, 4, 9, 13, 14, 23].includes(type)) continue
+    if (![0, 1, 2, 4, 9, 13, 14, 23].includes(type)) continue
+    if (type === 9 && detailedBoard(x, z)) continue
     let angle = 0,
       best = 8
     for (const path of paths) {
@@ -96,7 +110,7 @@ export function furniture(sites, part, features) {
     const f = local(part(x, z).basic, x, 0.15, z, angle)
     const wood = 0xb47c48,
       iron = 0x304c4a
-    if (type === 0 || type === 2 || type === 3 || type === 4) {
+    if (type === 0 || type === 2 || type === 4) {
       const picnic = type === 4
       for (const side of picnic ? [-1, 1] : [1]) {
         const v = picnic ? side * 0.68 : 0
@@ -204,6 +218,7 @@ export function identify(x, y, camera, view) {
       for (const [u, v, , w, , n] of map.arena || []) test('Stadion', n, u, v, w * 0.45, 21)
       for (const [u, v, , w, , , n] of map.zoo || []) test('Dierenverblijf', n, u, v, w * 0.46, 2)
       for (const [k, u, v, n, r] of extraData(key).p || []) {
+        if (k === 9 && detailedBoard(u, v)) continue
         const building = [5, 6, 7, 8, 15, 16, 17, 18, 19, 20, 21].includes(k)
         test(
           titles[k],
