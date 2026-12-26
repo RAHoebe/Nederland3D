@@ -194,6 +194,7 @@ function distantHerd(x, z, type, group, phase, adults) {
     },
     1250,
   )
+  model.animal = type
   const update = model.update
   model.update = (view, t, state) => {
     if (view.d < 245) model.group.visible = false
@@ -383,6 +384,8 @@ export function animated(x, z, build, range = 940, radius = 92) {
   let frame
   return {
     group,
+    anchorX: x,
+    anchorZ: z,
     update(view, t, state) {
       group.visible = view.d < limit && Math.hypot(view.x - x, view.z - z) < Math.max(radius, view.d * 1.35)
       if (!group.visible) return
@@ -402,7 +405,7 @@ function joint(root, batch, x, y, z) {
   return pivot
 }
 export function walker(type, x, z, i, scale, phase, id, travel = 1, range = 940, riding = false) {
-  return animated(
+  const model = animated(
     x,
     z,
     (root) => {
@@ -481,6 +484,8 @@ export function walker(type, x, z, i, scale, phase, id, travel = 1, range = 940,
     },
     range,
   )
+  model.animal = type
+  return model
 }
 export function flock(x, z, water, seed, species = '') {
   const random = generator(seed),

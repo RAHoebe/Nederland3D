@@ -77,10 +77,10 @@ export function bird(part, x, z, y, species, angle, swim = false, allowed) {
     f(dark, 0.25, h + neck + 0.36, 0, 0.044, 0.39, 0.045, 0, 0.53)
   if (species === 'kwikstaart' || song.includes(species))
     f(wing, -0.61, h + 0.07, 0, 0.53, 0.08, 0.23, 0, -0.31)
-  return registerBird(tile, batch, x, z, y, angle, swim, allowed)
+  return registerBird(tile, batch, x, z, y, angle, swim, allowed, species)
 }
 
-export function registerBird(tile, batch, x, z, y, angle, swim, allowed) {
+export function registerBird(tile, batch, x, z, y, angle, swim, allowed, species = swim ? 'eend' : 'mus') {
   let radius = swim ? 2.4 : y > 0.26 ? 0 : 0.74
   if (allowed) {
     for (; radius > 0.12; radius *= 0.5) {
@@ -96,7 +96,7 @@ export function registerBird(tile, batch, x, z, y, angle, swim, allowed) {
     }
     if (radius <= 0.12) radius = 0
   }
-  const row = { x, z, y, angle, swim, radius, batch, phase: Math.abs(x * 1.6 + z * 2.7) % 31 }
+  const row = { x, z, y, species, angle, swim, radius, batch, phase: Math.abs(x * 1.6 + z * 2.7) % 31 }
   ;(tile.birdRows ??= []).push(row)
   return row
 }

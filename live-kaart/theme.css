@@ -72,6 +72,19 @@ button svg {
   touch-action: none;
   cursor: grab;
 }
+/* Only the map is behind these two soft focus bands. Map labels and controls stay sharp. */
+#miniatureBlur::before, #miniatureBlur::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  backdrop-filter: blur(var(--focus-blur));
+  mask-image: linear-gradient(black, #000e 13%, transparent 42%, transparent 58%, #000e 87%, black);
+}
+#miniatureBlur::after {
+  backdrop-filter: blur(calc(var(--focus-blur) * 2.5));
+  mask-image: linear-gradient(black, transparent 31%, transparent 69%, black);
+}
 #view:active {
   cursor: grabbing;
 }
@@ -571,8 +584,7 @@ body:has(#info:not([hidden])) #location {
   gap: 6px;
   padding: 6px 11px 6px 6px;
 }
-#heightScale,
-#cartoon {
+#magnify input {
   width: 78px;
   margin: 0;
   padding: 0;
@@ -580,8 +592,7 @@ body:has(#info:not([hidden])) #location {
   accent-color: #08766e;
   cursor: pointer;
 }
-#heightValue,
-#cartoonValue {
+#magnify output {
   min-width: 28px;
   font-size: 12px;
   font-weight: 850;
@@ -640,9 +651,6 @@ body:has(#info:not([hidden])) #location {
   background: #a03e42;
 }
 @media (max-width: 680px) {
-  #heightScale {
-    width: 54px;
-  }
   .mode {
     display: block;
   }
@@ -780,8 +788,21 @@ body:has(#info:not([hidden])) #location {
 
 #magnify {
   display: grid;
-  grid-template-columns: 58px 78px 32px;
+  grid-template-columns: 72px 78px 35px;
   row-gap: 1px;
+}
+#sound {
+  gap: 4px;
+  padding: 0 4px;
+  font-size: 13px;
+  height: 29px;
+  justify-content: start;
+}
+#sound svg { width: 16px; height: 16px }
+#sound[aria-pressed='true'] { background: var(--sea); color: white }
+@media (max-height: 430px) {
+  #magnify { row-gap: 0; padding-block: 4px }
+  #magnify label { padding-block: 2px }
 }
 #magnify label {
   font-size: 13px;

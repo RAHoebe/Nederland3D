@@ -129,6 +129,7 @@ export function drawCoaches(draw, train, sign, level) {
       car.z += train.dz || 0
       if (level != null) car.y = level
       if (f.reported || f.historical) car.coachLength = pitch
+      car.speed = train.speed
       train.coaches.push(car)
       const last = !f.steam && i === u.n - 1 && i > 0
       const front = (i === 0 || last) && (u.n > 1 || f.count === 1)

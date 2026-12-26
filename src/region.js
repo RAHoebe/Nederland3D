@@ -50,6 +50,8 @@ import { flag } from './heritage.js'
 import { delayed, junctions, position, restart, sidestep, streetPose } from './junctions.js'
 import { botanicalGardens } from './parkScenery.js'
 import { matchLine, wayIndex } from './trackMatch.js'
+import { crowds } from './tribunes.js'
+import { production as showModel, venuesAt } from './podia.js'
 import { buildingObjects, artworks, fortOutlets } from './cityObjects.js'
 import { habitats } from './habitats.js'
 import { plazas, hof, bridgeTraffic, localObstacles, nearbyRoads, protectBanks } from './streetDetail.js'
@@ -852,7 +854,7 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
     const wildlife = []
     shuttles(district, wildlife)
     pavement(district, features)
-    const rawObjects = objectsAt(key)
+    const rawObjects = { ...objectsAt(key) }
     const obj =
       passage && rawObjects.squares
         ? { ...rawObjects, squares: rawObjects.squares.filter((r) => !passage.square(r)) }
@@ -1232,6 +1234,7 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
           Number(i !== 0),
         ])
     }
+    const events = era ? [] : venuesAt(key, obj, local, outside)
     const fields = [...(local.s || []), ...(outside.game || [])]
     for (const [x, z, , , a] of obj.arena || []) {
       const activate = (row) =>
@@ -1246,6 +1249,11 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
     }
     for (const row of [...(obj.running || []), ...(obj.arena || []), ...(obj.zoo || [])])
       fields.push(['reserved', ...row])
+    for (const [x, z, , fronts, , sport] of obj.grandstand || []) {
+      if (!sport) continue
+      const [, , l, w, a] = fronts[0]
+      fields.push(['reserved', x, z, l, w, a])
+    }
     const onField = pitchMask([...fields, ...(extra.safeFields || [])])
     const pitch = landMask(features, [12])
     const noGrazing = (x, z, r = 0) => onField(x, z, r + 4) || pitch(x, z) || obstructs(x, z, r)
@@ -1263,6 +1271,10 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
     const customCastles = castles.filter((site) => site.key === key)
     const playSites = (local.p || []).filter((row) => row[0] === 24)
     const clearOfTrees = (x, z) =>
+      (events.length &&
+        events.some(
+          ([k, u, v, , scale]) => Math.hypot(u - x, v - z) < (k === 'theater' ? 13 * scale : 19),
+        )) ||
       towerAt(x, z, 5) ||
       ((pondsForFishing[key] || customCastles.length) &&
         rings.some(([ring, ...holes]) => inside(x, z, ring) && !holes.some((h) => inside(x, z, h)))) ||
@@ -1524,9 +1536,14 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
         ['cinema', 'retail', 'outlet'].includes(traits[id]?.style) && blocks[id][2] * blocks[id][3] > 3200,
     )
     for (const id of civicBuildings(complexes, part, blocks, skip, traits)) skip.add(id)
+    // Replace only the small stage footprints matched by tools/podia.py.
+    for (const [, , , , , stages] of events)
+      if (stages)
+        for (const [id, [px, pz]] of blocks.entries())
+          if (stages.some(([x, z]) => px === x && pz === z)) skip.add(id)
     const barracks = buildingObjects(obj, blocks, part, skip, rings, outlines, vents, key, complexes)
     for (const [id, [x, z]] of blocks.entries()) if (onDeck(x, z)) skip.add(id)
-    siteBuildings(community, blocks, part, skip, traits)
+    siteBuildings(community, blocks, part, skip, traits, events)
     if (key === '80,-53' || key === '80,-52') {
       const paths = features.filter(([k]) => k >= 20).map(([, p]) => new Path(p))
       // Small groups of trees in open margins, away from rails and queues.
@@ -2035,6 +2052,8 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
     lift(group)
     drawBridges(key, group, false, era)
     addLocks(key, wildlife)
+    if (!era) crowds(obj, wildlife)
+    for (const site of events) wildlife.push(showModel(site))
     for (const model of wildlife) group.add(model.group)
     const games = []
     for (const m of wildlife)
@@ -2073,6 +2092,7 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
       parts,
       lane,
       wildlife,
+      playSites,
       bulbs: extra.bulbs,
       yearSites: sites,
       verge: vergeTile(
@@ -2206,6 +2226,7 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
     for (const tile of visible)
       for (const model of tile.wildlife) {
         if (
+          (model.sport === 'racing' && !state.car) ||
           (model.sport && !sporting(model.sport, state)) ||
           ((model.visitor || model.worker || model.leisure) && darkHours(state)) ||
           (model.corso &&
@@ -2448,5 +2469,5 @@ export function localMap(scene, encoded, woods = {}, core, settings = {}) {
     visible.length = 0
     docks.changed()
   }
-  return { match, update, traffic, lane, berth: docks.place, refresh }
+  return { match, update, traffic, lane, berth: docks.place, refresh, visible }
 }

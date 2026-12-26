@@ -17,11 +17,12 @@ De kaart draait met JavaScript, Three.js en WebGL 2. De standaardbuild gebruikt 
 | Onderdeel | Begin hier |
 | --- | --- |
 | Startpagina, instellingen, camera en deellinks | `src/page.html`, `src/style.css`, `src/main.js`, `src/viewLink.js`, `src/beeld.js` |
+| Miniatuureffect en omgevingsgeluid | `src/effecten.js`, `src/geluid.js`, `data/geluid/` |
 | Tegels, Amersfoort en detailniveau | `src/region.js`, `src/world.js`, `src/atlas.js`, `src/mapScale.js` |
 | Gebouwen, kastelen en materialen | `src/geometry.js`, `src/facades.js`, `src/afwerking.js`, `src/kastelen.js` |
 | Wegen, rijstroken, bruggen en wegdek | `src/highways.js`, `src/lanes.js`, `src/bridges.js`, `src/wegdek.js`, `src/sneeuwpad.js` |
 | Verkeer en OV | `src/motion.js`, `src/vehicles.js`, `src/wielen.js`, `src/ovbeweging.js`, `src/rail.js` |
-| Figuren, animaties en sport | `src/mens.js`, `src/figures.js`, `src/pasritme.js`, `src/matches.js`, `src/korfbal.js`, `src/sportkalender.js` |
+| Figuren, animaties en sport | `src/mens.js`, `src/figures.js`, `src/pasritme.js`, `src/matches.js`, `src/korfbal.js`, `src/sportkalender.js`, `src/tribunes.js`, `src/podia.js`, `data/podia.json`, `tools/podia.py` |
 | Water, vegetatie en seizoenen | `src/flotilla.js`, `src/kielzog.js`, `src/winterbomen.js`, `src/seasons.js`, `src/jaarbeeld.js` |
 | Tijdreis, peiljaren en gewijzigde tracés | `src/tijdreis.js`, `src/jaartal.js`, `src/omgevingtoen.js`, `src/gebouwenToen.js`, `src/emplacement.js`, `src/stadsverleden.js`, `src/straatjaren.js`, `src/stoomtijd.js`, [tijdlagen opnieuw maken](doc/tijdreis.md#tijdlagen-opnieuw-maken) |
 | Statistieken per kaartjaar | `src/statistieken.js`, `tools/statistieken.mjs`, `tools/jaarreeksen.py`, [telwijze](doc/kastelen-en-kaartcijfers.md#historische-statistieken) |
@@ -34,6 +35,7 @@ De kaart draait met JavaScript, Three.js en WebGL 2. De standaardbuild gebruikt 
 - De lokale eenheid is een meter. X loopt naar het oosten en Z naar het zuiden. De kaart gebruikt `x = (lon - 5.387) * 68430` en `z = (52.154 - lat) * 111270`. Een tegelsleutel is `Math.floor(x / 1000) + ',' + Math.floor(z / 1000)`. Let bij negatieve waarden op de afronding. De link gebruikt juist eerst breedtegraad, dan lengtegraad.
 - Bewaar de vrije doorgang op bruggen en de huidige bediening. Houd simulatie en livegegevens gescheiden. Houd rekening met dag en nacht, winter, de sportkalender, zoomniveau en de schuiven voor Cartoon en Reliëf.
 - Beperk kostbare details tot dichtbij. Gebruik herbruikbare geometrieën en gedeelde buffers. Test bij wijzigingen aan animatie ook stilstand, draaien, uitzoomen en terugkeren. Meet beeldtijd en geheugen in vergelijkbare scènes. Label proefbeelden en simulaties duidelijk. De [visuele controles](doc/beeld-en-beweging.md) geven vaste voorbeelden.
+- Gebruik voor het maken, bewerken en exporteren van 3D-modellen **Blender** met [Nederland3D.blend](models/Nederland3D.blend). FreeCAD hoort niet bij de werkwijze van dit project.
 - Voor gewoon ontwikkelen zijn de bestaande data voldoende. Python, Blender en externe bronbestanden zijn alleen nodig voor specifieke hergeneratie. Lees daarvoor eerst [de handleiding](doc/handleiding.md). Bescherm handmatig bewerkte modellen en bewaar de bronvermeldingen.
 
 ## Bouwen en testen

@@ -714,5 +714,6 @@ export function buildWorld(scene, data, inventory) {
         for (const trees of tile.trees) trees.count = Math.ceil(trees.instanceMatrix.count * treeFraction)
       switchDetail(tile, close, now)
     }
+    return tiles
   }
 }

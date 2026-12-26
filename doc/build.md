@@ -47,6 +47,10 @@ De map `kaart/` is invoer voor de build. Bewerk broncode in `src/` en de extensi
 
 Controleer ook de [nieuwe 3D-details en bewegingen](beeld-en-beweging.md). Voor een snelle deelcontrole na de build kun je `node --test tests/renderdetail.mjs tests/extra-rendering.mjs` gebruiken. De volledige tests blijven onderdeel van de oplevering.
 
+## Miniatuur en geluid controleren
+
+Open via **Verkennen** een tenniswedstrijd of een optreden op Megaland. Kies zomer en daglicht. Zet **Geluid** aan en controleer het volume, dempen en het terugkeren van geluid na uitzoomen en inzoomen. Verplaats **Miniatuur** en zet de schuif terug op nul. Kijk in de netwerkweergave of de snelle kaart `sfeer.js` pas bij gebruik van geluid laadt. De twee zelfstandige kaarten hebben dit bestand al aan boord.
+
 ## Tijdreis controleren
 
 Open de kalender naast **Verkennen** en wissel tussen 1900 en **Nu**. Controleer of het uitzicht behouden blijft en of een gedeelde link ook het jaar herstelt. Bij een historische kaart blijven de livebronnen uit. De snelle versies laden `peiljaren.js`, `grondtoen.js` en `wegentoen.js` pas bij het eerste historische uitzicht.

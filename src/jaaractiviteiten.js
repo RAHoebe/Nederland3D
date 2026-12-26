@@ -75,6 +75,7 @@ function festiveTree(o) {
 function stage(o, radius) {
   const { t, f, pole, actor, b, xyz, r } = o
   const z = 2 - radius
+  o.c.listen?.('festival', ...xyz(0, 2, z))
   f(0x293345, 0, 0.49, z, 8.34, 0.97, 3.4)
   f(0x182439, 0, 2.5, z - 1.6, 8.3, 3.6, 0.15)
   f(0x323d53, 0, 4.43, z, 8.6, 0.29, 3.91)

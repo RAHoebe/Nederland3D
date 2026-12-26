@@ -1,12 +1,16 @@
 # Nederland3D
 
-**[Open de 3D-kaart](https://rahoebe.github.io/Nederland3D/)** · [Download 1.14.0](https://github.com/RAHoebe/Nederland3D/releases/tag/v1.14.0) · [Handleiding](doc/handleiding.md) · [Bronnen en licenties van Tijdreis](doc/licenties.md) · [Releasegeschiedenis](doc/release-notes.md)
+**[Open de 3D-kaart](https://rahoebe.github.io/Nederland3D/)** · [Download 1.15.0](https://github.com/RAHoebe/Nederland3D/releases/tag/v1.15.0) · [Handleiding](doc/handleiding.md) · [Bronnen en licenties van Tijdreis](doc/licenties.md) · [Releasegeschiedenis](doc/release-notes.md)
 
 Verken Nederland van bovenaf tot op straatniveau. De online kaart simuleert het verkeer en werkt zonder extensie. Voor actuele verkeersmeldingen, OV en je eigen Garmin-activiteiten gebruik je de lokale kaart. Kies een desktopbrowser met WebGL 2.
 
 [![Naarden-Vesting met de stervormige wallen en dubbele vestinggracht](screenshots/naarden-vesting.jpg)](https://rahoebe.github.io/Nederland3D/#view=52.2966493,5.1632829,2615.02,-11.459,65.89,3,42&light=day)
 
-## Nieuw in [1.14.0](doc/release-notes.md#1140) · Tijdreis
+## Nieuw in [1.15.0](doc/release-notes.md#1150) · Miniatuur en geluid
+
+Zet linksonder **Geluid** aan. Luister naar de [tenniswedstrijd](https://rahoebe.github.io/Nederland3D/#view=52.1422718,5.3968056,49,26.356,42.399,2,42&light=day&season=summer), het publiek in de [Johan Cruijff ArenA](https://rahoebe.github.io/Nederland3D/#view=52.3143307,4.9418005,155,17.762,50.993,3,42&light=day&season=summer) of de band op [Megaland](https://rahoebe.github.io/Nederland3D/#view=50.8826151,6.0215463,42,-135.218,35.523,3,42&light=day&season=summer). Met **Miniatuur** houd je het midden van het beeld scherp en vervaag je de voor- en achtergrond.
+
+## Tijdreis
 
 Kies met de kalender naast **Verkennen** een jaar van **1832 tot nu**. Vergelijk dezelfde plek door de jaren heen. Klik op het jaartal naast de plaatsnaam om terug te keren. In het verleden is het verkeer gesimuleerd. **Instellingen → Statistieken** toont de cijfers voor het gekozen jaar. Vooral vóór 1900 zijn delen van het landschap en de bebouwing geschat.
 
@@ -18,7 +22,7 @@ Kies met de kalender naast **Verkennen** een jaar van **1832 tot nu**. Vergelijk
 
 ## Lokaal gebruiken
 
-Kies een [download](https://github.com/RAHoebe/Nederland3D/releases/tag/v1.14.0). Pak een zip volledig uit en laat de kaartmap naast het startbestand staan. De snelle versies laden de historische gegevens pas bij de eerste tijdreis.
+Kies een [download](https://github.com/RAHoebe/Nederland3D/releases/tag/v1.15.0). Pak een zip volledig uit en laat de kaartmap naast het startbestand staan. De snelle versies laden de historische gegevens pas bij de eerste tijdreis.
 
 | Versie | Snelle start vanuit de zip | Hele kaart in één bestand |
 | --- | --- | --- |
@@ -33,6 +37,6 @@ Laad versie **1.6.5** van `browser-extensie` uit de clone of de **Nederland3D-lo
 
 ## Zelf verder bouwen
 
-Gebruik een Git-clone of de [broncode van v1.14.0](https://github.com/RAHoebe/Nederland3D/archive/refs/tags/v1.14.0.zip). Open de map met `AGENTS.md`, `package.json` en `src/`. Na een clone kun je `Nederland3D.html` meteen openen.
+Gebruik een Git-clone of de [broncode van v1.15.0](https://github.com/RAHoebe/Nederland3D/archive/refs/tags/v1.15.0.zip). Open de map met `AGENTS.md`, `package.json` en `src/`. Na een clone kun je `Nederland3D.html` meteen openen.
 
 [Op een andere computer verder](doc/verder-werken.md) · [Projectafspraken](AGENTS.md) · [Bouwen en testen](doc/build.md)

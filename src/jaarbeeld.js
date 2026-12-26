@@ -358,7 +358,12 @@ export function yearScenes(scene) {
       b.finish()
       return
     }
-    const c = { ...state.climate, people: state.people, wind: climateUniforms.gust.value }
+    const c = {
+      ...state.climate,
+      listen: state.people ? state.listen : null,
+      people: state.people,
+      wind: climateUniforms.gust.value,
+    }
     c[state.season] = true
     const changed = tiles.length !== visible.length || visible.some((q, i) => q !== tiles[i])
     if (

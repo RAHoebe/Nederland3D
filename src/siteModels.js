@@ -216,11 +216,13 @@ function barn(f, L, W, h, stable) {
     f(0xd0cbb8, L * 0.5 - 2, h * 0.33, W * 0.31, 6, h * 0.66, W * 0.35)
   }
 }
-export function siteBuildings(tile, blocks, part, skip, traits) {
+export function siteBuildings(tile, blocks, part, skip, traits, events = []) {
   const done = new Set()
   for (const [kind, name, x, z, L, W, a, r, H] of tile.sites || []) {
     if (!['stage', 'gym', 'iron', 'stable', 'chapel'].includes(kind)) continue
     if (
+      // A mapped open-air venue can have a theatre outline around the whole audience.
+      (kind === 'stage' && events.some(([k, u, v]) => k === 'theater' && Math.hypot(u - x, v - z) < 26)) ||
       /Vondelbunker|American Circus Theater/.test(name) ||
       (kind === 'stage' && Math.hypot(x + 17758, z - 6744) < 47)
     )

@@ -295,7 +295,10 @@ export function vehicles(scene, cameraState, state = {}) {
       const modernPassages = !(state.period?.year < 1982)
       if (modernPassages && (person || bike) && belowStation(p.x, p.z, angle)) return true
       // A hidden vehicle still progresses along its route, including in queues.
-      if (modernPassages && (person || bike || name.startsWith('car') || name.startsWith('motor') || name === 'bus')) {
+      if (
+        modernPassages &&
+        (person || bike || name.startsWith('car') || name.startsWith('motor') || name === 'bus')
+      ) {
         const tunnel = Math.abs(p.x) < 2600 && Math.abs(p.z) < 3600 ? tunnelLevel({ ...p, angle }) : null
         if (tunnel) p = tunnel
         else if (schipholTunnel(p.x, p.z, angle) || belowSurface(p.x, p.z, angle)) return true
@@ -365,7 +368,10 @@ export function vehicles(scene, cameraState, state = {}) {
               ? 'sweeper'
               : null
       const hill = air ? 0 : (deck?.height ?? elevationAt(p.x, p.z))
-      if (modernPassages && (person || bike || name.startsWith('car') || name.startsWith('motor') || name === 'bus')) {
+      if (
+        modernPassages &&
+        (person || bike || name.startsWith('car') || name.startsWith('motor') || name === 'bus')
+      ) {
         const size = dimensions(name)
         const extra = accessory === 'sled' ? 2 * scale.x : 0
         const length = size.x * scale.x * (p.scale || 1) + extra
@@ -392,6 +398,14 @@ export function vehicles(scene, cameraState, state = {}) {
       const gear = name === 'vliegtuig' && p.surface ? 3.5 * (p.scale || 1) : 0
       transform.setPosition(p.x, p.y + hill + gear, p.z)
       pose.copy(transform)
+      // Only after tunnel, year, distance and collision checks have accepted this instance.
+      if (state.listen && !(p.speed === 0 && /^(ic|spr|valley)/.test(name)))
+        state.listen(
+          p.runner ? 'atletiek' : p.racing ? 'racecar' : owner?.cart ? 'paard' : name,
+          p.x,
+          p.y + hill + gear,
+          p.z,
+        )
       if (owner?.cart) {
         const row = wheelStates.get(owner) ?? { x: p.x, z: p.z, distance: 0, step: 0 }
         wheelStates.set(owner, row)
@@ -437,6 +451,7 @@ export function vehicles(scene, cameraState, state = {}) {
           body.multiplyMatrices(pose, member)
           if (i && !traffic.take(body.elements[12], body.elements[14], p.y + hill, angle, 0.51, 0.56, owner))
             continue
+          if (child) state.listen?.('kind', body.elements[12], body.elements[13], body.elements[14])
           const idx = style + slot * 37
           let swing = phase + i * 1.34,
             motion = pace

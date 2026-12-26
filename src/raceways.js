@@ -290,6 +290,7 @@ export function flightsAndRacing(visible, draw, view, state, clock, targets) {
           const turn = Math.sin(path.at(d + 14).angle - path.at(d - 14).angle)
           const p = path.at(d, Math.sin(j) * 1.24 + clamp(turn * 4, -1.7, 1.7))
           p.y = 0.21
+          p.racing = true
           if (id) p.roll = -clamp(turn * 1.6, -0.62, 0.62)
           draw.place(id ? 'motor' + (j % 3 || '') : 'racecar' + (j % 3), p, p.angle)
           targets.set('circuit' + id + '-' + j, {

@@ -43,7 +43,7 @@ export function iceScene(scene) {
   const tracks = courses
     .map((pts, id) => [id ? 20836 : -30274, id ? -30142 : -21574, id === 2 ? 8 : 11, pts])
     .concat(winterData.rinks)
-  return (view, t, history, people, winter = false, state) => {
+  return (view, t, history, people, winter = false, state, listen) => {
     icePaint.emissiveIntensity = winter ? dusk.value * 0.39 : 0
     tracks.forEach(([x, z, width, pts], id) => {
       const natural = id >= courses.length
@@ -145,6 +145,7 @@ export function iceScene(scene) {
         skater.visible = playing
         const f = Math.sin(4.4 * t + j)
         skater.position.set(p.x, elevationAt(p.x, p.z) + 0.53, p.z)
+        if (playing) listen?.('schaatsen', p.x, skater.position.y, p.z)
         skater.rotation.set(f * 0.17, -p.angle, 0, 'YXZ')
         legs.forEach((leg, i) => (leg.rotation.x = (i ? 1 : -1) * Math.max(0, i ? f : -f) * 0.71))
       })

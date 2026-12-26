@@ -359,7 +359,7 @@ function course(root, row) {
     }
   }
 }
-function wheel(root, r, count = 16) {
+export function wheel(root, r, count = 16) {
   const radius = clamp(r || 12, 6, 26),
     y = radius + 3.1
   const b = new Batch()
@@ -693,7 +693,7 @@ function flatRide(root, r, k, name) {
       g.rotation.y = -a + (cups ? t * 1.32 : -Math.PI / 2)
     })
 }
-function carousel(root, r, kind) {
+export function carousel(root, r, kind) {
   const fly = kind === 'swing_carousel' || kind === 'jet',
     radius = clamp(r || 5, 2.6, 10),
     y = fly ? 6.6 : 3.37

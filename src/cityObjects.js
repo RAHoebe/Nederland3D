@@ -2,7 +2,8 @@ import { parkingDeck, garageSites, pointSigns, onDeck } from './parkeerdek.js'
 import shelters from '../data/kazematten.json' with { type: 'json' }
 import { landmark } from './heritage.js'
 import { local } from './figures.js'
-import { clamp, generator } from './geometry.js'
+import { stadiumShape, tierCount } from './tribunes.js'
+import { clamp } from './geometry.js'
 import { inside } from './grounds.js'
 import { objectsAt } from './objectData.js'
 const cream = 0xf6e1ba,
@@ -97,30 +98,19 @@ function vechten(part) {
   }
 }
 function arena(f, L, W, n) {
-  const a = Math.max(61, L / 2),
-    b = Math.max(40, W / 2)
+  const { a, b, height, section } = stadiumShape(L, W)
   const color = /Philips|Cruijff|Galgenwaard|Twente|Sparta|AZ |AFAS|Adelaar/i.test(n) ? 0xc7362e : 0x2d6692
   const roof = /GelreDome|Cruijff/.test(n)
-  const height = clamp((b - 35) * 0.5, 9, 29)
-  // Rounded grandstands around a rectangular field with open corners for the tunnels.
-  const profile = (k, theta) => {
-    const u = Math.cos(theta),
-      v = Math.sin(theta)
-    return [
-      (57 + (a - 57) * k) * Math.sign(u) * Math.abs(u) ** 0.65,
-      (37 + (b - 37) * k) * Math.sign(v) * Math.abs(v) ** 0.65,
-    ]
-  }
   for (let i = 0; i < 64; i++) {
     function band(k, y, H, w, col) {
-      const [u, v] = profile(k, (i * Math.PI) / 32),
-        [U, V] = profile(k, ((i + 1) * Math.PI) / 32)
-      f(col, (u + U) / 2, y, (v + V) / 2, Math.hypot(U - u, V - v) + w * 0.18, H, w, Math.atan2(V - v, U - u))
+      const [x, z, len, angle, depth] = section(i, k)
+      const width = w ?? depth * 1.04
+      f(col, x, y, z, len + width * 0.18, H, width, angle)
     }
     for (let j = 0; j < 7; j++) {
       const k = (j + 0.5) / 7,
         h = 1 + height * k
-      band(k, h * 0.5, h, Math.max(a - 57, b - 37) / 6.7, i % 8 === 0 ? stone : j === 4 ? cream : color)
+      band(k, h * 0.5, h, null, i % 8 === 0 ? stone : j === 4 ? cream : color)
     }
     band(1, height / 2 + 0.5, height + 1, 2.1, i % 4 === 0 ? 0xc7c8bd : dark)
     band(0.87, height + 2.6, 1.5, Math.min(19, b * 0.23), 0xe2e1d3)
@@ -197,30 +187,24 @@ export function buildingObjects(
     skip.add(id)
     barracks.set(id, [id, ring, 'Kazemat', 'concrete'])
   }
-  for (const [x, z, ring, fronts, name] of t.grandstand || []) {
+  for (const [x, z, ring, fronts, name, sport] of t.grandstand || []) {
     for (const [i, [u, v]] of blocks.entries())
-      if (inside(u, v, ring) || Math.hypot(u - x, v - z) < 22) skip.add(i)
+      if (inside(u, v, ring) || (!sport && Math.hypot(u - x, v - z) < 22)) skip.add(i)
     for (const [u, v, L, W, a] of fronts) {
       const f = local(part(u, v).basic, u, 0, v, a)
-      const random = generator(Math.round(31 * u + 47 * v)),
-        step = W / 11
-      for (let i = 0; i < 11; i++) {
+      const tiers = tierCount(W),
+        step = W / tiers
+      for (let i = 0; i < tiers; i++) {
         const y = 1 + i * step * 0.53
-        const z = (i + 0.5) * step
-        f(i % 4 === 0 ? 0xcad3d6 : i % 4 === 2 ? 0x4c81ab : 0x376392, 0, y / 2, z, L, y, step + 0.03)
-        for (let j = -L * 0.5 + 0.8; j < L * 0.5 - 0.4; j += 1.17) {
-          if (random() > 0.56 || Math.abs(j % 19) < 1.02) continue
-          f(
-            [0x203c50, 0xe68825, 0xf3eece, 0xbd3c30, 0x35467b][Math.floor(random() * 5)],
-            j,
-            y + 0.31,
-            z,
-            0.47,
-            0.59,
-            0.42,
-          )
-          f(0xe4b48a, j, y + 0.73, z, 0.29, 0.26, 0.28)
-        }
+        f(
+          i % 4 === 0 ? 0xcad3d6 : i % 4 === 2 ? 0x4c81ab : 0x376392,
+          0,
+          y / 2,
+          (i + 0.5) * step,
+          L,
+          y,
+          step + 0.03,
+        )
       }
       f(0xa6b7b9, 0, 1.73, 0, L, 0.09, 0.08)
       for (let j = -L / 2 + 0.24; j < L / 2; j += 3.8) f(dark, j, 1.35, 0, 0.074, 0.78, 0.08)

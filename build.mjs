@@ -1,6 +1,6 @@
 import { splitMap } from './tools/split-map.mjs'
 import { build } from 'esbuild'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
@@ -48,6 +48,11 @@ for (const [kind, points] of summary) {
   }
 }
 const backdrop = gzipSync(records, { level: 9 })
+const sounds = {}
+for (const file of (await readdir('data/geluid')).sort()) {
+  if (/^[a-z]+\.mp3$/.test(file))
+    sounds[file.slice(0, -4)] = (await readFile('data/geluid/' + file)).toString('base64')
+}
 
 const tiles = JSON.parse(await readFile('data/kaartindex.json', 'utf8'))
 const meters = gzipSync(await readFile('data/meters.json'), { level: 9 })
@@ -118,6 +123,7 @@ const html = template
   .replace('LANDUSE_DATA', (await readFile('data/grondtoen.gz')).toString('base64'))
   .replace('HORIZON_DATA', (await readFile('data/horizon.gz')).toString('base64'))
   .replace('SENSOR_DATA', meters.toString('base64'))
+  .replace('SOUND_DATA', gzipSync(JSON.stringify(sounds)).toString('base64'))
   .replace('BACKDROP_DATA', backdrop.toString('base64'))
   .replace('NETWORK_DATA', atlas.toString('base64'))
   .replace('REGIONAL_CELLS', () => JSON.stringify(tiles))

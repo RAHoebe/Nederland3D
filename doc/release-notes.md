@@ -2,6 +2,35 @@
 
 [Demo](https://rahoebe.github.io/Nederland3D/) · [Downloads](https://github.com/RAHoebe/Nederland3D/releases) · [Handleiding en bronnen](handleiding.md)
 
+## 1.15.0
+
+### Miniatuur en omgevingsgeluid
+
+Zet linksonder **Geluid** aan en zoom in. Je hoort het verkeer, het water, de dieren en de mensen in de buurt van het midden van het beeld. Bij uitzoomen wordt het stil. Klik op de luidspreker om te dempen of het vorige volume te herstellen.
+
+Met **Miniatuur** boven **Cartoon** maak je de voorgrond en achtergrond onscherp. Probeer het met een schuin uitzicht op [Naarden-Vesting](https://rahoebe.github.io/Nederland3D/#view=52.2966493,5.1632829,125,-11.459,45,3,42&light=day&season=summer).
+
+### Sport, publiek en optredens
+
+- Luister bij de [tennisbaan](https://rahoebe.github.io/Nederland3D/#view=52.1422718,5.3968056,49,26.356,42.399,2,42&light=day&season=summer) naar de slagen en de stuiterende bal. Bij een wedstrijd klinken gesprekken op de achtergrond zachter.
+- Bekijk de supporters in de [Johan Cruijff ArenA](https://rahoebe.github.io/Nederland3D/#view=52.3143307,4.9418005,155,17.762,50.993,3,42&light=day&season=summer) of bij een [voetbalclub in Ugchelen](https://rahoebe.github.io/Nederland3D/#view=52.1955745,5.9235921,59,74.485,32.659,2,42&light=day&season=summer). Naast de stadion- en circuittribunes hebben 183 clubtribunes nu publiek bij wedstrijden.
+- Ga naar het [Vondelpark Openluchttheater](https://rahoebe.github.io/Nederland3D/#view=52.3584307,4.8710129,36,-76.776,37.815,2,42&light=day&season=summer) of naar [Megaland in Landgraaf](https://rahoebe.github.io/Nederland3D/#view=50.8826151,6.0215463,42,-135.218,35.523,3,42&light=day&season=summer) voor artiesten, muziek en applaus. Bezoek ook het [circus op het Malieveld](https://rahoebe.github.io/Nederland3D/#view=52.0854370,4.3192081,48,-132.926,27.502,4,42&light=day&season=summer) en de [kermis op het Plein van Europa](https://rahoebe.github.io/Nederland3D/#view=51.7752726,4.6540028,55,-18.908,35.523,5,42&light=day&season=summer).
+
+De kaart simuleert voorstellingen op 74 buitenpodia en op terreinen voor 10 festivals, 11 kermissen en 6 circussen. De programmering en het geluid zijn gesimuleerd, ook in de liveversie. Kies zomer en daglicht en laat **Mensen** aanstaan om de voorbeelden te bekijken.
+
+### Download en installatie
+
+Pak de zip volledig uit en laat de kaartmap naast het startbestand staan. De snelle versies laden de 41 geluiden pas bij gebruik. In de zelfstandige HTML-bestanden zijn ze al opgenomen.
+
+| Gebruik | Zip met kaartmap | Eén bestand |
+| --- | --- | --- |
+| Simulatie zonder extensie | `Nederland3D-sim-v1.15.0.zip` | `Nederland3D-sim-offline.html` |
+| Lokale kaart met optionele livegegevens | `Nederland3D-lokaal-v1.15.0.zip` | `Nederland3D-offline.html` |
+
+De browserextensie blijft op versie 1.6.5.
+
+[Online simulatie](https://rahoebe.github.io/Nederland3D/) · [Handleiding](handleiding.md#miniatuur-en-geluid) · [Volledige broncode](https://github.com/RAHoebe/Nederland3D/archive/refs/tags/v1.15.0.zip)
+
 ## 1.14.0
 
 ### Tijdreis van 1832 tot nu

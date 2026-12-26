@@ -25,6 +25,7 @@ import { favorites } from './favorites.js'
 import { townData, tours } from './oldTowns.js'
 import { elevationAt, setReliefScale, loadRelief, loadDunes } from './relief.js'
 import { available } from './plots.js'
+import { effects } from './effecten.js'
 import { setCartoon } from './cartoon.js'
 import { outsideData } from './countryside.js'
 import { identify, directory } from './facilities.js'
@@ -53,6 +54,8 @@ import { clamp, TAU, windowGlass, loadModels, dusk } from './geometry.js'
 
 const el = (id) => document.getElementById(id)
 const icons = {
+  sound: 'M3 9H7L12 5V19L7 15H3ZM16 9Q19 12 16 15M19 6Q25 12 19 18',
+  mute: 'M3 9H7L12 5V19L7 15H3ZM16 10L21 15M21 10L16 15',
   lamp: 'M5 22V7Q5 3 10 3H16M3 22H7M12 7Q12 3 16 3Q20 3 20 7ZM16 10V13M12 10L10 12M20 10L22 12',
   pin: 'M20 10C20 16 12 22 12 22S4 16 4 10A8 8 0 1 1 20 10ZM15 10A3 3 0 1 1 9 10A3 3 0 1 1 15 10',
   photo: 'M3 7H7L9 4H15L17 7H21V20H3Z M16 13A4 4 0 1 1 8 13A4 4 0 1 1 16 13Z',
@@ -310,6 +313,13 @@ function placePicker() {
     ['Fort Vechten', [-14993, 10612, 436, -0.33, 0.75]],
     ['Fort Rijnauwen', [-14341, 8755, 392, 0.2, 0.7]],
     ['Johan Cruijff ArenA', [-30465, -17840, 395, 0.31, 0.72]],
+    ['Supporters in de Johan Cruijff ArenA', [-30465, -17840, 155, 0.31, 0.89, 3]],
+    ['Openluchttheater Vondelpark', [-35309, -22747, 36, -1.34, 0.66, 2]],
+    ['Festivalterrein Lowlands', [25377, -31950, 46, -0.39, 0.6, 3]],
+    ['Festivalterrein Zwarte Cross', [83004, 17268, 46, -0.39, 0.6, 3]],
+    ['Festival op Megaland Landgraaf', [43422, 141467, 42, -2.36, 0.62, 3]],
+    ['Circus op het Malieveld', [-73069, 7629, 48, -2.32, 0.48, 4]],
+    ['Kermis op het Plein van Europa', [-50159, 42141, 55, -0.33, 0.62, 5]],
     ['De Kuip Rotterdam', [-59107, 28946, 364, -0.3, 0.77]],
     ['Parkeergarage Asch van Wijck', [-373, -148, 138, 0.42, 0.49]],
     ['Moskee An-Nasr', [-9167, -15859, 113, -0.28, 0.6]],
@@ -1215,6 +1225,7 @@ function start() {
     goal.d = 127
   })
   controls(local)
+  const ambience = effects(el, icon, readPacked)
   const updateAir = atmosphere(scene, sky, sun, dusk, windowGlass)
   calendar = yearControls(
     state,
@@ -1400,7 +1411,10 @@ function start() {
     flightTour.step(dt)
     calendar.update(view, now)
     updateScenery(view, dt)
+    const sample = ambience.begin(now, view)
+    state.listen = sample?.moving
     moving.step(dt, selected)
+    state.listen = null
     const followed = trackSelection(selected, moving.targets.get(selected), Date.now(), state)
     if (selected) {
       const p = followed
@@ -1484,7 +1498,8 @@ function start() {
     if (home.visible) {
       // Avoid uploading the entire high-detail city on the first frame after launch or recovery.
       const radius = d < 2400 ? Infinity : Math.min(recovering ? 1100 : 2150, 340 + warmup * 265)
-      tiles(x, z, d, radius, quality.trees, state.season === 'winter', state.period)
+      const nearbyTiles = tiles(x, z, d, radius, quality.trees, state.season === 'winter', state.period)
+      if (sample) sample.home = nearbyTiles
       warmup = Math.min(8, warmup + 1)
     }
     const rebuilt = local.update(
@@ -1498,7 +1513,12 @@ function start() {
     if (now - lastCheck > 220 || !lastArea) {
       lastCheck = now
       nearby = settlementAt(catalogNL, x, z)
-      const area = d > 195000 ? 'Nederland' : state.period?.year < 1876 && nearby[1] === 'IJmuiden' ? 'Velsen' : nearby[1]
+      const area =
+        d > 195000
+          ? 'Nederland'
+          : state.period?.year < 1876 && nearby[1] === 'IJmuiden'
+            ? 'Velsen'
+            : nearby[1]
       const level =
         d > 195000
           ? 'Snelwegen en spoor'
@@ -1554,7 +1574,8 @@ function start() {
       }
     }
     sun.castShadow = renderer.shadowMap.enabled && !far && d < 2400
-    ice(view, now / 1000, state.iceHistory, state.people, state.season === 'winter', state)
+    ice(view, now / 1000, state.iceHistory, state.people, state.season === 'winter', state, sample?.moving)
+    if (sample) ambience.mix(sample, view, camera, local.visible, state, terrainHeight + flightHeight)
     renderer.render(scene, camera)
     labels(moving.targets, camera, selected, view.d)
     el('loading').hidden = true

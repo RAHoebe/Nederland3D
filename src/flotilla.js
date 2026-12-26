@@ -246,6 +246,7 @@ export function fleet(data, models, key, water = []) {
           f *= Math.min(1, (6100 - view.d) / 480)
           if (f < 0.08 || Math.hypot(view.x - x, view.z - z) > range) continue
           matrix.position.set(x, row.sea ? -0.223 : elevationAt(x, z) + 0.123, z)
+          if (id >= 3) state?.listen?.('sloep', x, matrix.position.y, z)
           matrix.rotation.set(id < 3 ? 0.058 * Math.sin(t * 0.68 + row.phase) : 0, -angle, 0, 'YXZ')
           matrix.scale.set(...size).multiplyScalar(f)
           matrix.updateMatrix()

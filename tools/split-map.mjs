@@ -132,6 +132,7 @@ export async function splitMap(html, tiles, plots, version, simulation) {
         'wegentoen',
         'busRegion',
         'backdrop',
+        'sfeer',
       ].includes(id),
     )
   }

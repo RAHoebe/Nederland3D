@@ -311,7 +311,7 @@ function floating(part, x, z, kind, seed, water) {
   if (kluut) f(dark, 1.19, 0.86, 0, 0.18, 0.07, 0.07, 0, 0.5)
   if (!spoon)
     f(kind === 'bergeend' ? 0xb35434 : dark, -0.16, 0.54, 0.14 * flip, 0.83, 0.18, 0.38, 0, 0, 'ball')
-  registerBird(part(x, z), b, x, z, 0.14, seed * 2.4, true, water)
+  registerBird(part(x, z), b, x, z, 0.14, seed * 2.4, true, water, kind)
 }
 export function wildPlaces(key, extra, part, rings, wildlife, obj, blocks, obstructs) {
   const [tx, tz] = key.split(',').map(Number)

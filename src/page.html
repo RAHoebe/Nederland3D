@@ -11,6 +11,7 @@
 </head>
 <body>
 <canvas id="view" aria-label="3D-kaart van Nederland. Sleep om te verplaatsen, sleep met de rechtermuisknop om te draaien en kantelen. Scroll om te zoomen."></canvas>
+<div id="miniatureBlur" aria-hidden="true" hidden></div>
 <div id="loading">Nederland3D wordt opgebouwd…</div>
 
 <div id="labels"></div>
@@ -69,12 +70,18 @@
  <button id="stopYear" aria-label="Jaaranimatie stoppen" data-icon="close"></button>
 </div>
 <div class="float" id="magnify">
+  <label for="miniature" title="Houd het midden scherp en vervaag de voor- en achtergrond">Miniatuur</label>
+  <input id="miniature" type="range" min="0" max="100" value="0">
+  <output id="miniatureValue" for="miniature">Uit</output>
   <label for="cartoon" title="Vergroot voertuigen, mensen en dieren binnen de beschikbare ruimte">Cartoon</label>
   <input id="cartoon" type="range" min="1" max="4" step="0.25" value="1" aria-label="Cartoonschaal voor voertuigen, mensen en dieren">
   <output id="cartoonValue" for="cartoon">1×</output>
   <label for="heightScale" title="Hoogteverschillen in het landschap">Reliëf</label>
   <input id="heightScale" type="range" min="1" max="4" step="0.25" value="1" aria-label="Hoogteverschillen in het landschap">
   <output id="heightValue" for="heightScale">1×</output>
+  <button id="sound" aria-label="Geluid aanzetten" aria-pressed="false">Geluid</button>
+  <input id="volume" type="range" min="0" max="100" value="0" aria-label="Volume van omgevingsgeluid bij inzoomen">
+  <output id="volumeValue" for="volume">Uit</output>
 </div>
 <div class="float" id="camera">
   <button id="photo" data-icon="photo" aria-label="Ander standpunt" title="Ander standpunt"></button>
@@ -232,6 +239,7 @@
 <script id="wegentoen" type="application/octet-stream">ROADTIME_DATA</script>
 <script id="grondtoen" type="application/octet-stream">LANDUSE_DATA</script>
 <script id="horizon" type="application/octet-stream">HORIZON_DATA</script>
+<script id="sfeer" type="application/octet-stream">SOUND_DATA</script>
 <script id="backdrop" type="application/octet-stream">BACKDROP_DATA</script>
 <script id="network" type="application/octet-stream">NETWORK_DATA</script>
 <script id="cells" type="application/json">REGIONAL_CELLS</script>
